@@ -115,6 +115,19 @@ export async function getKeyInfo(settings) {
   }
 }
 
+// Prompt caching, for providers that cache only what they're told to (Claude through LiteLLM):
+// every request marks the system prompt (the tools come before it, so they're covered too) and its
+// newest message, so the next request reuses everything up to there. Two of the four marks Anthropic
+// allows. A mark goes on a message's last part, so plain text becomes a one-part list to carry it; a
+// message with nothing in it gets none. LiteLLM's docs say other providers ignore the marks. The
+// messages passed in are left as they are.
+const MARK = { type: 'ephemeral' };
+function marked(m) {
+  const parts = typeof m.content === 'string' ? (m.content ? [{ type: 'text', text: m.content }] : []) : m.content ?? [];
+  return parts.length ? { ...m, content: [...parts.slice(0, -1), { ...parts.at(-1), cache_control: MARK }] } : m;
+}
+const withCacheMarks = (messages) => messages.map((m, i) => ((i === 0 && m.role === 'system') || i === messages.length - 1 ? marked(m) : m));
+
 // Streams a reply, calling onDelta with each piece of text. Resolves with any tool calls
 // the model made (only possible when tools are sent), the token usage the server reports
 // at the end, and why the reply finished ("stop", "length", "tool_calls"). `maxTokens` caps how
@@ -122,7 +135,7 @@ export async function getKeyInfo(settings) {
 export async function streamChat({ settings, messages, tools, maxTokens, signal, onDelta, onReasoning, onRetry }) {
   const body = JSON.stringify({
     model: settings.model,
-    messages,
+    messages: withCacheMarks(messages),
     stream: true,
     stream_options: { include_usage: true },
     ...(tools && { tools }),

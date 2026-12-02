@@ -127,6 +127,14 @@ deleted file mode 100644
 -Gone soon.
 `;
 
+// A message as it was before its cache mark: the mark left out, and text that was put in a one-part
+// list to carry it read as plain text again.
+function unmarked(m) {
+  if (!Array.isArray(m.content)) return m;
+  const parts = m.content.map(({ cache_control, ...part }) => part);
+  return { ...m, content: parts.length === 1 && parts[0].type === 'text' ? parts[0].text : parts };
+}
+
 export async function startMock() {
   const requests = []; // every chat request received, newest last
   const auths = []; // the Authorization header of every request, newest last
@@ -163,6 +171,10 @@ export async function startMock() {
     req.on('data', (c) => (raw += c));
     req.on('end', async () => {
       const body = JSON.parse(raw);
+      // Cache marks, as LiteLLM takes them (cache_control on a part of the message): which messages
+      // carry one is kept for the checks, then every message is read as if it had none.
+      const marked = body.messages.flatMap((m, i) => (Array.isArray(m.content) && m.content.some((part) => part.cache_control) ? [i] : []));
+      body.messages = body.messages.map(unmarked);
       // A chat-title request: "Mock chat title", or an error / an answer too long to use, on request.
       if (String(body.messages[0]?.content).startsWith('Write a title')) {
         const about = body.messages[1].content;
@@ -185,6 +197,8 @@ export async function startMock() {
         maxTokens: body.max_tokens,
         toolNames: (body.tools ?? []).map((t) => t.function.name),
         sent: JSON.stringify(body.messages),
+        marked, // which messages carried a cache mark, by index
+        roles: body.messages.map((m) => m.role),
         system: body.messages[0].role === 'system' ? body.messages[0].content : '',
         images: parts.filter((p) => p.type === 'image_url').length,
         hasFile: parts.some((p) => p.type === 'text' && p.text.includes('<file name=')),

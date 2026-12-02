@@ -165,6 +165,11 @@ export default async function ({ browser, site, mock, check }) {
   // A tool runs only if this reply offered it; any other call gets an error back, and the reply goes on.
   await send(p, 'rogue made_up_tool {}');
   check('a tool that wasn\'t offered isn\'t run: the model is told, and the reply goes on', (await p.textContent('.msg.assistant:last-of-type .body')).startsWith("GOT[Error: made_up_tool isn't available in this chat"));
+  // Prompt caching: every request marks the system prompt and its newest message (yours, or the tool
+  // results of the round before), so the provider can reuse all it has read before; nothing else is marked.
+  const round = mock.requests.at(-1);
+  const twoMarks = (r) => r.roles[0] === 'system' && r.marked.join() === `0,${r.roles.length - 1}`;
+  check('each request marks the system prompt and the newest message for caching, nothing else', twoMarks(sent) && sent.roles.at(-1) === 'user' && twoMarks(round) && round.roles.at(-1) === 'tool');
   check('your message is sent exactly as you typed it', !/Today is|app-note|Current date/.test(sent.sent.split('"role":"user"').slice(1).join('')));
   check('the time is not saved or shown in the chat', !(await p.textContent('#messages')).includes('Current date'));
   check('sent message shows thumbnail and file chips', (await p.$$('.msg.user .file-thumb')).length === 1 && (await p.$$('.msg.user .file-chip')).length === 2);
