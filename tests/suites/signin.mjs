@@ -61,9 +61,15 @@ export default async function ({ browser, site, mock, check }) {
   check('Sign out goes back to Sign in', (await p.textContent('#signin button')) === 'Sign in with Example' && !(await p.evaluate(() => sessionStorage.getItem('oidc-tokens'))));
   await p.click('#close-settings');
 
+  // A refusal for the sign-in this tab started (its state matches) says why.
+  await p.evaluate(() => sessionStorage.setItem('oidc-pending', JSON.stringify({ state: 'oidc.x', verifier: 'v', nonce: 'n' })));
   await p.goto(`${site}?error=access_denied&error_description=The+user+declined&state=oidc.x`);
   await p.waitForSelector('#settings[open]');
   check('a refused sign-in says why, and tidies the address', (await p.textContent('#settings-status')) === 'Sign-in failed: The user declined' && !p.url().includes('error='));
+  // A link that only looks like a sign-in return can't put its own text on the page.
+  await p.goto(`${site}?error=access_denied&error_description=Call+this+number&state=oidc.y`);
+  await p.waitForSelector('#settings[open]');
+  check('a refusal this tab didn\'t ask for shows a fixed message, not the link\'s text', (await p.textContent('#settings-status')) === "Sign-in failed: the reply didn't match this sign-in. Try again.");
 
   check('no errors in the browser console', errors.length === 0);
   if (errors.length) console.log('    ', errors.join('\n     '));

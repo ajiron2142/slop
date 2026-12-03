@@ -23,7 +23,7 @@ import { el } from './dom.js';
 
 const RING = '<svg viewBox="0 0 10 10" aria-hidden="true"><circle class="flow-track" cx="5" cy="5" r="4"/><circle class="flow-fill" cx="5" cy="5" r="4"/></svg>';
 const SVG = 'http://www.w3.org/2000/svg';
-const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
+const secs = (ms) => (Math.round(ms) < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)}s`); // as in the steps beside it
 
 // For activity.js: called once per reply with its record; returns { node, draw }.
 export function createFlow({ now = () => performance.now() } = {}) {
@@ -93,7 +93,7 @@ export function createFlow({ now = () => performance.now() } = {}) {
         else if (id === 'model') {
           ui.name.textContent = r.model;
           const thought = mine.filter((s) => s.kind === 'think').reduce((sum, s) => sum + ((s.t1 ?? t) - s.t0), 0);
-          ui.meta.textContent = thought ? `thought ${secs(thought)}` : '';
+          ui.meta.textContent = mine.some((s) => s.kind === 'think') ? `thought ${secs(thought)}` : ''; // however short, it did think
         } else if (id === 'reply') {
           ui.name.textContent = { on: 'Writing', done: 'Written', stopped: 'Stopped', bad: 'Didn\'t finish' }[state];
         } else {
