@@ -175,6 +175,7 @@ const settings = createSettings({
       state.streaming.chat.deleted = true;
       state.streaming.controller.abort();
     }
+    for (const meta of await store.listChatMeta()) deletedIds.add(meta.id); // chat titles: a title still on its way isn't saved
     await store.clearAll();
     for (const key of Object.keys(drafts)) delete drafts[key];
     saveDrafts();
@@ -310,7 +311,7 @@ function send({ text, files }) {
     const now = Date.now();
     const title = (text || files[0].name).replace(/\s+/g, ' ').slice(0, 40);
     state.active = { meta: { id: crypto.randomUUID(), title, created: now, updated: now, ...(state.draftGitlab && { gitlab: state.draftGitlab }), ...(state.draftSandbox && { sandbox: true }) }, messages: [], folder: state.draftFolder }; // gitlab, sandbox
-    if (state.draftFolder) store.saveFolder(state.active.meta.id, state.draftFolder);
+    if (state.draftFolder) { store.saveFolder(state.active.meta.id, state.draftFolder); folders.set(state.active.meta.id, state.draftFolder); }
     state.draftFolder = null;
     state.draftGitlab = null; // gitlab
     state.draftSandbox = false; // sandbox
@@ -397,7 +398,7 @@ async function complete(chat, carried = null) {
 
   // What this reply used: summed over every round, with timing from the first visible word.
   let model = s.model;
-  const used = { input: 0, output: 0, cached: 0, context: 0, calls: 0 }; // calls: requests to the model for this reply
+  const used = { input: 0, output: 0, cached: 0, written: 0, context: 0, calls: 0 }; // calls: requests to the model for this reply
   const started = performance.now();
   // Where the time went: always in exactly one phase, from send to the end, so the four add up to the total.
   const time = { wait: 0, think: 0, tools: 0, write: 0 };
@@ -429,11 +430,12 @@ async function complete(chat, carried = null) {
     // With a folder connected the model may ask to read files first: run those and ask again.
     for (let round = 1; ; round++) {
       text = '';
+      const callStarts = []; // activity: when the model started writing each of this round's calls, by index
       enter('wait');
       used.calls++;
       act.asking(); // activity
       const { toolCalls, usage, finish: why, reasoned: thought } = await streamChat({
-        settings: s,
+        settings: { ...s, model }, // the whole reply stays on the model it started with, even if the picker changes meanwhile
         messages: history,
         tools,
         maxTokens: maxOutputOf(state.modelInfo[model]),
@@ -441,6 +443,10 @@ async function complete(chat, carried = null) {
         onReasoning: (delta) => {
           if (phase !== 'think') enter('think');
           act.thinking(delta); // activity
+        },
+        onToolCall: (index) => {
+          if (phase !== 'write') enter('write'); // writing a call is writing, not thinking
+          callStarts[index] = act.calling(); // activity
         },
         onRetry: (e, wait) => notify(e ? `The model is busy (${e.message}). Trying again in ${Math.round(wait / 1000)} s…` : ''),
         onDelta: (delta) => {
@@ -463,6 +469,7 @@ async function complete(chat, carried = null) {
         used.input += usage.input;
         used.output += usage.output;
         used.cached += usage.cached;
+        used.written += usage.written;
         used.context = usage.input + usage.output;
       }
       // A cut-off or unfinished reply may end in a half-written tool call, so nothing more runs after one.
@@ -474,9 +481,10 @@ async function complete(chat, carried = null) {
       // go back in the order the model asked for them.
       state.streaming.toolsRunning = true;
       enter('tools');
-      const done = await Promise.all(toolCalls.map(async (call) => {
+      const starts = callStarts.filter((t) => t != null); // in the same order as toolCalls, which skip unused indexes too
+      const done = await Promise.all(toolCalls.map(async (call, i) => {
         const name = call.function.name;
-        const stepDone = act.tool(call); // activity
+        const stepDone = act.tool(call, starts[i]); // activity
         const run = notOffered(call, tools) ?? unreadable(call) ?? (isPasteTool(name) ? runPasteTool(name, call.function.arguments, chat.messages) // smart paste
           : isSandboxTool(name) ? await runCode(chat, call.function.arguments, reads) // sandbox
           : isGitTool(name) ? await runGitTool(folder, name, call.function.arguments) // git
@@ -559,7 +567,7 @@ async function nameChat(chat) {
   chat.meta.titled = true;
   const before = chat.meta.title;
   const title = await autoTitle(state.settings, withoutErrors(chat.messages));
-  if (!title || chat.deleted || chat.meta.title !== before) return; // renamed meanwhile: yours stays
+  if (!title || chat.deleted || deletedIds.has(chat.meta.id) || chat.meta.title !== before) return; // renamed or deleted meanwhile
   chat.meta.title = title;
   await store.saveMeta(chat.meta);
   await reloadChatList();
@@ -623,13 +631,25 @@ function newChat() {
   composer.focus();
 }
 
+// Each chat's folder as first opened in this tab: the saved one comes back as a new object each time,
+// and the folder and git caches are kept per object, so reusing it keeps them warm between chats.
+const folders = new Map(); // chat id → folder handle
+let opening = 0; // the latest openChat: an earlier one that finishes loading later gives way to it
+
 async function openChat(id) {
+  const turn = ++opening;
   if (state.streaming?.chat.meta.id === id) {
     state.active = state.streaming.chat;
   } else {
     const meta = state.chats.find((c) => c.id === id);
     if (!meta) return;
-    state.active = { meta, messages: await store.loadMessages(id), folder: folderSupported ? await store.loadFolder(id) : null };
+    const messages = await store.loadMessages(id);
+    let folder = folderSupported ? await store.loadFolder(id) : null;
+    const known = folders.get(id);
+    if (folder && known && await known.isSameEntry(folder)) folder = known;
+    if (folder) folders.set(id, folder); else folders.delete(id);
+    if (turn !== opening) return;
+    state.active = { meta, messages, folder };
   }
   panel.close();
   render({ toBottom: true });
@@ -647,9 +667,15 @@ async function renameChat(id, title) {
   await reloadChatList();
 }
 
+// Chats deleted in this tab, so work that finishes after the delete (a chat title) doesn't save them back.
+const deletedIds = new Set();
+
 async function removeChat(id) {
   const meta = state.chats.find((c) => c.id === id);
   if (!meta || !confirm(`Delete "${meta.title}"?`)) return;
+  deletedIds.add(id);
+  folders.delete(id);
+  activity.forget(id); // activity
   if (state.streaming?.chat.meta.id === id) {
     state.streaming.chat.deleted = true;
     state.streaming.controller.abort();
@@ -675,6 +701,7 @@ async function connectFolder() {
 async function setFolder(handle) {
   if (state.active) {
     state.active.folder = handle;
+    if (handle) folders.set(state.active.meta.id, handle); else folders.delete(state.active.meta.id);
     await store.saveFolder(state.active.meta.id, handle);
   } else {
     state.draftFolder = handle;

@@ -123,8 +123,9 @@ export function createAuth(oidc, { name = 'oidc', allowedScopes = null } = {}) {
       write(PENDING, null);
       for (const p of ['code', 'state', 'error', 'error_description', 'session_state', 'iss']) url.searchParams.delete(p);
       history.replaceState(null, '', url);
-      if (error) return `Sign-in failed: ${why || error}`;
+      // The state is checked first, so a link that only looks like a sign-in return can't put its own text on the page.
       if (!pending || state !== pending.state) return "Sign-in failed: the reply didn't match this sign-in. Try again.";
+      if (error) return `Sign-in failed: ${why || error}`;
       try {
         const tokens = save(await postToken({ grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: pending.verifier }));
         const nonce = claims(tokens.id_token)?.nonce;

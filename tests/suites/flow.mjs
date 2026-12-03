@@ -58,7 +58,7 @@ export default async function ({ browser, site, mock, check }) {
   check('one ring per call, the failed one red, and a badge counting failures', (await p.textContent(`${box('folder')} .flow-meta`)) === '2 calls'
     && (await p.$$eval(`${box('folder')} .flow-mk`, (xs) => xs.map((x) => x.className).join('|'))) === 'flow-mk|flow-mk bad'
     && (await p.textContent(`${box('folder')} .flow-badge`)) === '1' && (await p.textContent(`${box('paste')} .flow-badge`)) === '');
-  check('the model\'s thinking is a grey ring in its box, with how long it thought', (await p.$$(`${box('model')} .flow-mk.think`)).length === 1 && /^thought \d+\.\ds$/.test(await p.textContent(`${box('model')} .flow-meta`)));
+  check('the model\'s thinking is a grey ring in its box, with how long it thought', (await p.$$(`${box('model')} .flow-mk.think`)).length === 1 && /^thought (\d+ ms|\d+\.\ds)$/.test(await p.textContent(`${box('model')} .flow-meta`)));
   check('the reply box says how it ended', (await p.textContent(`${box('reply')} .flow-name`)) === 'Written' && await has(box('reply'), 'done'));
   check('once done, nothing is faded and nothing moves', (await dimmed()) === 0 && (await p.$$(`${reply} .flow-wires path.on, ${reply} .flow-mk.run`)).length === 0);
 

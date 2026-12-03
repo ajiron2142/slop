@@ -7,7 +7,8 @@ const LANGUAGES = ['bash', 'c', 'cpp', 'csharp', 'css', 'diff', 'dockerfile', 'g
 let hljs = null;
 let loading = null;
 const waiting = new Set(); // code elements to colour once the library has loaded
-const done = new Map(); // highlighted HTML by language + code, so a streaming reply only redoes the block that changed
+const done = new Map(); // highlighted HTML by language + code, most recently used last, so a redraw reuses finished blocks
+const KEEP = 200; // blocks kept; past this the least recently used one goes
 
 function load() {
   loading ??= Promise.all([
@@ -37,8 +38,8 @@ export function highlight(code, lang) {
   let html = done.get(key);
   if (html === undefined) {
     html = hljs.highlight(text, { language: lang, ignoreIllegals: true }).value;
-    if (done.size > 200) done.clear();
-    done.set(key, html);
-  }
+    if (done.size >= KEEP) done.delete(done.keys().next().value);
+  } else done.delete(key);
+  done.set(key, html);
   code.innerHTML = html;
 }

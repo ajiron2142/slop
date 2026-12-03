@@ -11,7 +11,8 @@ import { el } from './dom.js';
 // stretch of thinking, which appears only when the model sends reasoning, or one note: what the model
 // wrote in a round that ended in tool calls (some models write there what others think), which
 // main.js takes out of the reply, so the reply is what it wrote after its last call; times are this browser's
-// clock; an opened step is at most 200px tall and scrolls, nothing in it is cut; click in it and
+// clock, and a tool call's time runs from when the model started writing it to when its result came
+// back (under a second it's shown in milliseconds); an opened step is at most 200px tall and scrolls, nothing in it is cut; click in it and
 // Ctrl+A selects just that step.
 //
 // To remove it: delete this file and styles/components/activity.css, their lines in index.html and
@@ -24,7 +25,8 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
   const replies = new Map(); // `${chat id}:${message ts}` → what that reply did
   let timer = 0;
 
-  const secs = (ms) => (ms < 60_000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);
+  // Under a second in milliseconds, so a quick local read shows its time instead of 0.0s.
+  const secs = (ms) => (Math.round(ms) < 1000 ? `${Math.round(ms)} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);
   const size = (text) => {
     const bytes = new TextEncoder().encode(text).length;
     const lines = text ? text.split('\n').length : 0;
@@ -39,7 +41,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
     const thinks = r.steps.filter((s) => s.kind === 'think');
     const notes = r.steps.filter((s) => s.kind === 'note').length;
     const thought = thinks.reduce((sum, s) => sum + ((s.t1 ?? t) - s.t0), 0);
-    const doing = { wait: `Waiting for ${r.model}`, think: 'Thinking', write: 'Writing', tool: `Running ${r.steps.at(-1)?.name ?? ''}` }[r.state];
+    const doing = { wait: `Waiting for ${r.model}`, think: 'Thinking', write: 'Writing', call: 'Writing a tool call', tool: `Running ${r.steps.at(-1)?.name ?? ''}` }[r.state];
     const done = [tools && `${tools} step${tools === 1 ? '' : 's'}`, notes && `${notes} note${notes === 1 ? '' : 's'}`, thinks.length && `thought ${secs(thought)}`, r.finish === 'stopped' && 'stopped'].filter(Boolean).join(' · ');
     r.ui.tw.textContent = r.open ? '▾' : '▸';
     r.ui.spin.hidden = !running;
@@ -66,7 +68,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
     ui.tw.textContent = s.open ? '▾' : '▸';
     ui.mark.className = busy ? 'act-mark act-spin' : 'act-mark';
     ui.mark.textContent = busy || s.kind === 'note' ? '' : s.failed ? '✕' : '✓';
-    ui.name.textContent = s.kind === 'think' ? 'Thinking' : s.kind === 'note' ? `Note: ${s.text}` : s.label ? `${s.label} · ${size(s.result)}` : `Running ${s.name}`;
+    ui.name.textContent = s.kind === 'think' ? 'Thinking' : s.kind === 'note' ? `Note: ${s.text}` : s.label ? `${s.label} · ${s.size}` : `Running ${s.name}`;
     ui.time.textContent = s.kind === 'note' ? '' : secs((s.t1 ?? t) - s.t0);
     ui.row.setAttribute('aria-expanded', String(Boolean(s.open)));
     ui.row.dataset.label = s.label ?? '';
@@ -81,7 +83,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
       ui.row.after(ui.box);
     }
     ui.box.hidden = false;
-    const text = s.kind !== 'tool' ? s.text : `${s.name} ${s.args}\n${s.result == null ? '(running)' : `→ ${size(s.result)}\n\n${s.result}`}`;
+    const text = s.kind !== 'tool' ? s.text : `${s.name} ${s.args}\n${s.result == null ? '(running)' : `→ ${s.size}\n\n${s.result}`}`;
     if (ui.box.value !== text) {
       ui.box.value = text;
       ui.box.style.height = 'auto';
@@ -133,17 +135,30 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
         },
         note(text) { const t = now(); r.steps.push({ kind: 'note', text, t0: t, t1: t }); draw(r); },
         writing() { if (r.state === 'write') return; closeThinking(); set('write'); draw(r); },
-        tool(call) {
+        // The model started writing a tool call: thinking is over. Returns the time, which that
+        // call's step starts from, so a step's time is the model writing the call plus running it.
+        calling() { const t = now(); closeThinking(); if (r.state !== 'call') { set('call'); draw(r); } return t; },
+        tool(call, t0 = now()) {
           closeThinking();
-          const s = { kind: 'tool', name: call.function.name, args: call.function.arguments || '{}', t0: now(), t1: null, label: null, result: null };
+          const s = { kind: 'tool', name: call.function.name, args: call.function.arguments || '{}', t0, t1: null, label: null, result: null, size: '' };
           r.steps.push(s);
           set('tool');
           draw(r);
-          return (label, result) => { Object.assign(s, { label, result, t1: now(), failed: result.startsWith('Error:') }); draw(r); };
+          // The result's size is worked out once here, not on every redraw.
+          return (label, result) => { Object.assign(s, { label, result, size: size(result), t1: now(), failed: result.startsWith('Error:') }); draw(r); };
         },
-        end(finish) { closeThinking(); r.ended = now(); r.finish = finish; draw(r); },
+        end(finish) {
+          closeThinking();
+          r.ended = now();
+          // A call still running when the reply ended (stopped mid-call) is marked as stopped, so it doesn't spin forever.
+          for (const s of r.steps) if (s.kind === 'tool' && s.t1 == null) Object.assign(s, { label: `Stopped ${s.name}`, result: '', size: 'no result', t1: r.ended, failed: true });
+          r.finish = finish;
+          draw(r);
+        },
       };
     },
+    // A deleted chat's replies: what they did (tool results included) is let go.
+    forget(chatId) { for (const key of replies.keys()) if (key.startsWith(`${chatId}:`)) replies.delete(key); },
     // The folded line for a reply, or null when there's nothing to show (no activity this tab, or a
     // finished reply that used no tools and didn't think).
     node(chatId, msg) {

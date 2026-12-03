@@ -4,7 +4,7 @@ import { el } from '../dom.js';
 // menu on narrow screens.
 export function createSidebar({ app, list, search, menuButton, collapseButton, scrim, onOpen, onRename, onDelete, onSearch, onCollapse }) {
   let timer = 0;
-  let shown = null; // the list and active chat last rendered, to skip identical re-renders
+  let shown = null; // what the list last showed (active chat, search, ids and titles), to skip identical re-renders
   let editing = null; // while a name is being edited, a newer list waits here until it's done
   // Same width as the CSS: below it the sidebar slides over the chat instead of collapsing to a rail.
   const narrow = window.matchMedia('(max-width: 760px)');
@@ -89,8 +89,10 @@ export function createSidebar({ app, list, search, menuButton, collapseButton, s
     query: () => search.value.trim(),
     render(chats, activeId) {
       if (editing) { editing.waiting = [chats, activeId]; return; }
-      if (shown?.chats === chats && shown.activeId === activeId) return;
-      shown = { chats, activeId };
+      // The list comes back as a new array after every reply, so it's compared by what it shows.
+      const key = `${activeId}\n${search.value.trim()}\n${chats.map((m) => `${m.id}\t${m.title}`).join('\n')}`;
+      if (shown === key) return;
+      shown = key;
       if (!chats.length) {
         list.replaceChildren(el('li', 'chat-empty', search.value.trim() ? 'No matches' : 'No chats yet'));
         return;

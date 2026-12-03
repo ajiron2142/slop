@@ -152,7 +152,8 @@ let extraHook = () => null; // sandbox
 let copyHook = (m) => m.content; // sandbox
 
 // Assistant text is markdown (always sanitized); everything else is plain text. While a reply
-// streams, its code blocks stay plain; add-ons get them once it's finished.
+// streams, a code block that ends the text so far (it may still be growing) stays plain, so it isn't
+// coloured again on every redraw; add-ons get the blocks once the reply is finished.
 function fillBody(body, msg, streaming = false) {
   if (msg.role !== 'assistant') {
     body.replaceChildren(msg.content ? el('p', 'plain', msg.content) : '');
@@ -161,10 +162,11 @@ function fillBody(body, msg, streaming = false) {
   body.innerHTML = renderMarkdown(msg.content);
   const seen = {}; // blocks so far in each language
   // Each code block gets syntax colours and a header bar (language + Copy) that stays visible while scrolling.
+  const growing = streaming && body.lastElementChild?.tagName === 'PRE' ? body.lastElementChild : null;
   for (const pre of body.querySelectorAll('pre')) {
     const code = pre.querySelector('code');
     const lang = code?.className.match(/language-([\w+#-]+)/)?.[1] ?? '';
-    highlight(code, lang);
+    if (pre !== growing) highlight(code, lang);
     const copy = el('button', 'copy');
     copy.type = 'button';
     copy.dataset.action = 'copy';

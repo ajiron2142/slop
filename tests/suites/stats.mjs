@@ -83,6 +83,11 @@ export default async function ({ browser, site, mock, check }) {
   check('cached input is shown when reported', cut.includes('Sent, cached'));
   const cutUsed = await tokens('.msg.assistant:last-of-type .stats-card');
   check('and the tokens still add up: cached and new are both part of what was sent', cutUsed.parts.length === 3 && cutUsed.total === cutUsed.parts.reduce((x, [, n]) => x + n, 0));
+  const written = await p.evaluate(async () => (await import(new URL('app/stats.js', location.href))).costOf(
+    { input_cost_per_token: 1e-6, output_cost_per_token: 2e-6, cache_read_input_token_cost: 0.1e-6, cache_creation_input_token_cost: 1.25e-6 },
+    { input: 1000, output: 10, cached: 200, written: 300 },
+  ));
+  check('input written to the cache costs the cache-write price, not the plain input price', Math.abs(written.input - (500e-6 + 20e-6 + 375e-6)) < 1e-12 && Math.abs(written.output - 20e-6) < 1e-12);
 
   // A reply counts as finished only when the stream says it ended: a lost connection keeps the text and says so.
   await send(p, 'dropped connection');

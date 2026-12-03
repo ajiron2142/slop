@@ -75,7 +75,8 @@ export function toApiContent(msg) {
   }
   const images = files.filter((f) => f.kind === 'image');
   if (!images.length) return text;
-  return [{ type: 'text', text }, ...images.map((f) => ({ type: 'image_url', image_url: { url: f.dataUrl } }))];
+  // An image sent on its own has no text part: Anthropic refuses an empty one.
+  return [...(text ? [{ type: 'text', text }] : []), ...images.map((f) => ({ type: 'image_url', image_url: { url: f.dataUrl } }))];
 }
 
 export async function listModels(settings) {
@@ -132,7 +133,7 @@ const withCacheMarks = (messages) => messages.map((m, i) => ((i === 0 && m.role 
 // the model made (only possible when tools are sent), the token usage the server reports
 // at the end, and why the reply finished ("stop", "length", "tool_calls"). `maxTokens` caps how
 // much the model may write; without it the provider's own default applies.
-export async function streamChat({ settings, messages, tools, maxTokens, signal, onDelta, onReasoning, onRetry }) {
+export async function streamChat({ settings, messages, tools, maxTokens, signal, onDelta, onReasoning, onRetry, onToolCall }) {
   const body = JSON.stringify({
     model: settings.model,
     messages: withCacheMarks(messages),
@@ -182,7 +183,9 @@ export async function streamChat({ settings, messages, tools, maxTokens, signal,
       if (typeof reasoning === 'string' && reasoning) { reasoned = true; onReasoning?.(reasoning); } // activity: shown there
       // Tool calls arrive in pieces; join them up by index.
       for (const part of delta?.tool_calls ?? []) {
-        const call = (calls[part.index ?? 0] ??= { id: '', type: 'function', function: { name: '', arguments: '' } });
+        const index = part.index ?? 0;
+        if (!calls[index]) onToolCall?.(index); // activity: the model started writing this call
+        const call = (calls[index] ??= { id: '', type: 'function', function: { name: '', arguments: '' } });
         if (part.id) call.id = part.id;
         if (part.function?.name) call.function.name += part.function.name;
         if (part.function?.arguments) call.function.arguments += part.function.arguments;
@@ -193,9 +196,11 @@ export async function streamChat({ settings, messages, tools, maxTokens, signal,
   return { toolCalls: calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${i}` })), usage, finish, reasoned };
 }
 
-// Token counts, including how much input the provider served from its cache.
+// Token counts, including how much input the provider served from its cache (cached) and how much it
+// wrote to its cache (written); LiteLLM counts both inside prompt_tokens.
 const readUsage = (u) => ({
   input: u.prompt_tokens ?? 0,
   output: u.completion_tokens ?? 0,
   cached: u.prompt_tokens_details?.cached_tokens ?? u.cache_read_input_tokens ?? 0,
+  written: u.cache_creation_input_tokens ?? u.prompt_tokens_details?.cache_creation_tokens ?? 0,
 });

@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { openApp, send } from '../helpers.mjs';
-import { PATCH, PATCH_BASE } from '../servers.mjs';
+import { PATCH, PATCH_BASE, PLAIN_BASE } from '../servers.mjs';
 
 const fakePicker = async () => {
   const root = await navigator.storage.getDirectory();
@@ -30,7 +30,9 @@ export default async function ({ browser, site, mock, check }) {
   await p.waitForSelector('.tray-chip.folder');
   await send(p, 'patch: raise the timeout and add a retry');
   const system = mock.requests.at(-1).system;
-  check('with a folder connected, the model is asked for one git patch', system.includes('reply with one git patch in a ```diff block') && system.includes('without "proj/"'));
+  check('with a folder connected, the model is asked for one git patch', system.includes('reply with one git patch in a ````diff block') && system.includes('without "proj/"'));
+  check('in a four-backtick block, so a ``` line inside the patch can\'t end it', system.includes("four backticks, so a ``` line inside the patch can't end it"));
+  check('and is told the Copy button applies it, so it doesn\'t tell the user to run git apply', system.includes('"Copy for terminal" button') && system.includes('never tell the user to save it, run git apply'));
 
   // The patch block: totals, one row per file, the first one open.
   await p.waitForSelector(`${reply} .patch`);
@@ -72,6 +74,29 @@ export default async function ({ browser, site, mock, check }) {
   check('and says which line broke the rules', (await p.textContent(`${reply} .patch-note`)).startsWith('Not a patch slop can apply: line 4 isn\'t part of a git patch: "this line is not part of a patch"'));
   await send(p, 'patchmarker: try it');
   check('a patch containing the end marker is refused, so it can never end the command early', !(await p.$(`${reply} .patch`)) && (await p.textContent(`${reply} .patch-note`)).includes('is the end marker the command uses'));
+
+  await send(p, 'patchctrl: try it');
+  check('a patch with a control character in it is refused, so pasting it can\'t drive the terminal', !(await p.$(`${reply} .patch`)) && (await p.textContent(`${reply} .patch-note`)).includes('has a control character in it'));
+
+  // A patch without "diff --git" lines, in a four-backtick block, with ``` lines inside: still one patch.
+  await send(p, 'patchplain: try it');
+  await p.waitForSelector(`${reply} .patch`);
+  const plainRows = await p.$$eval(`${reply} .patch-row`, (rs) => rs.map((r) => r.textContent));
+  check('a patch in the plain diff form is a patch too, a ``` line inside it included', plainRows.join('|') === '▾README.md+1 −1|▸src/a.js+1 −1|▸src/b.jsnew+1|▸old.txtdeleted−1');
+  await p.click(`${reply} .patch-copy`);
+  await p.waitForFunction((sel) => document.querySelector(sel)?.textContent === 'Copied', `${reply} .patch-copy`);
+  const plainCopied = await p.evaluate(() => navigator.clipboard.readText());
+  check('its command gives each file a "diff --git" line, so git can tell the files apart', plainCopied.includes('diff --git a/src/a.js b/src/a.js\n--- a/src/a.js') && plainCopied.includes('diff --git a/src/b.js b/src/b.js\nnew file mode 100644\n--- /dev/null') && plainCopied.includes('diff --git a/old.txt b/old.txt\ndeleted file mode 100644\n--- a/old.txt'));
+  const plainRepo = mkdtempSync(join(tmpdir(), 'slop-plain-'));
+  for (const [path, text] of Object.entries(PLAIN_BASE)) {
+    mkdirSync(dirname(join(plainRepo, path)), { recursive: true });
+    writeFileSync(join(plainRepo, path), text);
+  }
+  let plainOut = '';
+  try { plainOut = execFileSync('bash', ['-c', plainCopied], { cwd: plainRepo, encoding: 'utf8' }); } catch (e) { plainOut = `failed: ${e.stderr || e.message}`; }
+  const readPlain = (path) => (existsSync(join(plainRepo, path)) ? readFileSync(join(plainRepo, path), 'utf8') : null);
+  check('and pasted in a terminal, it applies every file', readPlain('README.md') === '# Proj\n\n```sh\nnpm ci\n```\n' && readPlain('src/a.js') === 'export const a = 2;\n' && readPlain('src/b.js') === 'export const b = 3;\n' && readPlain('old.txt') === null && plainOut.includes('4 files changed'));
+  rmSync(plainRepo, { recursive: true, force: true });
 
   check('no errors in the browser console', errors.length === 0);
   if (errors.length) console.log('    ', errors.join('\n     '));

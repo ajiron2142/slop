@@ -78,7 +78,8 @@ Done.`;
 //                with "think" in it, also sends reasoning before the search and before the answer
 //   "patch …"    replies with a git patch in a diff block (two edits, a new file, a deleted file);
 //                "patchbad …" with a diff block that isn't a valid patch, "patchmarker …" with one that
-//                contains the end-marker line
+//                contains the end-marker line, "patchctrl …" with one that has a control character in it;
+//   "patchplain …" replies with PLAIN_PATCH in a four-backtick diff block
 //   "git …"      (with git tools) reads the log and the uncommitted changes, then reports both
 //   "gitlab …"   (with GitLab tools) uses every GitLab tool once (and one path without the project), then reports
 //   "badjson …"  (with tools) a tool call whose arguments are cut off, then reports the result it got;
@@ -89,6 +90,36 @@ Done.`;
 //   "busy1 …"    turned down as busy (529) the first time this text is sent, then answered normally;
 //                "busyforever …" always busy, saying to retry after 0 s (so the test doesn't wait)
 //   anything else: the long reply
+// A patch with no "diff --git" lines, as plain `diff -u` prints it, against PLAIN_BASE: an edit to a
+// README whose ``` lines would end a three-backtick block, an edit, a new file and a deleted file.
+export const PLAIN_BASE = {
+  'README.md': '# Proj\n\n```sh\nnpm i\n```\n',
+  'src/a.js': 'export const a = 1;\n',
+  'old.txt': 'bye\n',
+};
+export const PLAIN_PATCH = `--- a/README.md
++++ b/README.md
+@@ -2,4 +2,4 @@
+ 
+ \`\`\`sh
+-npm i
++npm ci
+ \`\`\`
+--- a/src/a.js
++++ b/src/a.js
+@@ -1 +1 @@
+-export const a = 1;
++export const a = 2;
+--- /dev/null
++++ b/src/b.js
+@@ -0,0 +1 @@
++export const b = 3;
+--- a/old.txt
++++ /dev/null
+@@ -1 +0,0 @@
+-bye
+`;
+
 // The patch the "patch …" replies carry: as `git diff` prints it, against PATCH_BASE below.
 export const PATCH_BASE = {
   'config/route.yaml': 'service: route\nroute:\n  timeout: 30s\n',
@@ -188,7 +219,7 @@ export async function startMock() {
       }
       const last = body.messages.filter((m) => m.role === 'user').at(-1);
       const parts = Array.isArray(last.content) ? last.content : [{ type: 'text', text: last.content }];
-      const text = parts[0].text;
+      const text = parts.find((p) => p.type === 'text')?.text ?? ''; // an image sent on its own has no text part
       requests.push({
         model: body.model,
         text,
@@ -201,6 +232,7 @@ export async function startMock() {
         roles: body.messages.map((m) => m.role),
         system: body.messages[0].role === 'system' ? body.messages[0].content : '',
         images: parts.filter((p) => p.type === 'image_url').length,
+        emptyText: parts.some((p) => p.type === 'text' && !p.text),
         hasFile: parts.some((p) => p.type === 'text' && p.text.includes('<file name=')),
       });
 
@@ -390,8 +422,9 @@ export async function startMock() {
       }
 
       if (text.startsWith('patch')) { // a reply carrying a diff block, streamed in pieces like any reply
-        const block = text.startsWith('patchbad') ? PATCH.replace('@@ -1,3 +1,3 @@', 'this line is not part of a patch') : text.startsWith('patchmarker') ? PATCH.replace(' service: route', ' service: route\nEND_OF_PATCH') : PATCH;
-        const reply = 'Here is the change:\n\n```diff\n' + block + '```\n\nPaste it in your repo.';
+        const block = text.startsWith('patchbad') ? PATCH.replace('@@ -1,3 +1,3 @@', 'this line is not part of a patch') : text.startsWith('patchmarker') ? PATCH.replace(' service: route', ' service: route\nEND_OF_PATCH') : text.startsWith('patchctrl') ? PATCH.replace('+  timeout: 60s', '+  timeout: 60s\x1b[201~') : text.startsWith('patchplain') ? PLAIN_PATCH : PATCH;
+        const fence = text.startsWith('patchplain') ? '````' : '```';
+        const reply = `Here is the change:\n\n${fence}diff\n${block}${fence}\n\nPaste it in your repo.`;
         for (let i = 0; i < reply.length; i += 40) sse(res, { choices: [{ delta: { content: reply.slice(i, i + 40) } }] });
         sse(res, { choices: [{ delta: {}, finish_reason: 'stop' }] });
         if (body.stream_options?.include_usage) sse(res, usage(body, reply));

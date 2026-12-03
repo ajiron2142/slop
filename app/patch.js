@@ -7,8 +7,11 @@ import { el } from './dom.js';
 // whole patch with git (all of it or nothing) and prints what changed. slop itself never writes.
 //
 // Rules, all fixed: a block is a patch only if every line is a line git patches are made of
-// (file headers, @@ hunk headers, and lines starting with a space, + or -); anything else, or a line
-// that is exactly the end marker, leaves it a plain code block with a note saying which line. The
+// (file headers, @@ hunk headers, and lines starting with a space, + or -); anything else, a line
+// that is exactly the end marker, or a control character (one a terminal could act on when the
+// command is pasted), leaves it a plain code block with a note saying which line. A patch starts
+// either with "diff --git" lines, as `git diff` prints them, or with a "--- " line straight followed
+// by a "+++ " line, as plain `diff -u` does; in the second form each such pair starts a file. The
 // command is always `git apply --recount --stat --summary --apply` with the patch between
 // <<'END_OF_PATCH' and END_OF_PATCH, so the shell treats the patch as data and runs nothing in it.
 //
@@ -21,13 +24,22 @@ const COPY_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rec
 // For the system prompt. `roots` are the prefixes the model's paths start with in this chat (the
 // folder's name, the GitLab project's path); a patch's paths start at the repo's root instead.
 export const patchPrompt = (roots) =>
-  'To change files, reply with one git patch in a ```diff block, exactly as `git diff` prints it: for each file a ' +
+  'To change files, reply with one git patch in a ````diff block (four backticks, so a ``` line inside the patch ' +
+  "can't end it), exactly as `git diff` prints it: for each file a " +
   '"diff --git a/… b/…" line, its --- and +++ lines, then @@ hunks. Write it against the files as you last read them, ' +
   `put every change in one patch, and give paths from the repo's root, without ${roots.map((r) => `"${r}/"`).join(' or ')}. ` +
-  "You can't change files yourself: the user reviews the patch here and applies it with git.";
+  "You can't change files yourself. The app shows your patch as a card with a \"Copy for terminal\" button that copies " +
+  'one command applying the whole patch, so never tell the user to save it, run git apply or any other command for it, ' +
+  "and don't repeat the patch outside the block. After it, say in a line or two what it changes.";
 
 const FILE_HEADER = /^(index [0-9a-f]+\.\.[0-9a-f]+( \d+)?|--- (a\/.+|\/dev\/null)|\+\+\+ (b\/.+|\/dev\/null)|(new|deleted) file mode \d+|old mode \d+|new mode \d+|(dis)?similarity index \d+%|rename (from|to) .+|copy (from|to) .+)$/;
 const HUNK = /^@@ -\d+(,\d+)? \+\d+(,\d+)? @@/;
+
+// Characters a terminal can act on when they're pasted (escape, Ctrl-C and the like) and ones that
+// make text read differently from what it is (direction overrides, zero-width marks). Tab is fine.
+const CONTROL = /[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/;
+const PLAIN_START = /^--- (a\/.+|\/dev\/null)$/; // the "---" line that starts a file in a patch without "diff --git" lines
+const PLAIN_NEXT = /^\+\+\+ (b\/.+|\/dev\/null)$/;
 
 // The files a patch changes, or { error } naming the first line that breaks the rules.
 export function parsePatch(text) {
@@ -35,16 +47,19 @@ export function parsePatch(text) {
   const files = [];
   let file = null;
   let inHunk = false;
+  const plain = PLAIN_START.test(lines[0] ?? '') && PLAIN_NEXT.test(lines[1] ?? ''); // no "diff --git" lines: the second form
   for (const [i, line] of lines.entries()) {
     const bad = (why) => ({ error: `line ${i + 1} ${why}: ${JSON.stringify(line.slice(0, 80))}` });
     if (line === MARKER) return bad('is the end marker the command uses');
-    const start = line.match(/^diff --git a\/(.+) b\/(.+)$/);
-    if (start) {
-      file = { path: start[2], kind: '', adds: 0, dels: 0, lines: [] };
+    if (CONTROL.test(line)) return bad('has a control character in it');
+    const start = plain ? null : line.match(/^diff --git a\/(.+) b\/(.+)$/);
+    if (start || (plain && PLAIN_START.test(line) && PLAIN_NEXT.test(lines[i + 1] ?? ''))) {
+      // In the second form the path is this line's, and the +++ line just after (read as a header) sets it again.
+      file = { path: start ? start[2] : line.slice(6), kind: !start && line === '--- /dev/null' ? 'new' : '', adds: 0, dels: 0, lines: [] };
       files.push(file);
       inHunk = false;
     } else if (!file) {
-      return bad('should start the patch with "diff --git a/… b/…"');
+      return bad('should start the patch with "diff --git a/… b/…", or with a "--- a/…" line and its "+++ b/…" line');
     } else if (HUNK.test(line)) {
       inHunk = true;
       file.lines.push(line);
@@ -66,9 +81,24 @@ export function parsePatch(text) {
   return files.length ? { files } : { error: 'there are no files in it' };
 }
 
+// A patch in the second form gets a "diff --git" line before each file, by the same rule the
+// parser uses, so git can tell where each file starts (--recount alone can't when there are several).
+function withGitHeaders(text) {
+  const lines = text.split('\n');
+  if (!(PLAIN_START.test(lines[0] ?? '') && PLAIN_NEXT.test(lines[1] ?? ''))) return text;
+  return lines.flatMap((line, i) => {
+    if (!PLAIN_START.test(line) || !PLAIN_NEXT.test(lines[i + 1] ?? '')) return [line];
+    const added = line === '--- /dev/null';
+    const removed = lines[i + 1] === '+++ /dev/null';
+    const path = added ? lines[i + 1].slice(6) : line.slice(6);
+    // git reads /dev/null as a new or deleted file only with its mode line; 100644 is a plain file's.
+    return [`diff --git a/${path} b/${path}`, ...(added ? ['new file mode 100644'] : removed ? ['deleted file mode 100644'] : []), line];
+  }).join('\n');
+}
+
 // The text "Copy for terminal" puts on the clipboard.
 export function patchCommand(text) {
-  return `git apply --recount --stat --summary --apply <<'${MARKER}'\n${text.replace(/\n?$/, '\n')}${MARKER}`;
+  return `git apply --recount --stat --summary --apply <<'${MARKER}'\n${withGitHeaders(text).replace(/\n?$/, '\n')}${MARKER}`;
 }
 
 // For messages.js: a ```diff block becomes a patch block ({ node }), stays a code block with a note

@@ -47,6 +47,11 @@ export default async function ({ browser, site, mock, check }) {
   });
   check('in the mini window it opens there', inMini);
   await p.evaluate(() => documentPictureInPicture.window.close());
+
+  // An image sent with no words goes without an empty text part, which Anthropic refuses.
+  await p.setInputFiles('#file-input', [{ name: 'screen.png', mimeType: 'image/png', buffer: picture }]);
+  await send(p, '');
+  check('an image sent on its own carries no empty text part', mock.requests.at(-1).images === 1 && !mock.requests.at(-1).emptyText);
   check('no errors in the browser console', errors.length === 0);
   if (errors.length) console.log('    ', errors.join('\n     '));
   await context.close();

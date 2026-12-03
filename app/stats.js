@@ -3,12 +3,13 @@
 
 // A model's prices per token, or null (unknown) unless LiteLLM gives both an input and an output
 // price. A price of 0 is free. Without a separate cached-input price, cached tokens cost the same
-// as other input, which is what no cache discount means.
+// as other input, which is what no cache discount means; the same goes for input written to the
+// cache without a cache-write price.
 export function pricesOf(info) {
   const input = info?.input_cost_per_token;
   const output = info?.output_cost_per_token;
   if (typeof input !== 'number' || typeof output !== 'number') return null;
-  return { input, output, cached: info.cache_read_input_token_cost ?? input };
+  return { input, output, cached: info.cache_read_input_token_cost ?? input, written: info.cache_creation_input_token_cost ?? input };
 }
 
 // The context window. Only max_input_tokens says that: LiteLLM's max_tokens is often the output
@@ -20,10 +21,10 @@ export const limitOf = (info) => info?.max_input_tokens ?? null;
 export const maxOutputOf = (info) => (Number.isInteger(info?.max_output_tokens) && info.max_output_tokens > 0 ? info.max_output_tokens : undefined);
 
 // Cost of one reply in dollars, split into input and output; null when the price is unknown.
-export function costOf(info, { input, output, cached = 0 }) {
+export function costOf(info, { input, output, cached = 0, written = 0 }) {
   const p = pricesOf(info);
   if (!p) return null;
-  return { input: (input - cached) * p.input + cached * p.cached, output: output * p.output };
+  return { input: (input - cached - written) * p.input + cached * p.cached + written * p.written, output: output * p.output };
 }
 
 const speedOf = (s) => (s.output && s.ms > s.firstMs ? s.output / ((s.ms - s.firstMs) / 1000) : null);

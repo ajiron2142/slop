@@ -1,7 +1,7 @@
 // What a reply did (optional add-on): a folded line with the current status, every step with its
 // time when opened, each step's full request and result (or the model's thinking) when opened, kept
 // in memory while the tab is open and gone after a reload.
-import { openApp, idle } from '../helpers.mjs';
+import { openApp, idle, pickModel } from '../helpers.mjs';
 
 const LOG = Array.from({ length: 1200 }, (_, i) => (i === 600 ? `line ${i + 1} ERROR database timeout` : `line ${i + 1} INFO all good`)).join('\n');
 
@@ -38,7 +38,7 @@ export default async function ({ browser, site, mock, check }) {
   await idle(p);
   await p.waitForTimeout(100);
   const head = await p.textContent(`${reply} .act-head`);
-  check('when done, the line says how many steps and how long it thought', /^▸2 steps · thought \d+\.\ds\d+\.\ds$/.test(head));
+  check('when done, the line says how many steps and how long it thought', /^▸2 steps · thought (\d+ ms|\d+\.\ds)(\d+ ms|\d+\.\ds)$/.test(head));
   check('it starts folded', await p.isHidden(`${reply} .act-list`));
   await p.setViewportSize({ width: 1280, height: 600 }); // short enough that what opens doesn't fit below the line, tall enough for all of it
   await p.evaluate(() => { const m = document.getElementById('messages'); m.scrollTop = m.scrollHeight; });
@@ -51,7 +51,9 @@ export default async function ({ browser, site, mock, check }) {
   await p.setViewportSize({ width: 1280, height: 800 });
   const names = await rows();
   check('opened, it lists every step in order, thinking only where the model sent some', names.length === 4 && names[0] === 'Thinking' && names[1].startsWith('Searched paste for "ERROR" · ') && names[2].startsWith('Read paste lines 600–602 · 4 lines') && names[3] === 'Thinking');
-  check('each step has its time', (await p.$$eval(`${reply} .act-step .act-time`, (xs) => xs.every((x) => /^\d+\.\ds$/.test(x.textContent)))));
+  const times = await p.$$eval(`${reply} .act-step .act-time`, (xs) => xs.map((x) => x.textContent));
+  check('each step has its time', times.every((x) => /^(\d+ ms|\d+\.\ds)$/.test(x)));
+  check('a quick local read shows its time in milliseconds, never 0.0s', /^\d+ ms$/.test(times[2]) && !times.includes('0.0s'));
 
   await p.click(`${reply} .act-step >> nth=2`);
   const box = `${reply} .act-box:not(.think)`;
@@ -85,6 +87,20 @@ export default async function ({ browser, site, mock, check }) {
   const steps = await p.$$eval(`${reply} .act-step .act-name`, (xs) => xs.map((x) => x.textContent));
   check('each note sits before the call it led to', steps.length === 4 && steps[0] === 'Note: Let me look (1).' && steps[1].startsWith('Searched paste') && steps[2] === 'Note: Let me look (2).' && steps[3].startsWith('Read paste'));
   check('and the model still gets what it wrote back', mock.requests.at(-1).sent.includes('"content":"Let me look (1)."') && mock.requests.at(-1).sent.includes('"content":"Let me look (2)."'));
+  // The model picked when you send answers the whole reply, every tool round of it, even if the picker
+  // changes meanwhile. Each request is held a little, so the pick lands while the reply works.
+  await p.route(`${mock.url}/v1/chat/completions`, async (route) => { await new Promise((r) => setTimeout(r, 400)); await route.continue(); });
+  const asked = mock.requests.length;
+  await p.fill('#input', 'paste: what failed?');
+  await p.press('#input', 'Enter');
+  await p.waitForTimeout(100);
+  await pickModel(p, 'gpt-4o');
+  await idle(p);
+  await p.unroute(`${mock.url}/v1/chat/completions`);
+  const used = mock.requests.slice(asked).map((r) => r.model);
+  check('a reply stays on the model it started with, even if the picker changes meanwhile', used.length === 3 && used.every((m) => m === 'claude-haiku'));
+  await pickModel(p, 'claude-haiku');
+
   await p.reload();
   await p.waitForSelector('#chat-list li[data-id]');
   await p.click('#chat-list li:nth-child(1) .chat-open');
