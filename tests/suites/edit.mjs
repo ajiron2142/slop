@@ -9,6 +9,7 @@ export default async function ({ browser, site, mock, check }) {
   const edit = async (n) => { await p.hover(`.msg.user >> nth=${n}`); await p.click(`.msg.user >> nth=${n} >> .edit-btn`); };
 
   await p.setInputFiles('#file-input', [{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('route timeout 30s') }]);
+  await p.waitForSelector('.tray-chip:has-text("notes.txt")'); // the file is read in the background; send once it's in
   await send(p, 'echo first');
   await send(p, 'echo second');
   check('each of your messages has an Edit button', (await p.$$('.msg.user .edit-btn')).length === 2);

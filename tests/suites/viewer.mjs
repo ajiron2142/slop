@@ -50,6 +50,7 @@ export default async function ({ browser, site, mock, check }) {
 
   // An image sent with no words goes without an empty text part, which Anthropic refuses.
   await p.setInputFiles('#file-input', [{ name: 'screen.png', mimeType: 'image/png', buffer: picture }]);
+  await p.waitForSelector('.tray-chip img'); // read in the background; send once it's in
   await send(p, '');
   check('an image sent on its own carries no empty text part', mock.requests.at(-1).images === 1 && !mock.requests.at(-1).emptyText);
   check('no errors in the browser console', errors.length === 0);

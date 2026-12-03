@@ -278,6 +278,7 @@ async function inTheApp({ browser, site, mock, check }) {
 
   // The whole paste and an attached text file, though the model was only shown a preview of the paste.
   await p.setInputFiles('#file-input', [{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('a ERROR\nb') }]);
+  await p.waitForSelector('.tray-chip:has-text("notes.txt")'); // read in the background; send once it's in
   await ask('sandbox:files.map((f) => f.name.split(" ")[0] + " " + f.text.split("\\n").length + " " + f.text.split("\\n").filter((l) => l.includes("ERROR")).length).join("; ")');
   await idle(p);
   check('code gets the chat\'s pastes whole and its text files', toolResult() === 'paste 900 3; notes.txt 2 1');
