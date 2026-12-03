@@ -155,19 +155,25 @@ async function search(root, path, { query, pattern, regex }) {
 }
 
 // File text for searching, or null for binary and very large files. Kept per folder until the
-// file changes, so the model's follow-up searches don't read everything again.
+// file changes, so the model's follow-up searches don't read everything again. Up to KEEP_BYTES of
+// text per folder: past that, new files are read each time instead of kept.
+const KEEP_BYTES = 64 * 1024 * 1024;
 const cache = new WeakMap();
 async function readText(root, path, handle) {
-  const files = cache.get(root) ?? cache.set(root, new Map()).get(root);
+  const kept = cache.get(root) ?? cache.set(root, { files: new Map(), bytes: 0 }).get(root);
   const file = await handle.getFile();
-  const hit = files.get(path);
+  const hit = kept.files.get(path);
   if (hit && hit.modified === file.lastModified && hit.size === file.size) return hit.text;
   let text = null;
   if (file.size <= MAX_BYTES) {
     text = await file.text();
     if (text.includes('\0')) text = null;
   }
-  files.set(path, { modified: file.lastModified, size: file.size, text });
+  if (hit) { kept.files.delete(path); kept.bytes -= hit.text?.length ?? 0; }
+  if (kept.bytes + (text?.length ?? 0) <= KEEP_BYTES) {
+    kept.files.set(path, { modified: file.lastModified, size: file.size, text });
+    kept.bytes += text?.length ?? 0;
+  }
   return text;
 }
 
