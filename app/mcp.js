@@ -39,7 +39,7 @@ const MAX_PAGES = 10; // of tools/list
 const MAX_DESCRIPTION = 2000; // characters of a tool's description
 const MAX_SCHEMA = 20_000; // characters of a tool's input schema, as JSON
 const TOOL_NAME = /^[A-Za-z0-9_-]+$/;
-const ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>';
+const ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="1.47" d="M3.7 11.13L11.99 2.84C13.13 1.7 14.99 1.7 16.13 2.84V2.84C17.27 3.98 17.27 5.84 16.13 6.98L9.87 13.24M9.96 13.16L16.13 6.98C17.27 5.84 19.13 5.84 20.27 6.98L20.32 7.03C21.46 8.17 21.46 10.03 20.32 11.17L12.82 18.67C12.44 19.05 12.44 19.67 12.82 20.05L14.36 21.59M14.06 4.91L7.93 11.04C6.78 12.19 6.78 14.04 7.93 15.19V15.19C9.07 16.33 10.93 16.33 12.07 15.19L18.2 9.06"/></svg>';
 
 const hostOf = (url) => { try { return new URL(url).host; } catch { return url; } };
 // A server's own text, as one line or a block: control characters out, cut to a length.
