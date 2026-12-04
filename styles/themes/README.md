@@ -40,6 +40,7 @@ Delete its file and its line in `index.html`.
 - Only set tokens and style things inside `.theme-<name>`. Never change layout (widths, positions of the sidebar or composer); that stays in `base.css`.
 - Fonts come from `fonts/`. A theme names a font with fallbacks, e.g. `"Jost", system-ui, sans-serif`; if the font is missing it falls back quietly.
 - Drawings are inlined as `url("data:image/svg+xml,…")` so each theme stays one file.
+- The header holds two spans: `.chat-word` ("Chat") and `.chat-name` (the open chat's name, empty in a new chat). `base.css` hides `.chat-name`; to show the name, show it and hide `.chat-word` in your theme, as Bauhaus does.
 
 ## Tokens
 
@@ -77,4 +78,3 @@ Set on `.chat` in the base and overridden by each theme:
 | `bauhaus.css` | Bauhaus | Circle, square, triangle. Primary colours used sparingly and a quarter-round corner on your messages. |
 
 More themes (Springfield, Sandia, Basalt and 21 others) are parked on the `themes-archive` branch while the core features settle. To bring one back, copy its file (and any fonts it uses) from that branch and add its `<link>` line.
-- The header holds two spans: `.chat-word` ("Chat") and `.chat-name` (the open chat's name, empty in a new chat). `base.css` hides `.chat-name`; to show the name, show it and hide `.chat-word` in your theme, as Bauhaus does.
