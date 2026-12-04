@@ -1,7 +1,8 @@
 import { el, onClickOutside } from '../dom.js';
 import { fmt } from '../stats.js';
 
-// The usage meter in the chat header: "13% · $0.04". Clicking it opens a summary right below it:
+// The usage meter in the chat header: "13% · $0.04", or "$0.04+" when some calls were stopped or
+// failed before their token report, so the cost is at least that. Clicking it opens a summary right below it:
 // the context window, your key's budget (when LiteLLM reports one), this chat's cost and cache
 // use, and each model the chat used with its cost. "Show detailed stats" adds each model's speed
 // and tokens, and what the chat grows by per reply.
@@ -29,7 +30,7 @@ export function createMeter({ row, button, pop }) {
       ring.hidden = sum.percent == null;
       label.textContent = [
         sum.percent != null ? pct(sum) : `${fmt.short(sum.context)} tokens`,
-        sum.cost != null && fmt.usdShort(sum.cost),
+        sum.cost != null && fmt.usdShort(sum.cost) + (sum.missed ? '+' : ''),
       ].filter(Boolean).join(' · ');
       pop.replaceChildren(
         ...context(sum, model),
@@ -82,8 +83,10 @@ function budget(key) {
 function thisChat(sum, detailed) {
   const head = el('div', 'meter-line');
   const right = el('span', 'meter-detail', `Cache ${sum.input ? `${Math.round((sum.cached / sum.input) * 100)}%` : '—'} · Cost `);
-  right.append(el('b', '', sum.cost == null ? '—' : fmt.usd(sum.cost)));
+  right.append(el('b', '', sum.cost == null ? '—' : fmt.usd(sum.cost) + (sum.missed ? '+' : '')));
   head.append(el('span', 'meter-sec', 'This chat'), right);
+  // Calls stopped or failed before their token report: billed, but not in the figures.
+  const missed = sum.missed ? [el('div', 'meter-cap', `${sum.missed} call${sum.missed === 1 ? '' : 's'} not counted: stopped or failed before the token report came, so the cost is at least this.`)] : [];
 
   const cost = (m) => (m.priced ? m.cost : 0);
   const models = [...sum.models].sort((a, b) => cost(b) - cost(a) || b.input + b.output - (a.input + a.output));
@@ -109,12 +112,11 @@ function thisChat(sum, detailed) {
     return block;
   });
 
-  const nodes = [head, ...blocks];
+  const nodes = [head, ...missed, ...blocks];
   if (detailed) {
     const extra = el('div', 'meter-rows');
     const add = (k, v) => extra.append(el('span', 'k', k), el('span', 'v', v));
     if (sum.growth != null) add('Grows per reply', `~${fmt.int(sum.growth)} tokens`);
-    if (sum.nextCost != null) add('Next reply costs about', sum.nextCost === 0 ? 'Free' : `~${fmt.usd(sum.nextCost)}`);
     if (extra.childElementCount) nodes.push(extra);
   }
   return nodes;

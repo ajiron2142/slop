@@ -30,29 +30,32 @@ export function costOf(info, { input, output, cached = 0, written = 0 }) {
 const speedOf = (s) => (s.output && s.ms > s.firstMs ? s.output / ((s.ms - s.firstMs) / 1000) : null);
 const average = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-// Everything the meter shows for one chat, given the currently selected model.
-export function summarize(messages, modelInfo, model) {
+// Everything the meter shows for one chat, given the currently selected model. `calls` are the chat's
+// other calls to a model, outside its replies (the chat title), counted in the totals like a reply's;
+// `missed` is how many calls the provider took whose token report never came (stopped or failed
+// mid-answer), so their cost is missing from the total and it's shown as a lower bound.
+export function summarize(messages, modelInfo, model, { calls = [], missed = 0 } = {}) {
   const replies = messages.filter((m) => m.role === 'assistant' && m.stats?.input != null);
   if (!replies.length) return null;
   const byModel = new Map();
-  for (const { stats: s } of replies) {
+  const add = (s, reply) => {
     const row = byModel.get(s.model) ?? { model: s.model, replies: 0, input: 0, output: 0, cached: 0, cost: 0, priced: true, speeds: [] };
-    row.replies++;
+    if (reply) row.replies++;
     row.input += s.input;
     row.output += s.output;
     row.cached += s.cached ?? 0;
     if (s.cost) row.cost += s.cost.input + s.cost.output;
     else row.priced = false;
-    const speed = speedOf(s);
+    const speed = reply && speedOf(s);
     if (speed) row.speeds.push(speed);
     byModel.set(s.model, row);
-  }
+  };
+  for (const { stats: s } of replies) add(s, true);
+  for (const s of calls) add(s, false);
   const models = [...byModel.values()].map((r) => ({ ...r, speed: average(r.speeds) }));
   const contexts = replies.map((m) => m.stats.context);
   const context = contexts.at(-1);
   const limit = limitOf(modelInfo[model]);
-  const avgOutput = average(replies.map((m) => m.stats.output)) ?? 0;
-  const next = costOf(modelInfo[model], { input: context, output: avgOutput });
   return {
     context,
     limit,
@@ -60,13 +63,13 @@ export function summarize(messages, modelInfo, model) {
     tooLong: Boolean(limit && context > limit),
     models,
     cost: models.every((r) => r.priced) ? models.reduce((a, r) => a + r.cost, 0) : null,
+    missed, // calls not in the cost: it's at least this much
     replies: replies.length,
     input: models.reduce((a, r) => a + r.input, 0),
     output: models.reduce((a, r) => a + r.output, 0),
     cached: models.reduce((a, r) => a + r.cached, 0),
     speed: average(replies.map((m) => speedOf(m.stats)).filter(Boolean)),
     growth: contexts.length > 1 ? (contexts.at(-1) - contexts[0]) / (contexts.length - 1) : null,
-    nextCost: next ? next.input + next.output : null,
   };
 }
 

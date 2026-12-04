@@ -42,6 +42,10 @@ export default async function ({ browser, site, mock, check }) {
   const used = await tokens('.stats-card');
   check('the tokens headline is sent plus written, as the bar splits it', used.parts.some(([k]) => k === 'written') && used.total === used.parts.reduce((a, [, n]) => a + n, 0));
   check('and says how many calls to the model the reply took', used.calls === '1 call to the model');
+  await p.click('#meter-btn');
+  const modelTokens = (await p.textContent('.meter-model-meta')).match(/([\d.]+)(k?) tokens/);
+  await p.keyboard.press('Escape');
+  check('the chat title\'s call counts in the chat\'s tokens: the model\'s total is more than its one reply\'s', +modelTokens[1] * (modelTokens[2] ? 1000 : 1) > used.total + 50);
   // The time breakdown: every part from send to the end, so the parts add up to the total.
   const timing = async (sel) => p.$eval(sel, (c) => ({
     total: parseFloat(c.querySelector('.stats-nums').textContent.match(/([\d.]+) stotal/)[1]),
@@ -58,7 +62,6 @@ export default async function ({ browser, site, mock, check }) {
   const blocks = await p.$$eval('.meter-model', (bs) => bs.map((b) => b.textContent));
   check('each model appears once, with speed before its tokens', blocks.length === 2 && blocks.every((b) => /\d+\/s · [\d.k]+ tokens \([\d.k]+ in · [\d.k]+ out\)/.test(b)));
   check('models are sorted by cost, free ones after', blocks[0].startsWith('claude-haiku') && blocks[1].startsWith('llama-3.1-70b') && blocks[1].includes('Free'));
-  check('a model priced at 0 is free', pop2.includes('Next reply costs aboutFree'));
   check('growth per reply shown', pop2.includes('Grows per reply'));
   check('context is measured against the newly picked model', pop2.includes('/ 32.8k'));
   const shares = await p.$$eval('.meter-share small', (xs) => xs.map((x) => x.textContent));
@@ -89,12 +92,30 @@ export default async function ({ browser, site, mock, check }) {
   ));
   check('input written to the cache costs the cache-write price, not the plain input price', Math.abs(written.input - (500e-6 + 20e-6 + 375e-6)) < 1e-12 && Math.abs(written.output - 20e-6) < 1e-12);
 
+  // The meter's sums: a chat's other calls (its title) count in its totals, but not as replies; calls never
+  // reported make the cost a lower bound.
+  const sum = await p.evaluate(async () => (await import(new URL('app/stats.js', location.href))).summarize(
+    [{ role: 'assistant', stats: { model: 'm', input: 100, output: 10, cached: 40, context: 110, cost: { input: 1, output: 2 } } }],
+    {}, 'm', { calls: [{ model: 'm', input: 50, output: 5, cached: 0, cost: { input: 0.25, output: 0.25 } }], missed: 2 },
+  ));
+  check('the chat title\'s call is in the chat\'s cost and tokens, but isn\'t a reply', sum.cost === 3.5 && sum.input === 150 && sum.output === 15 && sum.replies === 1 && sum.models[0].replies === 1);
+  check('and calls never reported are passed on, so the cost reads as at least that', sum.missed === 2);
+  check('there\'s no next-reply cost guess', !('nextCost' in sum));
+  check('the chat title\'s call has its usage reported, so this chat has nothing uncounted', !(await label()).endsWith('+'));
+
   // A reply counts as finished only when the stream says it ended: a lost connection keeps the text and says so.
   await send(p, 'dropped connection');
   await p.click('.msg.assistant:last-of-type .stats-btn');
   check('a reply whose connection dropped keeps its text and says it didn\'t finish', (await p.textContent('.msg.assistant:last-of-type .body')).includes('The first half of the answer')
     && (await p.textContent('.msg.assistant:last-of-type .reply-note')).startsWith("Didn't finish: the connection ended")
     && (await p.textContent('.msg.assistant:last-of-type .stats-head')).startsWith("Didn't finish"));
+  check('a call that ended without its token report makes the chat\'s cost a lower bound: "+" and a note', (await label()).endsWith('+')
+    && await p.click('#meter-btn').then(() => p.textContent('#meter-pop')).then((t) => t.includes('1 call not counted: stopped or failed before the token report came')));
+  await p.keyboard.press('Escape');
+  await send(p, 'twodrop please');
+  await p.click('.msg.assistant:last-of-type .stats-btn');
+  const twodrop = await p.textContent('.msg.assistant:last-of-type .stats-card');
+  check('a reply whose later round wasn\'t reported keeps the first round\'s counts and says its last call isn\'t in them', /\d+tokens/.test(twodrop) && twodrop.includes('Its last call isn\'t counted'));
   await send(p, 'droppedtool connection');
   check('a tool call cut off by a lost connection isn\'t run', !(await p.$('.msg.assistant:last-of-type .tool-log')) && (await p.textContent('.msg.assistant:last-of-type .reply-note')).startsWith("Didn't finish"));
   await send(p, 'nodone please');

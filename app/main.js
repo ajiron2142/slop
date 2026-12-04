@@ -251,7 +251,8 @@ function render(options) {
   sidebar.render(state.chats, state.active?.meta.id);
   const streamingMsg = state.streaming?.chat === state.active ? state.streaming.msg : null;
   messages.render(state.active?.messages ?? [], streamingMsg, { ...options, showStats: state.settings.showStats });
-  meter.render(summarize(state.active?.messages ?? [], state.modelInfo, state.settings.model), {
+  const meta = state.active?.meta;
+  meter.render(summarize(state.active?.messages ?? [], state.modelInfo, state.settings.model, { calls: [meta?.titleUse].filter(Boolean), missed: meta?.missed ?? 0 }), { // chat titles: titleUse
     detailed: state.settings.showStats,
     key: state.keyInfo,
     model: state.settings.model,
@@ -430,7 +431,8 @@ async function complete(chat, carried = null) {
 
   // What this reply used: summed over every round, with timing from the first visible word.
   let model = s.model;
-  const used = { input: 0, output: 0, cached: 0, written: 0, context: 0, calls: 0 }; // calls: requests to the model for this reply
+  const used = { input: 0, output: 0, cached: 0, written: 0, context: 0, calls: 0, missed: 0 }; // calls: requests to the model for this reply; missed: ones taken but never reported
+  let unreported = false; // the provider took this round's request and its token report hasn't come yet
   const started = performance.now();
   // Where the time went: always in exactly one phase, from send to the end, so the four add up to the total.
   const time = { wait: 0, think: 0, tools: 0, write: 0 };
@@ -475,6 +477,7 @@ async function complete(chat, carried = null) {
         noMoreTools: round > MAX_TOOL_ROUNDS, // after the last round of tool calls the model answers with what it has
         maxTokens: maxOutputOf(state.modelInfo[model]),
         signal: controller.signal,
+        onOpen: () => { unreported = true; },
         onReasoning: (delta) => {
           if (phase !== 'think') enter('think');
           act.thinking(delta); // activity
@@ -500,6 +503,8 @@ async function complete(chat, carried = null) {
       });
       finish = why ?? 'unfinished'; // the stream stopped without saying how it ended: the connection was lost
       reasoned = thought;
+      unreported = false;
+      if (!usage) used.missed++;
       if (usage) {
         used.input += usage.input;
         used.output += usage.output;
@@ -545,6 +550,7 @@ async function complete(chat, carried = null) {
     }
   } catch (e) {
     notify(''); // a "trying again" notice from a retry that came to nothing
+    if (unreported) used.missed++; // stopped or failed mid-answer: the provider may bill it, but never said how much
     if (e.name === 'AbortError') {
       finish = state.streaming.notes.length ? 'interrupted' : 'stopped';
       if (text) history.push({ role: 'assistant', content: text }); // what it wrote before the interruption
@@ -577,9 +583,12 @@ async function complete(chat, carried = null) {
       firstMs: firstAt && Math.round(firstAt - started),
       time: Object.fromEntries(Object.entries(time).map(([k, v]) => [k, Math.round(v)])),
       ...(counted && { input: used.input, output: used.output, cached: used.cached, context: used.context, cost: costOf(info, used), calls: used.calls }),
+      ...(used.missed && { missed: used.missed }),
       limit: limitOf(info),
     };
   }
+  // Kept with the chat, not the reply: a reply stopped before it wrote anything is removed, and its call still counts.
+  if (used.missed) chat.meta.missed = (chat.meta.missed ?? 0) + used.missed;
   const { notes } = state.streaming;
   state.streaming = null;
   for (const note of notes) delete note.waiting;
@@ -603,11 +612,16 @@ async function complete(chat, carried = null) {
 async function nameChat(chat) {
   chat.meta.titled = true;
   const before = chat.meta.title;
-  const title = await autoTitle(state.settings, withoutErrors(chat.messages));
-  if (!title || chat.deleted || deletedIds.has(chat.meta.id) || chat.meta.title !== before) return; // renamed or deleted meanwhile
-  chat.meta.title = title;
+  const { model } = state.settings;
+  const { title, usage, missed } = await autoTitle(state.settings, withoutErrors(chat.messages));
+  if (chat.deleted || deletedIds.has(chat.meta.id)) return;
+  // What the title cost goes in the chat's totals, like a reply's.
+  if (usage) chat.meta.titleUse = { model, input: usage.input, output: usage.output, cached: usage.cached, cost: costOf(state.modelInfo[model], usage) };
+  if (missed) chat.meta.missed = (chat.meta.missed ?? 0) + 1;
+  if (title && chat.meta.title === before) chat.meta.title = title; // not if it was renamed meanwhile
   await store.saveMeta(chat.meta);
   await reloadChatList();
+  render();
 }
 
 // sandbox: runs the model's code; the chip's box peeks out meanwhile.

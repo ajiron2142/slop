@@ -287,6 +287,7 @@ function statsNodes(s, open) {
       ctx[0].append(fill);
     }
     card.append(statsSection('Context', s.limit ? `${fmt.int(s.context)} of ${fmt.int(s.limit)} · ${pct > 0 && pct < 1 ? '<1' : Math.round(pct)}%` : `${fmt.int(s.context)} · limit unknown`, ...ctx));
+    if (s.missed) card.append(el('div', 'stats-foot', `Its last call isn't counted: it was stopped or failed before the token report came, so this reply cost at least this.`));
   } else {
     card.append(el('div', 'stats-foot', 'Token counts arrive at the end of a reply, so a stopped one has none.'));
   }
