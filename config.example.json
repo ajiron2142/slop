@@ -1,5 +1,12 @@
 {
   "baseUrl": "https://llm.example.com",
+  "model": "MODEL_NAME",
+  "systemPrompt": "",
+  "theme": "",
+  "gitlabUrl": "https://gitlab.example.com",
+  "gitlabClientId": "GITLAB_APPLICATION_ID",
+  "m365Tenant": "TENANT_ID",
+  "m365ClientId": "CLIENT_ID",
   "oidc": {
     "label": "Sign in",
     "issuer": "https://idp.example.com",

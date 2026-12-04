@@ -11,25 +11,14 @@
 // More than one sign-in can run side by side (GitLab uses this too): each has a name, keeps its own
 // tokens, and only handles a return from the provider whose state starts with that name.
 //
-// To remove it: delete this file, config.example.json and tests/suites/signin.mjs, their lines in
-// index.html, tests/run.mjs and .gitignore, and the lines marked "sign-in" in main.js and api.js.
+// To remove it: delete this file and tests/suites/signin.mjs, their lines in index.html and
+// tests/run.mjs, the "oidc" section of config.example.json, "oidc" in config.js, and the lines marked
+// "sign-in" in main.js and api.js. (config.json itself is core: it also gives settings defaults.)
 // (GitLab, if kept, uses createAuth from here too.)
 
 import { el } from './dom.js';
 
 const EARLY = 60; // seconds before expiry to refresh
-
-// The deployment's config.json, or null when there is none. Fetched fresh so a changed file applies on reload.
-export async function loadConfig() {
-  let res;
-  try { res = await fetch('config.json', { cache: 'no-store' }); } catch { return null; }
-  if (!res.ok || res.status === 204) return null; // 204: the web server's way of saying there's none
-  try {
-    return await res.json();
-  } catch {
-    throw new Error("config.json isn't valid JSON, so it was ignored.");
-  }
-}
 
 // `name` keeps this sign-in's tokens apart from others'. `allowedScopes`, when given, is the rule for
 // what the token may grant: a token with any other scope is refused and never kept.

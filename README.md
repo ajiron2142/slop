@@ -25,9 +25,48 @@ The image is `nginx-unprivileged`, so it runs under OpenShift's arbitrary UIDs. 
 
 **GitHub Pages (demo).** `.github/workflows/site.yml` publishes the app's files (the same set as the image) on every push to `main`, and runs the tests alongside. If the tests fail, the site goes back to the last version whose tests passed and GitHub emails you; the code on `main` stays as it is. Set **Settings → Pages → Source** to "GitHub Actions". Without a LiteLLM URL and key the app just waits for one; sign-in needs a `config.json`, which Pages doesn't have.
 
+## Defaults for everyone (config.json, optional)
+
+A `config.json` in the web root sets slop up for everyone who opens it, so people don't have to type the same addresses into Settings. Each value is a default: it fills a setting until someone changes it in Settings, their own value always wins, and **Reset to default** beside the setting goes back to it. Without a `config.json`, the app is exactly as described above. The repo never contains your details: `config.json` is in `.gitignore` and isn't copied into the image.
+
+```json
+{
+  "baseUrl": "https://llm.example.com",
+  "model": "MODEL_NAME",
+  "systemPrompt": "",
+  "theme": "linen",
+  "gitlabUrl": "https://gitlab.example.com",
+  "gitlabClientId": "GITLAB_APPLICATION_ID",
+  "m365Tenant": "TENANT_ID",
+  "m365ClientId": "CLIENT_ID"
+}
+```
+
+- Every key is optional, and each is text. These are the only settings it can set; anything else is refused with a message in Settings, and the rest of the file still applies.
+- `theme` is one of the themes' ids: `monokai`, `linen`, `bauhaus`, `bauhaus3d`, or `""` for the plain look.
+- **Never put a secret in it.** Anyone who can load the page can read `config.json`, so `apiKey` is refused. The GitLab and Microsoft 365 client IDs aren't secrets (both are public, single-page apps).
+- **Changing it reaches everyone.** slop reads `config.json` on every load and doesn't copy it into anyone's browser, so an edit applies on the next reload to everyone who hasn't changed that setting. People who did keep their own value until they press Reset.
+- A setting someone sets back to the default (picking the default model or theme again counts) follows the default again.
+- MCP servers aren't included: each one keeps its own token and tool list in the browser, so people still connect them in Settings.
+
+**Provide it** (copy `config.example.json` and fill it in):
+
+```sh
+# Locally
+docker run -p 8080:8080 -v "$PWD/config.json:/usr/share/nginx/html/config.json:ro" chat
+
+# Kubernetes / OpenShift: a ConfigMap mounted as that one file
+oc create configmap chat-config --from-file=config.json
+#   in the Deployment:
+#   volumes:      [{ name: config, configMap: { name: chat-config } }]
+#   volumeMounts: [{ name: config, mountPath: /usr/share/nginx/html/config.json, subPath: config.json }]
+```
+
+To change it later: `oc create configmap chat-config --from-file=config.json --dry-run=client -o yaml | oc apply -f -`, then restart the pods (`oc rollout restart deployment/<name>`), because a ConfigMap mounted with `subPath` isn't updated in running pods.
+
 ## Sign-in (optional)
 
-Instead of pasting an API key, people can sign in with your organisation's identity provider (Microsoft Entra ID, GitLab, Keycloak or any other OpenID Connect provider). It runs entirely in the browser (authorization code with PKCE, no backend and no secret), and it only turns on when the web root has a `config.json`. Without one, the app is exactly as described above. The repo never contains your provider's details: `config.json` is in `.gitignore` and isn't copied into the image.
+Instead of pasting an API key, people can sign in with your organisation's identity provider (Microsoft Entra ID, GitLab, Keycloak or any other OpenID Connect provider). It runs entirely in the browser (authorization code with PKCE, no backend and no secret), and it only turns on when `config.json` (see above) has an `"oidc"` section.
 
 ```json
 {
@@ -42,7 +81,7 @@ Instead of pasting an API key, people can sign in with your organisation's ident
 }
 ```
 
-- `baseUrl` fills in the LiteLLM base URL for new users; they can still change it.
+- `baseUrl` is the LiteLLM base URL's default, like any other default above.
 - `issuer` is the provider's address; the app reads `{issuer}/.well-known/openid-configuration` to find the rest.
 - `token` is the token sent to LiteLLM: `"access"` (the default) or `"id"`, whichever your LiteLLM accepts.
 - `label` is the button's text.
@@ -55,18 +94,7 @@ Instead of pasting an API key, people can sign in with your organisation's ident
 
 **LiteLLM has to accept the token.** By default it expects its own `sk-` keys; it needs its JWT authentication set up for your provider, or a gateway in front of it that checks the token. Check before rolling out: `curl -H "Authorization: Bearer <token>" https://<litellm>/v1/models` should list models.
 
-**Provide `config.json`** (copy `config.example.json` and fill it in):
-
-```sh
-# Locally
-docker run -p 8080:8080 -v "$PWD/config.json:/usr/share/nginx/html/config.json:ro" chat
-
-# Kubernetes / OpenShift: a ConfigMap mounted as that one file
-oc create configmap chat-config --from-file=config.json
-#   in the Deployment:
-#   volumes:      [{ name: config, configMap: { name: chat-config } }]
-#   volumeMounts: [{ name: config, mountPath: /usr/share/nginx/html/config.json, subPath: config.json }]
-```
+**Provide `config.json`** as above, with the `"oidc"` section added.
 
 How it behaves: the sign-in lasts while the tab is open (it's kept in that tab's session storage, not saved with your chats); the token is refreshed a minute before it expires; a 401 gets one fresh token and one retry, then asks you to sign in again; Sign out (in Settings) forgets it. The "Signed in as" name is read from the ID token for display only. The page's security policy already allows any `https://` address, so nothing else needs configuring.
 
@@ -88,6 +116,7 @@ app/                  behaviour
   lines.js            line search and numbered ranges, shared by the folder tools and smart paste
   ignore.js           which files to leave out, read from the folder's .gitignore files (folder tools and git)
   copy.js             Copy reply: formatted HTML for Teams/Outlook plus markdown, in one click; a partial copy (Ctrl+C) leaves the theme behind
+  config.js           config.json: the deployment's defaults for settings (and its sign-in section)
   oidc.js             sign-in with an identity provider, when config.json sets it up (removable add-on)
   gitlab.js           GitLab, read-only: self-service connect in Settings, a project per chat, four tools (removable add-on)
   m365.js             Microsoft 365, read-only, mail, Teams chats, calendar and files: connect in Settings, on per chat, search and read (removable add-on)

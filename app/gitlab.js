@@ -17,6 +17,7 @@
 
 import { el } from './dom.js';
 import { createAuth } from './oidc.js';
+import { defaultNoteFor } from './components/default-note.js'; // config defaults
 import { globTest } from './folder.js';
 import { MAX_LINES, MAX_CHARS, splitLines, numberedRange, headAndTail } from './lines.js';
 
@@ -160,6 +161,7 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
     const urlLabel = el('label', '', 'GitLab address');
     const status = el('span', 'gitlab-found');
     urlLabel.append(urlInput, status);
+    if (!auth?.signedIn()) urlLabel.append(defaultNoteFor(urlInput, 'gitlabUrl').node); // config defaults
     const nodes = [head, urlLabel];
 
     if (auth?.signedIn()) {
@@ -176,7 +178,7 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
       const idInput = el('input');
       Object.assign(idInput, { id: 'gitlab-client-id', placeholder: 'paste it here after step 3', value: getSettings().gitlabClientId ?? '', spellcheck: false, autocomplete: 'off' });
       const idLabel = el('label', '', "Your app's Application ID");
-      idLabel.append(idInput);
+      idLabel.append(idInput, defaultNoteFor(idInput, 'gitlabClientId').node); // config defaults
       const go = el('button', 'btn primary', 'Connect GitLab');
       go.type = 'button';
       const note = el('span', 'gitlab-note', message);

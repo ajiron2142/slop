@@ -1,6 +1,6 @@
 # Tests
 
-Browser tests for the whole app: about 440 checks covering chatting, markdown and code blocks, attachments, the model picker, chats and search, themes, folder access, git, patches, smart paste, the mini window, the image viewer, sign-in (against a fake identity provider), chat titles, GitLab (against a fake GitLab), the usage meter and stats, the speed work, editing a sent message, adding to a reply while it's written, and the code sandbox (the runner with the app's real security policy on, then its menu row, chip and pictures). They run against a fake LiteLLM, so no real server or API key is needed, and take about 70 seconds.
+Browser tests for the whole app: about 440 checks covering chatting, markdown and code blocks, attachments, the model picker, chats and search, themes, folder access, git, patches, smart paste, the mini window, the image viewer, config.json defaults, sign-in (against a fake identity provider), chat titles, GitLab (against a fake GitLab), the usage meter and stats, the speed work, editing a sent message, adding to a reply while it's written, and the code sandbox (the runner with the app's real security policy on, then its menu row, chip and pictures). They run against a fake LiteLLM, so no real server or API key is needed, and take about 70 seconds.
 
 Nothing here is part of the deployed app: the Dockerfile only copies the app's own files.
 
@@ -22,7 +22,7 @@ npm test
 
 **Speed:** `npm run bench` measures startup, sending, a round of tool calls, opening a long chat, streaming and folder search against the same fake servers with realistic network delays, and prints milliseconds. It isn't part of `npm test`; run it before and after a change meant to make something faster.
 
-It prints one line per suite and only the checks that fail; `npm test -- --all` prints every check. Run one suite with `npm test -- stats` (suites: `app`, `edit`, `folder`, `git`, `paste`, `patch`, `activity`, `flow`, `sandbox`, `mini`, `viewer`, `signin`, `titles`, `gitlab`, `m365`, `mcp`, `stats`, `speed`).
+It prints one line per suite and only the checks that fail; `npm test -- --all` prints every check. Run one suite with `npm test -- stats` (suites: `app`, `edit`, `folder`, `git`, `paste`, `patch`, `activity`, `flow`, `sandbox`, `mini`, `viewer`, `config`, `signin`, `titles`, `gitlab`, `m365`, `mcp`, `stats`, `speed`).
 
 The `git` suite builds a small sample repository with the `git` command, so git needs to be installed (it fails with a clear message otherwise).
 

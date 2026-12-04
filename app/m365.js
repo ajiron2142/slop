@@ -24,6 +24,7 @@
 
 import { el } from './dom.js';
 import { createAuth } from './oidc.js';
+import { defaultNoteFor } from './components/default-note.js'; // config defaults
 import { MAX_LINES, MAX_CHARS, splitLines, numberedRange } from './lines.js';
 import { cleanMail, teamsText, snippet, htmlToText, eventText, officeText, OFFICE } from './m365-text.js';
 
@@ -177,15 +178,15 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
       row.append(who, out);
       nodes.push(row);
     } else {
-      const field = (id, label, value, placeholder) => {
+      const field = (id, label, value, placeholder, setting) => {
         const input = el('input');
         Object.assign(input, { id, value, placeholder, spellcheck: false, autocomplete: 'off' });
         const l = el('label', '', label);
-        l.append(input);
+        l.append(input, defaultNoteFor(input, setting).node); // config defaults
         return [l, input];
       };
-      const [tenantLabel, tenantInput] = field('m365-tenant', 'Directory (tenant) ID', getSettings().m365Tenant ?? '', 'xxxxxxxx-xxxx-… or contoso.onmicrosoft.com');
-      const [idLabel, idInput] = field('m365-client-id', 'Application (client) ID', getSettings().m365ClientId ?? '', 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx');
+      const [tenantLabel, tenantInput] = field('m365-tenant', 'Directory (tenant) ID', getSettings().m365Tenant ?? '', 'xxxxxxxx-xxxx-… or contoso.onmicrosoft.com', 'm365Tenant');
+      const [idLabel, idInput] = field('m365-client-id', 'Application (client) ID', getSettings().m365ClientId ?? '', 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', 'm365ClientId');
       // A switch per optional part, with the permission it adds to sign-in.
       const switches = Object.entries(EXTRAS).map(([k, x]) => {
         const box = el('input');

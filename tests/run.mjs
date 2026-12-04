@@ -14,6 +14,7 @@ import paste from './suites/paste.mjs';
 import mini from './suites/mini.mjs';
 import viewer from './suites/viewer.mjs';
 import signin from './suites/signin.mjs';
+import config from './suites/config.mjs';
 import titles from './suites/titles.mjs';
 import gitlab from './suites/gitlab.mjs';
 import git from './suites/git.mjs';
@@ -28,7 +29,7 @@ import mcp from './suites/mcp.mjs'; // mcp
 import openapi from './suites/openapi.mjs'; // openapi
 import bauhaus3d from './suites/bauhaus3d.mjs'; // bauhaus-3d
 
-const SUITES = { app, edit, folder, git, paste, patch, activity, flow, sandbox, mini, viewer, signin, titles, gitlab, m365, mcp, openapi, bauhaus3d, stats, speed }; // mcp, openapi, bauhaus-3d
+const SUITES = { app, edit, folder, git, paste, patch, activity, flow, sandbox, mini, viewer, config, signin, titles, gitlab, m365, mcp, openapi, bauhaus3d, stats, speed }; // mcp, openapi, bauhaus-3d
 const args = process.argv.slice(2);
 const all = args.includes('--all'); // print every check, not just the failures
 const only = args.filter((a) => a !== '--all'); // e.g. `npm test -- stats` runs one suite

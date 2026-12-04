@@ -2,11 +2,29 @@ import { get, set, del, setMany, delMany, keys, getMany, clear } from '../vendor
 
 const DEFAULT_SETTINGS = { baseUrl: '', apiKey: '', model: '', systemPrompt: '', theme: '', recentModels: [], knownModels: [], knownModelsFrom: '', sidebarCollapsed: false, showStats: false };
 
+// Settings come in three layers, each over the one before: the built-in defaults above, the
+// deployment's config.json (see config.js), then what this person changed. Only that last layer is
+// saved, and a value equal to the default under it isn't kept: it follows the default, so when the
+// deployment changes config.json, everyone who hasn't changed that setting gets the new value.
+let fromConfig = {};
+const defaults = () => ({ ...DEFAULT_SETTINGS, ...fromConfig });
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+export const useDefaults = (values) => { fromConfig = { ...values }; };
+
+// The value config.json gives a setting, or undefined when it gives none.
+export const configDefault = (key) => fromConfig[key];
+
 export async function loadSettings() {
-  return { ...DEFAULT_SETTINGS, ...(await get('settings')) };
+  return structuredClone({ ...defaults(), ...ownChanges((await get('settings')) ?? {}) });
 }
 
-export const saveSettings = (settings) => set('settings', settings);
+function ownChanges(settings) {
+  const base = defaults();
+  return Object.fromEntries(Object.entries(settings).filter(([key, value]) => !same(value, base[key])));
+}
+
+export const saveSettings = (settings) => set('settings', ownChanges(settings));
 
 async function metaKeys() {
   return (await keys()).filter((k) => typeof k === 'string' && k.startsWith('chatmeta:'));

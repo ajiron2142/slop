@@ -14,12 +14,13 @@ import { createMessages } from './components/messages.js';
 import { createComposer } from './components/composer.js';
 import { createPicker } from './components/picker.js';
 import { createSettings } from './components/settings.js';
+import { loadConfig, defaultsFrom } from './config.js';
 import { createMeter } from './components/meter.js';
 import { createPanel } from './components/panel.js';
 import { PASTE_TOOLS, hasPastes, isPasteTool, runPasteTool, pasteText } from './paste.js'; // smart paste
 import { miniSupported, createMini } from './mini.js'; // mini window
 import { createViewer } from './viewer.js'; // image viewer
-import { loadConfig, createAuth, renderSignIn } from './oidc.js'; // sign-in
+import { createAuth, renderSignIn } from './oidc.js'; // sign-in
 import { autoTitle } from './autotitle.js'; // chat titles
 import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab.js'; // gitlab
 import { createM365, isM365Tool } from './m365.js'; // m365
@@ -839,6 +840,7 @@ $('input').addEventListener('input', keepDraft);
 
 async function init() {
   navigator.storage?.persist?.().catch(() => {});
+  const { config, note: configNote } = await readConfig();
   state.settings = await store.loadSettings();
   applyTheme(state.settings.theme);
   sidebar.setCollapsed(state.settings.sidebarCollapsed);
@@ -847,7 +849,7 @@ async function init() {
   modelPicker.set([], state.settings.model);
   render();
   showDraft(); // a draft for a new chat, after a reload
-  const note = await setUpSignIn(); // sign-in
+  const note = [configNote, await setUpSignIn(config)].filter(Boolean).join(' '); // sign-in
   // gitlab: also finishes a connect coming back from GitLab. Models don't wait for it.
   gitlab.start().then((gitlabNote) => { if (gitlabNote) openSettings(gitlabNote); });
   m365.start().then((m365Note) => { if (m365Note) openSettings(m365Note); else render(); }); // m365: also finishes a connect coming back from Microsoft
@@ -860,15 +862,23 @@ async function init() {
   }
 }
 
-// sign-in: config.json (optional) can pre-fill the base URL and turn on signing in. Returns a message
-// to show when something went wrong, '' otherwise.
-async function setUpSignIn() {
+// config.json (optional): the deployment's defaults for settings, under what this person changed (see
+// config.js). Returns the file and a message to show when something in it was wrong, '' otherwise.
+async function readConfig() {
   try {
     const config = await loadConfig();
-    if (config?.baseUrl && !state.settings.baseUrl) {
-      state.settings.baseUrl = config.baseUrl;
-      await store.saveSettings(state.settings);
-    }
+    const { defaults, problems } = defaultsFrom(config);
+    store.useDefaults(defaults);
+    return { config, note: problems };
+  } catch (e) {
+    return { config: null, note: e.message };
+  }
+}
+
+// sign-in: when config.json has an "oidc" section, signing in takes the place of an API key. Returns a
+// message to show when something went wrong, '' otherwise.
+async function setUpSignIn(config) {
+  try {
     if (!config?.oidc) return '';
     state.auth = createAuth(config.oidc);
     useSignIn((options) => state.auth.getToken(options));
