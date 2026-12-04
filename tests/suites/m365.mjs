@@ -53,12 +53,16 @@ export default async function ({ browser, site, mock, check }) {
   await send(p, 'm365 tools');
   const sent = mock.requests.at(-1);
   check('the chat gets the two tools and a line about the account', ['m365_search', 'm365_read'].every((t) => sent.toolNames.includes(t)) && sent.system.includes('Microsoft 365 account (rebel@contoso.com)'));
-  const [found, mail, mailFull, plain, chat, badId, fileId, badKinds, ranged] = results();
-  check('search lists mail and chats with ids, who, when and a clean snippet', found.includes('Mail: 1–2, more with from')
-    && found.includes('[mail/AAMk%2Fabc%2B1%3D] 2026-12-01 14:03 UTC · Dana Wu <dana@contoso.com> · Q4 budget · has attachments\n  The Q4 budget is $1.2M …')
-    && found.includes('Teams chats: 1–2') && found.includes('[chat/19%3Aabc%40thread.v2/1700000000002] 2026-12-02 10:00 UTC · Sam Lee <sam@contoso.com>')
-    && !found.includes('<c0>') && !found.includes('Files'));
-  check('a channel message that turns up has no id, and says it can\'t be read', found.includes('[in a Teams channel, can\'t be read here] 2026-12-02 11:00 UTC · Ana Ruiz') && !found.includes('channel/'));
+  const [found, mail, mailFull, plain, chat, badId, fileId, badKinds, ranged, fromDana, paged, noWords] = results();
+  check('search lists mail with ids, who, when and a clean snippet', found.includes('Mail: 1–2, more with from')
+    && found.includes('[mail/AAMk%2Fabc%2B1%3D] 2026-12-01 14:03 UTC · Dana Wu <dana@contoso.com> · Q4 budget · has attachments\n  The Q4 budget is $1.2M …') && !found.includes('<c0>'));
+  check('chats are looked for in the recent chats, newest first, with the chat\'s name, never through Microsoft Search', found.includes('Teams chats: 1–2 (looked through your 3 most recent chats, 50 latest messages each; 1 couldn\'t be read)')
+    && found.includes('[chat/19%3Aplan%40thread.v2/p3] 2026-12-02 12:00 UTC · Ana Ruiz · Q4 planning\n  Who owns the budget review?')
+    && found.indexOf('/p3]') < found.indexOf('/1700000000001]') && !found.includes('systemEvent') && !found.includes('/p2]')
+    && !ms.searches.some((t) => t === 'chatMessage'));
+  check('every plain word must match, a KQL property counting as its value, the sender\'s name included', fromDana.startsWith('Teams chats: 1–1') && fromDana.includes('/1700000000001] 2026-12-02 09:58 UTC · Dana Wu\n  Budget draft is up'));
+  check('chat results page with size and from', paged.startsWith('Teams chats: 2–2 (') && paged.includes('/1700000000001]') && !paged.includes('/p3]'));
+  check('a chat search with no plain words says so', noWords === 'chats: Error: give some plain words to look for in chats');
   check('an email comes back as its own new text: no HTML, quoted replies or signature', mail.includes('Subject: Q4 budget\nFrom: Dana Wu <dana@contoso.com>') && mail.includes('Hi team,\nThe Q4 budget is $1.2M, see the sheet (https://contoso.sharepoint.com/budget.xlsx).')
     && !mail.includes('QUOTED-OLD') && !mail.includes('Finance Lead') && !mail.includes('color: red') && !/<\/?[a-z]+[ >]/i.test(mail.split('\n\n').slice(1).join('\n\n')) && mail.includes('read with full: true'));
   check('with full, the whole email, quoted part included', mailFull.includes('QUOTED-OLD') && mailFull.includes('Finance Lead') && !mailFull.includes('read with full: true'));
@@ -75,9 +79,9 @@ export default async function ({ browser, site, mock, check }) {
   await send(p, 'm365 trouble');
   const [nothing, throttled, slow, forbidden, syntax] = results();
   check('no results says none', nothing === 'Mail: none');
-  check('a short "slow down" is waited out once', throttled.startsWith('Teams chats: 1–2'));
+  check('a short "slow down" is waited out once', throttled.startsWith('Mail: 1–2'));
   check('a long one is an error saying when to try', slow === 'mail: Error: Microsoft 365 is busy (HTTP 429). Try again in 60 seconds.');
-  check('a 403 names the permissions, and the other kind still answers', forbidden.includes('chats: Error: Microsoft 365 refused this (HTTP 403: Missing scope Chat.Read)') && forbidden.includes('missing a permission: Mail.Read, Chat.Read') && forbidden.includes('Mail: 1–2'));
+  check('a 403 names the permissions, and the other kind still answers', forbidden.includes('mail: Error: Microsoft 365 refused this (HTTP 403: Access is denied). It needs the delegated permission Mail.Read, granted to the app registration with consent.') && forbidden.includes('Teams chats: none'));
   check('a bad query gives Microsoft\'s reason', syntax === 'mail: Error: Microsoft 365 answered HTTP 400: Syntax error in the query');
 
   // An expired token is renewed once, without asking.

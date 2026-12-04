@@ -656,10 +656,13 @@ export const M365_CALLS = {
     ['m365_read', { id: 'file/b%21drive/doc1' }],
     ['m365_search', { query: 'budget', kinds: ['files'] }],
     ['m365_read', { id: 'mail/plain1', start_line: 2, end_line: 3 }],
+    ['m365_search', { query: 'from:dana draft', kinds: ['chats'] }],
+    ['m365_search', { query: 'budget', kinds: ['chats'], size: 1, from: 1 }],
+    ['m365_search', { query: 'received>=2026-11-01', kinds: ['chats'] }],
   ],
   'm365 trouble': [
     ['m365_search', { query: 'nothing', kinds: ['mail'] }],
-    ['m365_search', { query: 'throttle', kinds: ['chats'] }],
+    ['m365_search', { query: 'throttle', kinds: ['mail'] }],
     ['m365_search', { query: 'slowdown', kinds: ['mail'] }],
     ['m365_search', { query: 'forbidden', kinds: ['chats', 'mail'] }],
     ['m365_search', { query: 'bad:(', kinds: ['mail'] }],
@@ -678,7 +681,7 @@ export const M365_MAIL_HTML = '<html><head><style>p { color: red; }</style></hea
 export async function fakeMicrosoft(context) {
   const crypto = await import('node:crypto');
   const LOGIN = 'https://login.microsoftonline.com/contoso.onmicrosoft.com';
-  const ms = { requests: [], grants: [], authorize: [], scope: 'Mail.Read Chat.Read User.Read openid profile email', rejectNext: false, throttled: new Set(), hold: [] };
+  const ms = { requests: [], grants: [], authorize: [], scope: 'Mail.Read Chat.Read User.Read openid profile email', rejectNext: false, throttled: new Set(), hold: [], searches: [] };
   const codes = new Map();
   let n = 0;
   let refresh = null;
@@ -732,10 +735,6 @@ export async function fakeMicrosoft(context) {
       { hitId: MAIL_ID, summary: 'The Q4 <c0>budget</c0> is $1.2M <ddd/>', resource: { '@odata.type': '#microsoft.graph.message', id: MAIL_ID, subject: 'Q4 budget', receivedDateTime: '2026-12-01T14:03:00Z', hasAttachments: true, from: { emailAddress: { name: 'Dana Wu', address: 'dana@contoso.com' } } } },
       { hitId: 'plain1', summary: 'Budget looks fine', resource: { '@odata.type': '#microsoft.graph.message', subject: 'Re: budget', receivedDateTime: '2026-11-30T09:00:00Z', from: { emailAddress: { name: 'Sam Lee', address: 'sam@contoso.com' } } } },
     ],
-    chatMessage: [
-      { hitId: 'h1', summary: 'push the <c0>budget</c0> review', resource: { '@odata.type': 'microsoft.graph.chatMessage', id: '1700000000002', createdDateTime: '2026-12-02T10:00:00Z', chatId: '19:abc@thread.v2', channelIdentity: {}, from: { emailAddress: { name: 'Sam Lee', address: 'sam@contoso.com' } } } },
-      { hitId: 'h2', summary: '<c0>budget</c0> owners', resource: { '@odata.type': 'microsoft.graph.chatMessage', id: 'r2', createdDateTime: '2026-12-02T11:00:00Z', chatId: '19:chan@thread.tacv2', channelIdentity: { teamId: 't1', channelId: '19:chan@thread.tacv2' }, subject: '', from: { emailAddress: { name: 'Ana Ruiz' } } } },
-    ],
   };
 
   await context.route('https://graph.microsoft.com/**', async (route) => {
@@ -750,10 +749,12 @@ export async function fakeMicrosoft(context) {
       const r = JSON.parse(req.postData()).requests[0];
       const q = r.query.queryString;
       const type = r.entityTypes[0];
+      ms.searches.push(type);
       if (q === 'hang') { ms.hold.push(route); return; } // never answers
       if (q === 'throttle' && !ms.throttled.has(type)) { ms.throttled.add(type); return json(route, { error: { code: 'TooManyRequests', message: 'Slow down' } }, 429, { 'Retry-After': '1' }); }
       if (q === 'slowdown') return json(route, { error: { code: 'TooManyRequests' } }, 429, { 'Retry-After': '60' });
-      if (q === 'forbidden' && type === 'chatMessage') return json(route, { error: { code: 'Forbidden', message: 'Missing scope Chat.Read' } }, 403);
+      if (type === 'chatMessage') return json(route, { error: { code: 'Forbidden', message: 'Access to ChatMessage in Graph API requires ChannelMessage.Read.All' } }, 403); // as Microsoft answers with Chat.Read alone
+      if (q === 'forbidden') return json(route, { error: { code: 'Forbidden', message: 'Access is denied' } }, 403);
       if (q.includes('(')) return json(route, { error: { code: 'BadRequest', message: 'Syntax error in the query' } }, 400);
       const found = q === 'nothing' ? [] : (hits[type] ?? []).slice(r.from, r.from + r.size);
       return json(route, { value: [{ searchTerms: [q], hitsContainers: [{ hits: found, total: found.length, moreResultsAvailable: type === 'message' && q !== 'nothing' }] }] });
@@ -763,6 +764,19 @@ export async function fakeMicrosoft(context) {
     if (p === '/me/messages/plain1') return json(route, { subject: 'Re: budget', from: { emailAddress: { name: 'Sam Lee', address: 'sam@contoso.com' } }, toRecipients: [], receivedDateTime: '2026-11-30T09:00:00Z', body: { contentType: 'text', content: 'Budget looks fine to me.\r\n> old quoted line\r\n\r\nSam\r\n-- \r\nSam Lee, Platform\r\n' } });
     const chatMsg = (id, t, who, html) => ({ id, messageType: 'message', createdDateTime: t, from: { user: { displayName: who } }, body: { contentType: 'html', content: html }, webUrl: `https://teams.microsoft.com/l/message/${id}` });
     if (p === `/chats/${encodeURIComponent('19:abc@thread.v2')}/messages/1700000000002`) return json(route, chatMsg('1700000000002', '2026-12-02T10:00:00Z', 'Sam Lee', '<p>Can we push the <at id="0">Dana</at> review?</p><attachment id="x"></attachment>'));
+    // The chats, latest first, and each one's latest messages.
+    if (p === '/me/chats') {
+      if (url.searchParams.get('$orderby') !== 'lastMessagePreview/createdDateTime desc' || url.searchParams.get('$top') !== '20') return json(route, { error: { message: 'unexpected query' } }, 400);
+      return json(route, { value: [{ id: '19:plan@thread.v2', topic: 'Q4 planning', chatType: 'group' }, { id: '19:abc@thread.v2', topic: null, chatType: 'oneOnOne' }, { id: '19:gone@thread.v2', topic: null, chatType: 'oneOnOne' }] });
+    }
+    const latest = url.searchParams.get('$orderby') === 'createdDateTime desc' && !url.searchParams.get('$filter') && url.searchParams.get('$top') === '50';
+    if (latest && p === `/chats/${encodeURIComponent('19:plan@thread.v2')}/messages`) {
+      return json(route, { value: [chatMsg('p3', '2026-12-02T12:00:00Z', 'Ana Ruiz', 'Who owns the <b>budget</b> review?'), { ...chatMsg('p2', '2026-12-02T11:30:00Z', 'Sam Lee', ''), deletedDateTime: '2026-12-02T11:31:00Z' }, chatMsg('p1', '2026-12-01T08:00:00Z', 'Dana Wu', 'Kickoff notes')] });
+    }
+    if (latest && p === `/chats/${encodeURIComponent('19:abc@thread.v2')}/messages`) {
+      return json(route, { value: [chatMsg('1700000000002', '2026-12-02T10:00:00Z', 'Sam Lee', '<p>Can we push the <at id="0">Dana</at> review?</p>'), chatMsg('1700000000001', '2026-12-02T09:58:00Z', 'Dana Wu', 'Budget <b>draft</b> is up'), { id: 'sys', messageType: 'systemEventMessage', createdDateTime: '2026-12-02T09:00:00Z', body: { content: 'budget' } }] });
+    }
+    if (latest && p === `/chats/${encodeURIComponent('19:gone@thread.v2')}/messages`) return json(route, { error: { code: 'Forbidden', message: 'not a member' } }, 403);
     if (p === `/chats/${encodeURIComponent('19:abc@thread.v2')}/messages`) {
       const f = url.searchParams.get('$filter');
       if (f !== 'createdDateTime lt 2026-12-02T10:00:00Z' || url.searchParams.get('$orderby') !== 'createdDateTime desc') return json(route, { error: { message: `unexpected ${f}` } }, 400);

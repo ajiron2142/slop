@@ -2,8 +2,10 @@
 // Microsoft 365 account in Settings with the tenant ID and client ID of an Entra app registration
 // (platform: single-page application; redirect URI: this page's address; delegated permissions:
 // Mail.Read and Chat.Read), then turns it on per chat from the + menu. That chat gets two tools:
-// m365_search (Microsoft Search with a KQL query, over mail and Teams chats) and m365_read (one email
-// or chat message in full, cleaned by m365-text.js so it costs few tokens).
+// m365_search (mail: Microsoft Search with a KQL query; chats: plain words, looked for in the most
+// recent chats) and m365_read (one email or chat message in full, cleaned by m365-text.js so it costs
+// few tokens). Chats aren't searched with Microsoft Search because that needs ChannelMessage.Read.All,
+// even for chats alone.
 //
 // Rules, all fixed: sign-in asks only for the read permissions in SCOPE, and a token that grants
 // anything not in ALLOWED is refused and never kept; every request is a GET, except the POST that
@@ -33,6 +35,8 @@ const PAGE = 10; // results per kind, unless the model asks for another number
 const MAX_PAGE = 25; // Microsoft's limit for mail
 const CHAT_BEFORE = 25; // a chat message is read with the messages before it, up to this many
 const KINDS = { mail: 'message', chats: 'chatMessage' };
+const RECENT_CHATS = 20; // chat search looks through this many chats, the latest first
+const CHAT_MESSAGES = 50; // and this many of each one's latest messages (Microsoft's most per request)
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 
@@ -43,9 +47,9 @@ const tool = (name, description, properties, required = []) =>
 
 export const M365_TOOLS = [
   tool('m365_search', "Search the user's Microsoft 365, read-only: mail and Teams chats. " +
-    'The query is KQL (Microsoft Search): words, "exact phrases", AND/OR/NOT, and properties such as from:dana, to:, subject:budget, ' +
-    'hasattachment:true, received>=2026-11-01. ' +
-    'Returns, for each kind, a short list: an id in brackets, when, who, the subject, and a snippet. Read one in full with m365_read.', {
+    'For mail the query is KQL (Microsoft Search): words, "exact phrases", AND/OR/NOT, and properties such as from:dana, to:, subject:budget, ' +
+    `hasattachment:true, received>=2026-11-01. Chats are searched differently: every plain word of the query must appear in a message, its sender's name or the chat's name, and only the ${RECENT_CHATS} most recent chats, ${CHAT_MESSAGES} latest messages each, are looked through. ` +
+    'Returns, for each kind, a short list: an id in brackets, when, who, the subject or chat, and a snippet. Read one in full with m365_read.', {
     query: str('KQL query.'),
     kinds: { type: 'array', items: { type: 'string', enum: Object.keys(KINDS) }, description: 'Which kinds to search; both if left out.' },
     size: int(`Results per kind (1–${MAX_PAGE}, default ${PAGE}).`),
@@ -89,6 +93,7 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
 
   // One request to Microsoft Graph, as JSON. Only the search query is a POST; everything else is a GET.
   async function graph(path, { signal, body } = {}) {
+    const need = path.includes('chat') ? 'Chat.Read' : 'Mail.Read';
     const post = path === '/search/query';
     for (let fresh = false, waited = false; ;) {
       const token = await auth?.getToken({ force: fresh });
@@ -109,7 +114,7 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))).error ?? {};
         const why = err.message ? `: ${err.message}` : '';
-        if (res.status === 403) throw new Error(`Microsoft 365 refused this (HTTP 403${why}). Your account, or the app IT registered, may be missing a permission: ${PERMISSIONS.join(', ')}.`);
+        if (res.status === 403) throw new Error(`Microsoft 365 refused this (HTTP 403${why}). It needs the delegated permission ${need}, granted to the app registration with consent.`);
         throw new Error(`Microsoft 365 answered HTTP ${res.status}${why}`);
       }
       return res.json();
@@ -185,14 +190,15 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
     const from = args.from ?? 0;
     if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE) throw new Error(`size is a whole number from 1 to ${MAX_PAGE}`);
     if (!Number.isInteger(from) || from < 0) throw new Error('from is a whole number, 0 or more');
-    // Microsoft Search takes one kind at a time for mail and chats, so each kind is its own request, all at once.
+    // Each kind is searched on its own, all at once.
     const parts = await Promise.all(kinds.map(async (kind) => {
       try {
+        if (kind === 'chats') return await searchChats(query, size, from, signal);
         const answer = await graph('/search/query', { signal, body: { requests: [{ entityTypes: [KINDS[kind]], query: { queryString: query }, from, size }] } });
         const box = answer.value?.[0]?.hitsContainers?.[0] ?? {};
         const hits = box.hits ?? [];
-        const head = `${kind === 'mail' ? 'Mail' : 'Teams chats'}: ${hits.length ? `${from + 1}–${from + hits.length}` : 'none'}${box.moreResultsAvailable ? ', more with from' : ''}`;
-        return [head, ...hits.map((hit) => item(kind, hit))].join('\n');
+        const head = `Mail: ${hits.length ? `${from + 1}–${from + hits.length}` : 'none'}${box.moreResultsAvailable ? ', more with from' : ''}`;
+        return [head, ...hits.map(mailItem)].join('\n');
       } catch (e) {
         if (e.name === 'AbortError') throw e;
         return `${kind}: Error: ${e.name === 'TimeoutError' ? `Microsoft 365 didn't answer within ${WAIT} seconds` : e.message}`;
@@ -201,19 +207,51 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
     return { label: `Searched Microsoft 365 for "${query}"`, result: parts.join('\n\n') };
   }
 
-  // One search result: "[id] when · who · subject", then its snippet.
-  function item(kind, hit) {
+  // One email found: "[id] when · who · subject", then its snippet.
+  function mailItem(hit) {
     const r = hit.resource ?? {};
     const quote = snippet(hit.summary || r.bodyPreview);
-    let line;
-    if (kind === 'mail') {
-      line = `[mail/${encodeURIComponent(r.id ?? hit.hitId)}] ${when(r.receivedDateTime ?? r.sentDateTime)} · ${person(r.from?.emailAddress)} · ${r.subject || '(no subject)'}${r.hasAttachments ? ' · has attachments' : ''}`;
-    } else {
-      // A Teams channel message can turn up too; only chats can be read (Chat.Read), so it gets no id.
-      const channel = r.channelIdentity?.teamId;
-      line = `${channel ? '[in a Teams channel, can\'t be read here]' : `[chat/${ids(r.chatId, r.id)}]`} ${when(r.createdDateTime)} · ${person(r.from?.emailAddress)}${r.subject ? ` · ${r.subject}` : ''}`;
-    }
+    const line = `[mail/${encodeURIComponent(r.id ?? hit.hitId)}] ${when(r.receivedDateTime ?? r.sentDateTime)} · ${person(r.from?.emailAddress)} · ${r.subject || '(no subject)'}${r.hasAttachments ? ' · has attachments' : ''}`;
     return `${line}${quote ? `\n  ${quote}` : ''}`;
+  }
+
+  // Teams chats, with Chat.Read alone: the most recent chats, then each one's latest messages (a few
+  // chats at a time), and the messages that have every plain word of the query, newest first. KQL
+  // operators and properties are left out (from:dana looks for "dana").
+  async function searchChats(query, size, from, signal) {
+    const words = query.toLowerCase().replace(/"/g, ' ').split(/\s+/)
+      .map((w) => w.replace(/^[a-z]+:/, '')).filter((w) => w && !/^(and|or|not)$/.test(w) && !/[<>=]/.test(w));
+    if (!words.length) throw new Error('give some plain words to look for in chats');
+    const chats = (await graph(`/me/chats?$top=${RECENT_CHATS}&$orderby=${encodeURIComponent('lastMessagePreview/createdDateTime desc')}`, { signal })).value ?? [];
+    let missed = 0;
+    const found = [];
+    await inTurns(chats, 5, async (chat) => {
+      let messages;
+      try {
+        messages = (await graph(`/chats/${encodeURIComponent(chat.id)}/messages?$top=${CHAT_MESSAGES}&$orderby=${encodeURIComponent('createdDateTime desc')}`, { signal })).value ?? [];
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+        missed++;
+        return;
+      }
+      for (const m of messages) {
+        if (!shown(m) || m.deletedDateTime) continue;
+        const text = teamsText(m.body);
+        const who = m.from?.user?.displayName ?? m.from?.application?.displayName ?? '';
+        const hay = `${who}\n${chat.topic ?? ''}\n${text}`.toLowerCase();
+        if (words.every((w) => hay.includes(w))) found.push({ chat, m, who, text });
+      }
+    });
+    found.sort((a, b) => String(b.m.createdDateTime).localeCompare(String(a.m.createdDateTime)));
+    const page = found.slice(from, from + size);
+    const head = `Teams chats: ${page.length ? `${from + 1}–${from + page.length}` : 'none'}${found.length > from + size ? ', more with from' : ''}`
+      + ` (looked through your ${chats.length} most recent chats, ${CHAT_MESSAGES} latest messages each${missed ? `; ${missed} couldn't be read` : ''})`;
+    return [head, ...page.map(({ chat, m, who, text }) => {
+      const at = text.toLowerCase().indexOf(words.find((w) => text.toLowerCase().includes(w)) ?? '');
+      const start = Math.max(0, at - 60);
+      const quote = `${start ? '…' : ''}${text.slice(start, start + 200).replace(/\s+/g, ' ').trim()}${start + 200 < text.length ? '…' : ''}`;
+      return `[chat/${ids(chat.id, m.id)}] ${when(m.createdDateTime)} · ${who || 'Someone'}${chat.topic ? ` · ${chat.topic}` : ''}${quote ? `\n  ${quote}` : ''}`;
+    })].join('\n');
   }
 
   // An id from m365_search: its kind and parts, or an error that shows the form.
@@ -291,6 +329,14 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
     disconnect,
     run,
   };
+}
+
+// Runs `fn` on every item, at most `limit` at a time.
+async function inTurns(items, limit, fn) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) await fn(items[next++]);
+  }));
 }
 
 // Waits `ms`, or rejects at once when `signal` (Stop) fires.
