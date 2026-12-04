@@ -1,0 +1,21 @@
+# Temporary: screenshots for review on the mcp-shots branch only. Deploys nothing.
+name: Screenshots
+on:
+  push:
+    branches: [mcp-shots]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: node shots-tmp/shots.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots-tmp/out
+      - run: npm test
