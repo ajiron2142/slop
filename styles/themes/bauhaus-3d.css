@@ -1,0 +1,276 @@
+/* ============================================================
+   BAUHAUS 3D — Bauhaus with weight: slabs you can press, a menu of keys,
+   a Send ball that turns into a Stop square, a hop while it thinks,
+   and a small game in each new chat (app/bauhaus-games.js, which only
+   runs while this theme is on).
+
+   Light comes from the top left, so every shadow falls down and to the
+   right, and sunk things (the message box, the game's holes) are shaded
+   on their top and left.
+
+   To remove it: delete this file, app/bauhaus-games.js and
+   tests/suites/bauhaus3d.mjs, and the lines marked "bauhaus-3d" in
+   index.html (two) and tests/run.mjs.
+   ============================================================ */
+
+.theme-bauhaus3d {
+  --bg: #f1ece1;
+  --surface: #fbf8f1;
+  --ink: #1b1b1b;
+  --muted: #77706a;
+  --line: #1b1b1b;
+  --accent: #d23f2a;
+  --on-accent: #f7f2e7;
+  --blue: #24509e;
+  --yellow: #efb225;
+  --user-bg: #d23f2a;
+  --user-ink: #f7f2e7;
+  --bot-bg: transparent;
+  --code-bg: #e6dfcf;
+  --font-body: "Jost", "Futura", system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --font-meta: var(--font-body);
+  --text: 15.5px;
+  --leading: 1.55;
+  --bubble-pad: 14px 18px;
+  --bubble-radius: 0;
+  --gap: 24px;
+  --measure: 86%;
+  --radius: 0;
+  --paper: var(--bg);
+  --time-wait: #d8d0bf; --time-think: var(--yellow); --time-tools: var(--accent); --time-write: var(--blue);
+
+  /* The 3D parts. */
+  --red: #d23f2a; --red-d: #6e1c10;
+  --blu: #24509e; --blu-d: #0d2250;
+  --yel: #efb225; --yel-d: #6b4c06;
+  --cre: #fbf8f1; --cre-d: #c9bfa9;
+  --tan: #e6dccb; --tan-d: #b9ad93;
+  --slab: 4px 4px 0 var(--ink);
+  --slab-sm: 3px 3px 0 var(--ink);
+  --well: inset 4px 4px 0 var(--cre-d);
+  --bounce: cubic-bezier(.3, 1.5, .55, 1);
+}
+
+/* ---- From Bauhaus: type, header, messages, code ---- */
+.theme-bauhaus3d .chat-header { border-bottom: 2px solid var(--ink); }
+.theme-bauhaus3d .chat-title { display: flex; align-items: center; gap: 12px; font-size: 23px; font-weight: 500; text-transform: lowercase; }
+.theme-bauhaus3d .chat-title::before {
+  content: "";
+  flex-shrink: 0;
+  width: 52px;
+  height: 14px;
+  background:
+    radial-gradient(circle at 7px 7px, var(--accent) 6.5px, transparent 7.2px),
+    linear-gradient(var(--blue), var(--blue)) 19px 0 / 14px 14px no-repeat,
+    linear-gradient(to top right, transparent 50%, var(--yellow) 50%) 38px 0 / 14px 14px no-repeat;
+}
+.theme-bauhaus3d .who { display: flex; align-items: center; gap: 8px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink); }
+.theme-bauhaus3d .who::before { content: ""; width: 9px; height: 9px; background: var(--blue); }
+.theme-bauhaus3d .user .who { justify-content: flex-end; }
+.theme-bauhaus3d .user .who::before { background: var(--accent); border-radius: 50%; }
+.theme-bauhaus3d .body ul { list-style: square; }
+.theme-bauhaus3d .body li::marker { color: var(--accent); }
+.theme-bauhaus3d .body pre { background: var(--ink); color: var(--bg); --code-keyword: #ff6a4d; --code-string: #f4c430; --code-number: #ff9e3d; --code-title: #7aaeff; --code-attr: #c9c2b4; --code-comment: #8f8a80; }
+.theme-bauhaus3d .composer { border-top: 2px solid var(--ink); }
+.theme-bauhaus3d .stats-time .stats-part .stats-seg, .theme-bauhaus3d .stats-card .stats-tokens span, .theme-bauhaus3d .stats-legend span::before { border-radius: 0; }
+.theme-bauhaus3d .stats-sec { border-top: 2px solid var(--ink); }
+
+/* ---- Slabs: buttons stand up off the page and sink when pressed ---- */
+.theme-bauhaus3d :is(.chat-header .icon-btn, .chat-header .model, .composer .attach), .theme-bauhaus3d.sidebar .btn {
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--slab-sm);
+  transition: transform .08s, box-shadow .08s;
+}
+.theme-bauhaus3d :is(.chat-header .icon-btn, .chat-header .model, .composer .attach):active, .theme-bauhaus3d.sidebar .btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.theme-bauhaus3d .chat-header .model { font-weight: 500; }
+.theme-bauhaus3d.sidebar #new-chat { background: var(--yellow); }
+
+/* ---- The chat list: rows are slabs; on a phone they drop in one by one as it slides open ---- */
+.theme-bauhaus3d.sidebar { border-right: 2px solid var(--ink); }
+.theme-bauhaus3d .search { border: 2px solid var(--ink); box-shadow: var(--well); }
+.theme-bauhaus3d .chat-list li { margin: 0 4px 8px 0; border: 2px solid var(--ink); border-radius: 0; background: var(--surface); box-shadow: var(--slab-sm); }
+.theme-bauhaus3d .chat-list li.active { background: var(--yellow); }
+.theme-bauhaus3d .chat-list li.chat-empty { border: 0; box-shadow: none; background: none; }
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .sidebar-open .theme-bauhaus3d .chat-list li { animation: b3-drop .5s var(--bounce) both; animation-delay: calc(.2s + var(--b3-i, 7) * 70ms); }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(1) { --b3-i: 0; }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(2) { --b3-i: 1; }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(3) { --b3-i: 2; }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(4) { --b3-i: 3; }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(5) { --b3-i: 4; }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(6) { --b3-i: 5; }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(7) { --b3-i: 6; }
+}
+
+/* ---- Messages: your message is a red slab that flips down as it's sent; replies hang off a blue bar ---- */
+.theme-bauhaus3d .user .body { border: 2px solid var(--ink); border-radius: 0; font-weight: 500; box-shadow: var(--slab); }
+.theme-bauhaus3d .assistant .body { position: relative; padding: 2px 0 2px 18px; }
+.theme-bauhaus3d .assistant .body::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 6px; background: var(--blue); box-shadow: 1px 1px 0 var(--blu-d), 2px 2px 0 var(--blu-d), 3px 3px 0 var(--blu-d); }
+@media (prefers-reduced-motion: no-preference) {
+  .theme-bauhaus3d .messages.replying .msg.user:nth-last-child(2) .body { animation: b3-flip .6s cubic-bezier(.3, 1.4, .5, 1) both; transform-origin: 50% 0; }
+}
+
+/* ---- What a reply is doing: a yellow ball hops while it waits, thinks or runs a step ---- */
+.theme-bauhaus3d .act-spin { width: 9px; height: 9px; border: 0; border-radius: 50%; background: var(--yellow); box-shadow: 1px 1px 0 var(--yel-d); animation: b3-hop .6s cubic-bezier(.4, 0, .6, 1) infinite; }
+
+/* ---- Composer: a sunk message box, a + slab, and a yellow Send ball that becomes a red Stop square ---- */
+.theme-bauhaus3d .composer textarea { border: 2px solid var(--ink); border-radius: 0; background: var(--surface); box-shadow: var(--well); }
+.theme-bauhaus3d .send {
+  width: 44px; height: 44px; padding: 0; border: 2px solid var(--ink); border-radius: 50%;
+  background: var(--yellow); color: var(--ink); font-size: 0; position: relative;
+  box-shadow: var(--slab-sm);
+  transition: border-radius .3s var(--bounce), background-color .2s, transform .08s, box-shadow .08s;
+}
+.theme-bauhaus3d .send:hover { opacity: 1; }
+.theme-bauhaus3d .send:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+/* The arrow is drawn, not typed: a font's "→" sits below the middle of its line. */
+.theme-bauhaus3d .send::before { content: ""; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
+.theme-bauhaus3d .send.stop { border-radius: 0; background: var(--accent); }
+.theme-bauhaus3d.chat .send.stop::before { content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; background: var(--on-accent); -webkit-mask: none; mask: none; }
+
+/* ---- The + menu: cards that unfold upward, and tan keys for the switches ---- */
+.theme-bauhaus3d .attach-menu { border: 2px solid var(--ink); border-radius: 0; background: var(--tan); box-shadow: var(--slab); perspective: 700px; }
+.theme-bauhaus3d .attach-menu button { border-radius: 0; }
+.theme-bauhaus3d .attach-menu button:hover, .theme-bauhaus3d .attach-menu button:focus-visible { background: var(--surface); }
+@media (prefers-reduced-motion: no-preference) {
+  .theme-bauhaus3d .attach-menu:not([hidden]) button { animation: b3-unfold .4s cubic-bezier(.3, 1.4, .5, 1) both; transform-origin: 50% 100%; }
+  .theme-bauhaus3d .attach-menu:not([hidden]) > :nth-child(2) { animation-delay: 40ms; }
+  .theme-bauhaus3d .attach-menu:not([hidden]) > :nth-child(3) { animation-delay: 80ms; }
+  .theme-bauhaus3d .attach-menu:not([hidden]) > :nth-child(4) { animation-delay: 120ms; }
+  .theme-bauhaus3d .attach-menu:not([hidden]) > :nth-child(5) { animation-delay: 160ms; }
+  .theme-bauhaus3d .attach-menu:not([hidden]) > :nth-child(n+6), .theme-bauhaus3d .attach-menu:not([hidden]) .mcp-menu button { animation-delay: 200ms; }
+}
+/* A switch is a tan key at the end of its row: up when off, pressed down and blue when on. */
+.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"]::after {
+  content: "";
+  flex: none;
+  position: relative;
+  top: -2px;
+  left: -3px;
+  width: 22px;
+  height: 18px;
+  margin-left: auto;
+  border: 2px solid var(--ink);
+  background: var(--tan);
+  box-shadow: 1px 1px 0 var(--tan-d), 2px 2px 0 var(--tan-d), 3px 3px 0 var(--tan-d), 4px 4px 0 var(--ink), 5px 5px 0 var(--ink);
+  transition: transform .12s, background-color .15s, box-shadow .12s;
+}
+.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="true"]::after { background: var(--blue); transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--blu-d), 2px 2px 0 var(--ink); }
+
+/* ---- Chips over the message box are small slabs ---- */
+.theme-bauhaus3d .tray-chip { border: 2px solid var(--ink); border-radius: 0; background: var(--surface); box-shadow: var(--slab-sm); }
+
+/* ---- Animations ---- */
+@keyframes b3-drop { from { transform: translateY(-40px); opacity: 0; } 60% { opacity: 1; } to { transform: none; } }
+@keyframes b3-flip { from { transform: rotateX(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes b3-unfold { from { transform: rotateX(95deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes b3-hop { 0%, 100% { transform: translateY(0) scale(1.1, .9); } 50% { transform: translateY(-5px) scale(.95, 1.05); } }
+@media (prefers-reduced-motion: reduce) { .theme-bauhaus3d .act-spin { animation: none; } }
+
+/* ============================================================
+   The new-chat game (app/bauhaus-games.js). It sits in a message from slop,
+   and goes away as soon as the chat has a message.
+   ============================================================ */
+.theme-bauhaus3d .b3-hello { align-self: stretch; display: flex; flex-direction: column; gap: 6px; margin: 0; width: 100%; font-size: var(--text); color: var(--ink); }
+.theme-bauhaus3d .messages > .empty:has(.b3-hello) { margin: 0 0 auto; align-self: stretch; }
+.theme-bauhaus3d .b3-hello .b3-line { position: relative; padding-left: 18px; }
+.theme-bauhaus3d .b3-hello .b3-line::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 6px; background: var(--blue); box-shadow: 1px 1px 0 var(--blu-d), 2px 2px 0 var(--blu-d), 3px 3px 0 var(--blu-d); }
+.theme-bauhaus3d .b3-game {
+  position: relative; margin: 6px 0 0 18px; width: min(calc(100% - 22px), 300px); height: 300px;
+  border: 2px solid var(--ink); background: var(--surface); box-shadow: var(--slab);
+  overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.theme-bauhaus3d .g-game { position: absolute; inset: 0; padding: 14px; display: flex; flex-direction: column; }
+.theme-bauhaus3d .g-game[hidden] { display: none !important; }
+.theme-bauhaus3d .g-game.busy .g-go { visibility: hidden; }
+.theme-bauhaus3d .g-game.busy .g-msg:empty { display: none; }
+.theme-bauhaus3d .g-row { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 15px; font-weight: 500; }
+.theme-bauhaus3d .g-score { font: 500 15px "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; background: var(--ink); color: #f1ece1; padding: 3px 9px; box-shadow: 3px 3px 0 var(--red); min-width: 2ch; text-align: center; }
+.theme-bauhaus3d :is(.g-go, .g-clear) { border: 2px solid var(--ink); font: 600 12px/1 var(--font-body); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); cursor: pointer; transition: transform .08s, box-shadow .08s; }
+.theme-bauhaus3d .g-go { margin: 0; padding: 9px 18px; background: var(--yellow); box-shadow: 1px 1px 0 var(--yel-d), 2px 2px 0 var(--yel-d), 3px 3px 0 var(--yel-d); }
+.theme-bauhaus3d .g-clear { position: absolute; left: 50%; bottom: 14px; z-index: 40; transform: translateX(-50%); padding: 8px 10px; font-size: 11px; background: var(--cre); box-shadow: 1px 1px 0 var(--cre-d), 2px 2px 0 var(--cre-d), 3px 3px 0 var(--cre-d); }
+.theme-bauhaus3d .g-go:active { transform: translate(3px, 3px); box-shadow: none; }
+.theme-bauhaus3d .g-clear:active { transform: translate(calc(-50% + 3px), 3px); box-shadow: none; }
+.theme-bauhaus3d :is(.g-copy, .g-whack, .g-odd, .g-stack) { justify-content: center; align-items: center; gap: 16px; }
+@keyframes b3-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+/* Poster: tap to stamp shapes. */
+.theme-bauhaus3d .g-poster { justify-content: center; align-items: center; cursor: crosshair; }
+.theme-bauhaus3d .g-hint { position: relative; z-index: 30; pointer-events: none; text-align: center; font-size: 19px; font-weight: 500; text-transform: lowercase; transition: opacity .25s; }
+.theme-bauhaus3d .g-poster:has(.g-stamp:not(.out)) .g-hint { opacity: 0; }
+.theme-bauhaus3d .g-stamp { position: absolute; z-index: 5; pointer-events: none; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); rotate: var(--r); animation: b3-stamp .32s cubic-bezier(.3, 1.6, .5, 1) both; }
+.theme-bauhaus3d .g-stamp.c { border-radius: 50%; background: var(--k); }
+.theme-bauhaus3d .g-stamp.s { background: var(--k); }
+.theme-bauhaus3d .g-stamp.t::before { content: ""; position: absolute; inset: 0; background: var(--k); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.theme-bauhaus3d .g-stamp.out { animation: b3-out .3s ease-in both; }
+.theme-bauhaus3d .g-poster.thud { animation: b3-thud .18s ease-out; }
+@keyframes b3-stamp { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(.9); opacity: 1; } 100% { transform: none; } }
+@keyframes b3-out { to { transform: scale(.4); opacity: 0; } }
+@keyframes b3-thud { 50% { transform: translateY(2px); } }
+
+/* Copy the shapes. */
+.theme-bauhaus3d .g-pads { display: flex; gap: 22px; align-items: center; }
+.theme-bauhaus3d .g-pads.n4, .theme-bauhaus3d .g-pads.n5 { gap: 14px; }
+.theme-bauhaus3d .g-pads button { position: relative; isolation: isolate; width: 62px; height: 62px; border: 0; padding: 0; cursor: pointer; transition: transform .08s, box-shadow .08s, filter .08s; }
+.theme-bauhaus3d .g-pads.n4 button, .theme-bauhaus3d .g-pads.n5 button { width: 50px; height: 50px; }
+.theme-bauhaus3d .g-pads button[hidden] { display: none; }
+.theme-bauhaus3d .g-pads .c { border-radius: 50%; background: var(--red); box-shadow: 5px 5px 0 var(--red-d); }
+.theme-bauhaus3d .g-pads .s { background: var(--blu); box-shadow: 5px 5px 0 var(--blu-d); }
+.theme-bauhaus3d .g-pads .t { background: none; }
+.theme-bauhaus3d .g-pads .t::before, .theme-bauhaus3d .g-pads .t::after { content: ""; position: absolute; inset: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.theme-bauhaus3d .g-pads .t::before { background: var(--yel); }
+.theme-bauhaus3d .g-pads .t::after { z-index: -1; transform: translate(5px, 5px); background: var(--yel-d); transition: transform .08s; }
+.theme-bauhaus3d .g-pads .d { border-radius: 100% 0 0 0; background: var(--ink); box-shadow: 5px 5px 0 #8a8273; }
+.theme-bauhaus3d .g-pads .h { border-radius: 50% 50% 0 0; background: var(--blu); box-shadow: 5px 5px 0 var(--blu-d); }
+.theme-bauhaus3d .g-pads button.lit { transform: translate(4px, 4px); filter: brightness(1.18); }
+.theme-bauhaus3d .g-pads :is(.c, .s, .h).lit { box-shadow: 1px 1px 0 var(--blu-d); }
+.theme-bauhaus3d .g-pads .c.lit { box-shadow: 1px 1px 0 var(--red-d); }
+.theme-bauhaus3d .g-pads .t.lit::after { transform: translate(1px, 1px); }
+.theme-bauhaus3d .g-pads .d.lit { background: #57514a; box-shadow: 1px 1px 0 #8a8273; filter: none; }
+.theme-bauhaus3d .g-pads button.new { animation: b3-new .5s cubic-bezier(.3, 1.6, .5, 1); }
+.theme-bauhaus3d .g-copy.oops .g-pads { animation: b3-shake .4s; }
+@keyframes b3-new { 0% { transform: translateY(40px) scale(.6); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+
+/* Tap the shapes before they sink. */
+.theme-bauhaus3d .g-holes { display: grid; grid-template-columns: repeat(3, 64px); gap: 14px 22px; justify-content: center; }
+.theme-bauhaus3d .g-hole { position: relative; width: 64px; height: 64px; background: #ddd4c2; border: 2px solid var(--ink); box-shadow: inset 5px 5px 0 var(--tan-d); overflow: hidden; }
+.theme-bauhaus3d .g-hole b { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; transform: translateY(64px); transition: transform .16s cubic-bezier(.3, 1.5, .5, 1); cursor: pointer; isolation: isolate; touch-action: manipulation; }
+.theme-bauhaus3d .g-hole b.up { transform: none; }
+.theme-bauhaus3d .g-hole b.hit { transform: translateY(64px) scale(.5); transition: transform .12s ease-in; }
+.theme-bauhaus3d .g-hole b.c { border-radius: 50%; background: var(--red); box-shadow: 4px 4px 0 var(--red-d); }
+.theme-bauhaus3d .g-hole b.s { background: var(--blu); box-shadow: 4px 4px 0 var(--blu-d); }
+.theme-bauhaus3d .g-hole b.t::before, .theme-bauhaus3d .g-hole b.t::after { content: ""; position: absolute; inset: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.theme-bauhaus3d .g-hole b.t::before { background: var(--yel); }
+.theme-bauhaus3d .g-hole b.t::after { z-index: -1; transform: translate(4px, 4px); background: var(--yel-d); }
+.theme-bauhaus3d .g-hole b.x { background: var(--ink); box-shadow: 4px 4px 0 #8a8273; }
+.theme-bauhaus3d .g-hole b.x::before, .theme-bauhaus3d .g-hole b.x::after { content: ""; position: absolute; left: 50%; top: 50%; width: 24px; height: 4px; margin: -2px 0 0 -12px; background: var(--red); transform: rotate(45deg); }
+.theme-bauhaus3d .g-hole b.x::after { transform: rotate(-45deg); }
+.theme-bauhaus3d .g-whack.oops .g-holes { animation: b3-shake .4s; }
+
+/* Stack the blocks. */
+.theme-bauhaus3d .g-tower { position: relative; flex: none; width: 100%; height: 150px; overflow: hidden; border-bottom: 4px solid var(--ink); cursor: pointer; touch-action: manipulation; }
+.theme-bauhaus3d .g-tw { position: absolute; inset: 0; transition: transform .3s ease-out; }
+.theme-bauhaus3d .g-tw b { position: absolute; height: 18px; border: 2px solid var(--ink); box-sizing: border-box; }
+.theme-bauhaus3d .g-tw .g-moving { display: none; }
+.theme-bauhaus3d .g-stack.busy .g-tw .g-moving { display: block; }
+.theme-bauhaus3d .g-tw .g-cut { animation: b3-cut .6s ease-in forwards; }
+.theme-bauhaus3d .g-tw .g-perfect { animation: b3-perfect .35s ease-out; }
+@keyframes b3-cut { to { transform: translateY(120px) rotate(40deg); opacity: 0; } }
+@keyframes b3-perfect { 50% { filter: brightness(1.5); } }
+
+/* Find the odd one out. */
+.theme-bauhaus3d .g-grid { display: grid; gap: 4px; width: min(100%, 180px); margin: 0 auto; }
+.theme-bauhaus3d .g-cell { position: relative; aspect-ratio: 1; border: 0; padding: 0; background: none; cursor: pointer; filter: drop-shadow(3px 3px 0 var(--ink)); touch-action: manipulation; }
+.theme-bauhaus3d .g-cell::before { content: ""; position: absolute; inset: 16%; background: var(--k); }
+.theme-bauhaus3d .g-cell.c::before { border-radius: 50%; }
+.theme-bauhaus3d .g-cell.t::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.theme-bauhaus3d .g-odd.oops .g-grid { animation: b3-shake .4s; }
+.theme-bauhaus3d .g-odd .g-grid:empty { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-bauhaus3d :is(.g-stamp, .g-poster.thud, .g-pads button.new, .g-tw .g-perfect) { animation: none; }
+}
