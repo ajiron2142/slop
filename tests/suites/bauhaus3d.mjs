@@ -1,6 +1,6 @@
 // Bauhaus 3D (optional theme + add-ons): the empty chat shows slop's game message only in this
-// theme, a chat with messages never does, the header shows the chat's name, a reply fades in word
-// by word without changing its text, and every other theme keeps the plain look.
+// theme, a chat with messages never does, the header shows the chat's name, a reply is shown once
+// with its text unchanged, and every other theme keeps the plain look.
 // Removed along with styles/themes/bauhaus-3d.css, app/bauhaus-games.js and app/bauhaus-extras.js.
 import { openApp, send } from '../helpers.mjs';
 
