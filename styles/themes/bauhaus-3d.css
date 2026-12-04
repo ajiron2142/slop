@@ -81,7 +81,7 @@
 .theme-bauhaus3d .stats-sec { border-top: 2px solid var(--ink); }
 
 /* ---- Slabs: buttons stand up off the page and sink when pressed ---- */
-.theme-bauhaus3d :is(.chat-header .icon-btn, .chat-header .model, .composer .attach) {
+.theme-bauhaus3d :is(.chat-header .icon-btn, .chat-header .model, .composer .attach), .theme-bauhaus3d.sidebar .btn {
   border: 2px solid var(--ink);
   border-radius: 0;
   background: var(--surface);
@@ -89,12 +89,39 @@
   box-shadow: var(--slab-sm);
   transition: transform .08s, box-shadow .08s;
 }
-.theme-bauhaus3d :is(.chat-header .icon-btn, .chat-header .model, .composer .attach):active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.theme-bauhaus3d :is(.chat-header .icon-btn, .chat-header .model, .composer .attach):active, .theme-bauhaus3d.sidebar .btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
 .theme-bauhaus3d .chat-header .model { font-weight: 500; }
-.theme-bauhaus3d .chat-header #mini-btn { background: var(--tan); }
+.theme-bauhaus3d.sidebar #new-chat { background: var(--red); color: var(--on-accent); }
+.theme-bauhaus3d.sidebar .settings-btn, .theme-bauhaus3d .chat-header :is(#mini-btn, #menu-btn) { background: var(--tan); }
+/* The button that opens and closes the side pane is a tan slab too. */
+.theme-bauhaus3d.sidebar .collapse-btn {
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--tan);
+  color: var(--ink);
+  box-shadow: var(--slab-sm);
+  transition: transform .08s, box-shadow .08s;
+}
+.theme-bauhaus3d.sidebar .collapse-btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
 .theme-bauhaus3d .composer .attach { background: var(--blu); color: var(--on-accent); }
 
-/* ---- The side pane stays as plain Bauhaus has it: simple, no slabs ---- */
+/* ---- The chat list: rows are slabs; on a phone they drop in one by one as it slides open ---- */
+.theme-bauhaus3d.sidebar { border-right: 2px solid var(--ink); }
+.theme-bauhaus3d .search { border: 2px solid var(--ink); box-shadow: var(--well); }
+.theme-bauhaus3d .chat-list li { margin: 0 4px 8px 0; border: 2px solid var(--ink); border-radius: 0; background: var(--tan); box-shadow: var(--slab-sm); }
+.theme-bauhaus3d .chat-list li.active { background: var(--yellow); }
+.theme-bauhaus3d .chat-list li.chat-empty { border: 0; box-shadow: none; background: none; }
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .sidebar-open .theme-bauhaus3d .chat-list li { animation: b3-drop .5s var(--bounce) both; animation-delay: calc(.2s + var(--b3-i, 7) * 70ms); }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(1) { --b3-i: 0; }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(2) { --b3-i: 1; }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(3) { --b3-i: 2; }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(4) { --b3-i: 3; }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(5) { --b3-i: 4; }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(6) { --b3-i: 5; }
+  .sidebar-open .theme-bauhaus3d .chat-list li:nth-child(7) { --b3-i: 6; }
+}
 
 /* ---- Messages: your message is a red slab that flips down as it's sent; replies hang off a blue bar ---- */
 .theme-bauhaus3d .user .body { border: 2px solid var(--ink); border-radius: 0 0 0 32px; font-weight: 500; box-shadow: var(--slab); }
@@ -204,6 +231,7 @@
 .theme-bauhaus3d .tray-remove:hover, .theme-bauhaus3d.sidebar .chat-delete:hover { background: none; color: var(--red); }
 
 /* ---- Animations ---- */
+@keyframes b3-drop { from { transform: translateY(-40px); opacity: 0; } 60% { opacity: 1; } to { transform: none; } }
 @keyframes b3-flip { from { transform: rotateX(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes b3-unfold { from { transform: rotateX(95deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes b3-hop { 0%, 100% { transform: translateY(0) scale(1.1, .9); } 50% { transform: translateY(-5px) scale(.95, 1.05); } }
