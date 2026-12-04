@@ -120,10 +120,13 @@ export async function getKeyInfo(settings) {
 // every request marks the system prompt (the tools come before it, so they're covered too) and its
 // newest message, so the next request reuses everything up to there. Two of the four marks Anthropic
 // allows. A mark goes on a message's last part, so plain text becomes a one-part list to carry it; a
-// message with nothing in it gets none. LiteLLM's docs say other providers ignore the marks. The
-// messages passed in are left as they are.
+// message with nothing in it gets none. A tool result is the exception: its mark goes on the message
+// itself, which LiteLLM puts on the tool_result block Anthropic reads (Bedrock: a cache point after
+// it); a mark on its text would land inside that block instead. LiteLLM drops the marks for other
+// providers. The messages passed in are left as they are.
 const MARK = { type: 'ephemeral' };
 function marked(m) {
+  if (m.role === 'tool') return m.content ? { ...m, cache_control: MARK } : m;
   const parts = typeof m.content === 'string' ? (m.content ? [{ type: 'text', text: m.content }] : []) : m.content ?? [];
   return parts.length ? { ...m, content: [...parts.slice(0, -1), { ...parts.at(-1), cache_control: MARK }] } : m;
 }
@@ -132,8 +135,9 @@ const withCacheMarks = (messages) => messages.map((m, i) => ((i === 0 && m.role 
 // Streams a reply, calling onDelta with each piece of text. Resolves with any tool calls
 // the model made (only possible when tools are sent), the token usage the server reports
 // at the end, and why the reply finished ("stop", "length", "tool_calls"). `maxTokens` caps how
-// much the model may write; without it the provider's own default applies.
-export async function streamChat({ settings, messages, tools, noMoreTools, maxTokens, signal, onDelta, onReasoning, onRetry, onToolCall }) {
+// much the model may write; without it the provider's own default applies. `onOpen` is called once
+// the provider has taken the request and starts answering: from then on it may bill for it.
+export async function streamChat({ settings, messages, tools, noMoreTools, maxTokens, signal, onDelta, onReasoning, onRetry, onToolCall, onOpen }) {
   const body = JSON.stringify({
     model: settings.model,
     messages: withCacheMarks(messages),
@@ -156,6 +160,7 @@ export async function streamChat({ settings, messages, tools, noMoreTools, maxTo
     }
   }
   if (onRetry) onRetry(null, 0);
+  onOpen?.();
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   const calls = [];

@@ -170,6 +170,9 @@ export default async function ({ browser, site, mock, check }) {
   const round = mock.requests.at(-1);
   const twoMarks = (r) => r.roles[0] === 'system' && r.marked.join() === `0,${r.roles.length - 1}`;
   check('each request marks the system prompt and the newest message for caching, nothing else', twoMarks(sent) && sent.roles.at(-1) === 'user' && twoMarks(round) && round.roles.at(-1) === 'tool');
+  // A tool result's mark goes on the message, which LiteLLM puts on Anthropic's tool_result block (a mark on
+  // its text would end up inside that block, where it may be ignored); its text stays plain.
+  check('a tool result carries its cache mark on the message itself, its text left as plain text', round.markedAs.at(-1) === 'tool:message:text' && sent.markedAs.at(-1) === 'user:part:parts');
   check('your message is sent exactly as you typed it', !/Today is|app-note|Current date/.test(sent.sent.split('"role":"user"').slice(1).join('')));
   check('the time is not saved or shown in the chat', !(await p.textContent('#messages')).includes('Current date'));
   check('sent message shows thumbnail and file chips', (await p.$$('.msg.user .file-thumb')).length === 1 && (await p.$$('.msg.user .file-chip')).length === 2);

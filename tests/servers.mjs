@@ -160,13 +160,16 @@ deleted file mode 100644
 -Gone soon.
 `;
 
-// A message as it was before its cache mark: the mark left out, and text that was put in a one-part
-// list to carry it read as plain text again.
-function unmarked(m) {
+// A message as it was before its cache mark: the mark left out (on the message, or on a part), and
+// text that was put in a one-part list to carry it read as plain text again.
+function unmarked({ cache_control, ...m }) {
   if (!Array.isArray(m.content)) return m;
   const parts = m.content.map(({ cache_control, ...part }) => part);
   return { ...m, content: parts.length === 1 && parts[0].type === 'text' ? parts[0].text : parts };
 }
+// Where a message carries its cache mark, as LiteLLM reads it: on the message itself (LiteLLM puts it
+// on the block it becomes, for a tool result Anthropic's tool_result), or on a part of its content.
+const markOf = (m) => (m.cache_control ? 'message' : Array.isArray(m.content) && m.content.some((part) => part.cache_control) ? 'part' : null);
 
 export async function startMock() {
   const requests = []; // every chat request received, newest last
@@ -204,9 +207,10 @@ export async function startMock() {
     req.on('data', (c) => (raw += c));
     req.on('end', async () => {
       const body = JSON.parse(raw);
-      // Cache marks, as LiteLLM takes them (cache_control on a part of the message): which messages
-      // carry one is kept for the checks, then every message is read as if it had none.
-      const marked = body.messages.flatMap((m, i) => (Array.isArray(m.content) && m.content.some((part) => part.cache_control) ? [i] : []));
+      // Cache marks, as LiteLLM takes them: which messages carry one, and where, is kept for the
+      // checks, then every message is read as if it had none.
+      const marked = body.messages.flatMap((m, i) => (markOf(m) ? [i] : []));
+      const markedAs = body.messages.map((m) => markOf(m) && `${m.role}:${markOf(m)}:${typeof m.content === 'string' ? 'text' : 'parts'}`).filter(Boolean);
       body.messages = body.messages.map(unmarked);
       // A chat-title request: "Mock chat title", or an error / an answer too long to use, on request.
       if (String(body.messages[0]?.content).startsWith('Write a title')) {
@@ -217,6 +221,7 @@ export async function startMock() {
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
         sse(res, { choices: [{ delta: { content: answer } }] });
         sse(res, { choices: [{ delta: {}, finish_reason: 'stop' }] });
+        if (body.stream_options?.include_usage) sse(res, usage(body, answer));
         return res.end('data: [DONE]\n\n');
       }
       const last = body.messages.filter((m) => m.role === 'user').at(-1);
@@ -232,6 +237,7 @@ export async function startMock() {
         toolNames: (body.tools ?? []).map((t) => t.function.name),
         sent: JSON.stringify(body.messages),
         marked, // which messages carried a cache mark, by index
+        markedAs, // and how: "role:message|part:text|parts", in order
         roles: body.messages.map((m) => m.role),
         system: body.messages[0].role === 'system' ? body.messages[0].content : '',
         images: parts.filter((p) => p.type === 'image_url').length,
@@ -256,6 +262,18 @@ export async function startMock() {
         else sse(res, { choices: [{ delta: { content: 'The first half of the answer' } }] });
         if (kind === 'nodone') { sse(res, { choices: [{ delta: {}, finish_reason: 'stop' }] }); return res.end(); }
         if (kind === 'doneonly') return res.end('data: [DONE]\n\n');
+        return res.end();
+      }
+      // "twodrop …": a tool call that's reported in full, then a second round whose stream stops with no
+      // word of how it ended and no token report (a lost connection, or a stop, mid-answer).
+      if (text.startsWith('twodrop')) {
+        if (!body.messages.some((m) => m.role === 'tool')) {
+          sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: 't1', type: 'function', function: { name: 'made_up_tool', arguments: '{}' } }] } }] });
+          sse(res, { choices: [{ delta: {}, finish_reason: 'tool_calls' }] });
+          if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(40)));
+          return res.end('data: [DONE]\n\n');
+        }
+        sse(res, { choices: [{ delta: { content: 'Half of the second round' } }] });
         return res.end();
       }
       if (text.startsWith('rogue ')) { // calls the named tool whether or not it was offered, then reports what came back

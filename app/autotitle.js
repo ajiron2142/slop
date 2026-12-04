@@ -15,26 +15,31 @@ const PROMPT = 'Write a title for this conversation: at most 5 words and about 3
 const MAX_WORDS = 8;
 const MAX_CHARS = 60;
 
-// The title for a chat from its first message and reply, or null to keep the one it has.
+// The title for a chat from its first message and reply (null keeps the one it has), the request's
+// token usage, so the chat's cost includes it, and whether the provider took the request but never
+// reported its usage (missed), so the cost is shown as a lower bound.
 export async function autoTitle(settings, messages) {
   const first = messages.find((m) => m.role === 'user');
   const reply = messages.find((m) => m.role === 'assistant');
-  if (!first?.content || !reply?.content) return null;
+  if (!first?.content || !reply?.content) return { title: null, usage: null, missed: false };
   let text = '';
+  let open = false;
+  let usage = null;
   try {
-    await streamChat({
+    ({ usage } = await streamChat({
       settings,
       messages: [
         { role: 'system', content: PROMPT },
         { role: 'user', content: `User: ${first.content.slice(0, 1500)}\n\nAssistant: ${reply.content.slice(0, 1500)}` },
       ],
       maxTokens: 100, // room for models that think first; the title itself is a few words
+      onOpen: () => { open = true; },
       onDelta: (delta) => { text += delta; },
-    });
+    }));
   } catch {
-    return null;
+    return { title: null, usage: null, missed: open };
   }
-  return titleFrom(text);
+  return { title: titleFrom(text), usage, missed: !usage };
 }
 
 // The rule: the first non-empty line, without wrapping quotes or trailing punctuation, of at most
