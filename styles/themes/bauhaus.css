@@ -39,7 +39,7 @@
 .theme-bauhaus .chat-title { min-width: 0; }
 /* The open chat's name in place of "chat", cut short with … when long. */
 .theme-bauhaus .chat-title:has(.chat-name:not(:empty)) .chat-word { display: none; }
-.theme-bauhaus .chat-name:not(:empty) { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.theme-bauhaus .chat-name:not(:empty) { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-block: 0.2em; margin-block: -0.2em; } /* room for g, p, y below the line without moving the header */
 .theme-bauhaus .chat-title::before {
   content: "";
   flex-shrink: 0;
