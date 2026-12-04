@@ -36,8 +36,9 @@ const TOOL_NAME = /^[A-Za-z0-9_-]{1,50}$/;
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 const TYPES = ['string', 'integer', 'number', 'boolean', 'array'];
 
-// A pair of curly braces, the usual mark for an API, in the line style of slop's other icons.
-export const ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H7a2 2 0 0 0-2 2v3.5a2.5 2.5 0 0 1-2.5 2.5 2.5 2.5 0 0 1 2.5 2.5V18a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v3.5a2.5 2.5 0 0 0 2.5 2.5 2.5 2.5 0 0 0-2.5 2.5V18a2 2 0 0 1-2 2h-1"/></svg>';
+// Curly braces around three dots, { • • • }, close to Swagger's own mark, in the line style of slop's
+// other icons. The dots are round line ends drawn a little heavier, so they stay crisp when small.
+export const ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H7a2 2 0 0 0-2 2v3.5a2.5 2.5 0 0 1-2.5 2.5 2.5 2.5 0 0 1 2.5 2.5V18a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v3.5a2.5 2.5 0 0 0 2.5 2.5 2.5 2.5 0 0 0-2.5 2.5V18a2 2 0 0 1-2 2h-1"/><path stroke-width="2.2" d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>';
 
 const plain = (value, max) => String(value ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '').slice(0, max);
 const origin = () => globalThis.location?.origin ?? 'this page\'s address';
