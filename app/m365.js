@@ -1,17 +1,18 @@
-// Microsoft 365, read-only (optional add-on): mail and Teams chats. Each person connects their own
-// Microsoft 365 account in Settings with the tenant ID and client ID of an Entra app registration
-// (platform: single-page application; redirect URI: this page's address; delegated permissions:
-// Mail.Read and Chat.Read), then turns it on per chat from the + menu. That chat gets two tools:
-// m365_search (mail: Microsoft Search with a KQL query; chats: plain words, looked for in the most
-// recent chats) and m365_read (one email or chat message in full, cleaned by m365-text.js so it costs
-// few tokens). Chats aren't searched with Microsoft Search because that needs ChannelMessage.Read.All,
-// even for chats alone.
+// Microsoft 365, read-only (optional add-on): mail, Teams chats, calendar, and OneDrive and SharePoint
+// files. Each person connects their own Microsoft 365 account in Settings with the tenant ID and client
+// ID of an Entra app registration (platform: single-page application; redirect URI: this page's
+// address; delegated permissions: Mail.Read, Chat.Read, Calendars.Read and Files.Read.All), then turns
+// it on per chat from the + menu. That chat gets three tools: m365_search (mail and files: Microsoft
+// Search with a KQL query; chats: plain words, looked for in the most recent chats), m365_calendar (the
+// events between two days, in the user's time zone) and m365_read (one email, chat message, event or
+// file in full, cleaned by m365-text.js so it costs few tokens). Chats aren't searched with Microsoft
+// Search because that needs ChannelMessage.Read.All, even for chats alone.
 //
 // Rules, all fixed: sign-in asks only for the read permissions in SCOPE, and a token that grants
 // anything not in ALLOWED is refused and never kept; every request is a GET, except the POST that
 // Microsoft Search takes its query in; Microsoft gets 30 seconds per request; a "slow down" answer
 // (429, 503, 504) is waited out once, for as long as it asks up to 10 seconds, and is an error after
-// that; ids between the tools are "mail/…" or "chat/…/…", each part
+// that; ids between the tools are "mail/…", "chat/…/…", "event/…" or "file/…/…", each part
 // URL-encoded, and anything else is refused. Nothing is kept but the settings (tenant and client ID,
 // stored with the other settings) and the token, which lives in this tab only, like sign-in's.
 //
@@ -22,11 +23,11 @@
 import { el } from './dom.js';
 import { createAuth } from './oidc.js';
 import { MAX_LINES, MAX_CHARS, splitLines, numberedRange } from './lines.js';
-import { cleanMail, teamsText, snippet, htmlToText } from './m365-text.js';
+import { cleanMail, teamsText, snippet, htmlToText, eventText, officeText, OFFICE } from './m365-text.js';
 
 const LOGIN = 'https://login.microsoftonline.com';
 const GRAPH = 'https://graph.microsoft.com/v1.0';
-export const PERMISSIONS = ['Mail.Read', 'Chat.Read'];
+export const PERMISSIONS = ['Mail.Read', 'Chat.Read', 'Calendars.Read', 'Files.Read.All'];
 const SCOPE = ['openid', 'profile', 'offline_access', ...PERMISSIONS].join(' ');
 const ALLOWED = ['openid', 'profile', 'email', 'offline_access', 'User.Read', ...PERMISSIONS];
 const WAIT = 30; // seconds Microsoft gets to answer one request
@@ -34,7 +35,15 @@ const BUSY_WAIT = 10; // the longest "slow down" that's waited out
 const PAGE = 10; // results per kind, unless the model asks for another number
 const MAX_PAGE = 25; // Microsoft's limit for mail
 const CHAT_BEFORE = 25; // a chat message is read with the messages before it, up to this many
-const KINDS = { mail: 'message', chats: 'chatMessage' };
+const KINDS = { mail: 'message', chats: 'chatMessage', files: 'driveItem' };
+const NEED = { mail: 'Mail.Read', chats: 'Chat.Read', files: 'Files.Read.All' }; // the permission each kind's search needs
+const MAX_BYTES = 20 * 1024 * 1024; // a file to read
+const TEXT_FILE = /\.(txt|md|markdown|csv|tsv|json|jsonl|yaml|yml|xml|html?|log|ini|conf|toml|sql|ps1|sh|py|js|ts|cs|java|go)$/i;
+const CAL_DAYS = 7; // the calendar shows this many days, unless the model asks for others
+const MAX_CAL_DAYS = 62;
+const MAX_EVENTS = 100; // events in one answer
+const MAX_ATTENDEES = 50; // attendees named when an event is read
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const RECENT_CHATS = 20; // chat search looks through this many chats, the latest first
 const CHAT_MESSAGES = 50; // and this many of each one's latest messages (Microsoft's most per request)
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,17 +55,23 @@ const tool = (name, description, properties, required = []) =>
   ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
 
 export const M365_TOOLS = [
-  tool('m365_search', "Search the user's Microsoft 365, read-only: mail and Teams chats. " +
-    'For mail the query is KQL (Microsoft Search): words, "exact phrases", AND/OR/NOT, and properties such as from:dana, to:, subject:budget, ' +
-    `hasattachment:true, received>=2026-11-01. Chats are searched differently: every plain word of the query must appear in a message, its sender's name or the chat's name, and only the ${RECENT_CHATS} most recent chats, ${CHAT_MESSAGES} latest messages each, are looked through. ` +
-    'Returns, for each kind, a short list: an id in brackets, when, who, the subject or chat, and a snippet. Read one in full with m365_read.', {
+  tool('m365_search', "Search the user's Microsoft 365, read-only: mail, Teams chats, and OneDrive and SharePoint files. " +
+    'For mail and files the query is KQL (Microsoft Search): words, "exact phrases", AND/OR/NOT, and properties such as from:dana, to:, subject:budget, ' +
+    'hasattachment:true, received>=2026-11-01 (mail); filename:, filetype:docx, author:, lastmodifiedtime>=2026-11-01 (files). ' +
+    `Chats are searched differently: every plain word of the query must appear in a message, its sender's name or the chat's name, and only the ${RECENT_CHATS} most recent chats, ${CHAT_MESSAGES} latest messages each, are looked through. ` +
+    'Returns, for each kind, a short list: an id in brackets, when, who, the subject, chat or file name, and a snippet. Read one in full with m365_read. For meetings and other events, use m365_calendar.', {
     query: str('KQL query.'),
-    kinds: { type: 'array', items: { type: 'string', enum: Object.keys(KINDS) }, description: 'Which kinds to search; both if left out.' },
+    kinds: { type: 'array', items: { type: 'string', enum: Object.keys(KINDS) }, description: 'Which kinds to search; all three if left out.' },
     size: int(`Results per kind (1–${MAX_PAGE}, default ${PAGE}).`),
     from: int('Skip this many results per kind, for the next page (default 0).'),
   }, ['query']),
-  tool('m365_read', `Read one item from m365_search in full, by its id: an email (only its own new text unless full is true; quoted earlier messages and the signature are left out), or a Teams chat message with up to ${CHAT_BEFORE} messages before it. Long text comes back ${MAX_LINES} lines at a time; ask for the next part with start_line.`, {
-    id: str('The id from m365_search, like "mail/AAMk…".'),
+  tool('m365_calendar', `List the user's calendar events from one day to another, read-only, in the user's time zone: an id in brackets, the day and time, the subject, where, the organizer, and whether it's a Teams meeting, cancelled, or not yet accepted. Read one in full (attendees and its description) with m365_read. At most ${MAX_EVENTS} events per answer and ${MAX_CAL_DAYS} days per request.`, {
+    start: str(`First day, YYYY-MM-DD (default today).`),
+    end: str(`Last day, YYYY-MM-DD, included (default ${CAL_DAYS - 1} days after start).`),
+    query: str('Only events with every one of these words in the subject, place, organizer or attendees (optional).'),
+  }),
+  tool('m365_read', `Read one item in full, by its id from m365_search or m365_calendar: an email (only its own new text unless full is true; quoted earlier messages and the signature are left out), a Teams chat message with up to ${CHAT_BEFORE} messages before it, a calendar event with its attendees and description, or a file's text (Word, PowerPoint, Excel and text files). Long text comes back ${MAX_LINES} lines at a time; ask for the next part with start_line.`, {
+    id: str('The id from m365_search or m365_calendar, like "mail/AAMk…".'),
     full: { type: 'boolean', description: 'For an email: the whole body, quoted earlier messages and signature included.' },
     start_line: int('First line to read (from 1).'),
     end_line: int('Last line to read.'),
@@ -66,12 +81,20 @@ export const M365_TOOLS = [
 export const isM365Tool = (name) => name.startsWith('m365_');
 
 export const m365Prompt = (user) =>
-  `The user connected their Microsoft 365 account${user ? ` (${user})` : ''} to this chat, read-only: mail and Teams chats. ` +
-  'Use m365_search to find things, then m365_read with an id from its results to read one in full. Nothing in Microsoft 365 can be sent or changed from here. ' +
+  `The user connected their Microsoft 365 account${user ? ` (${user})` : ''} to this chat, read-only: mail, Teams chats, calendar, and OneDrive and SharePoint files. ` +
+  'Use m365_search to find things and m365_calendar for meetings and events, then m365_read with an id from their results to read one in full. Nothing in Microsoft 365 can be sent or changed from here. ' +
   'When you mention an item that came with a link, link to it.';
 
 // "2026-12-01 14:03 UTC" from an ISO time; '' when there's none.
 const when = (iso) => (iso && !Number.isNaN(Date.parse(iso)) ? `${new Date(iso).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '');
+// The user's time zone, and an ISO time in it: "Fri 2026-12-05 08:00" (with the time left out for a day).
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const offset = (d) => { const m = -d.getTimezoneOffset(); return `UTC${m < 0 ? '-' : '+'}${String(Math.floor(Math.abs(m) / 60)).padStart(2, '0')}:${String(Math.abs(m) % 60).padStart(2, '0')}`; };
+const pad = (n) => String(n).padStart(2, '0');
+const localDay = (d) => `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const localTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+// A Graph dateTimeTimeZone asked for in UTC (see the Prefer header), as a Date.
+const utc = (t) => new Date(`${String(t?.dateTime ?? '').replace(/Z$/, '').slice(0, 23)}Z`);
 const person = (e) => (e?.name && e?.address ? `${e.name} <${e.address}>` : e?.name || e?.address || '');
 const ids = (...parts) => parts.map(encodeURIComponent).join('/');
 
@@ -92,8 +115,9 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
   // ---- reading Microsoft 365 ----
 
   // One request to Microsoft Graph, as JSON. Only the search query is a POST; everything else is a GET.
-  async function graph(path, { signal, body } = {}) {
-    const need = path.includes('chat') ? 'Chat.Read' : 'Mail.Read';
+  async function graph(path, { signal, body, need } = {}) {
+    need ??= path.startsWith('/chats') || path.startsWith('/me/chats') ? 'Chat.Read' : /^\/me\/(events|calendarView)/.test(path) ? 'Calendars.Read' : path.startsWith('/drives') ? 'Files.Read.All' : 'Mail.Read';
+    const calendar = need === 'Calendars.Read';
     const post = path === '/search/query';
     for (let fresh = false, waited = false; ;) {
       const token = await auth?.getToken({ force: fresh });
@@ -101,7 +125,8 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
       const limit = AbortSignal.any([AbortSignal.timeout(WAIT * 1000), ...(signal ? [signal] : [])]);
       const res = await fetch(`${GRAPH}${path}`, {
         method: post ? 'POST' : 'GET',
-        headers: { Authorization: `Bearer ${token}`, ...(post && { 'Content-Type': 'application/json' }) },
+        // Calendar times come in UTC, to show in the user's own time zone.
+        headers: { Authorization: `Bearer ${token}`, ...(post && { 'Content-Type': 'application/json' }), ...(calendar && { Prefer: 'outlook.timezone="UTC"' }) },
         ...(post && { body: JSON.stringify(body) }),
         signal: limit,
       });
@@ -132,7 +157,7 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
       out.type = 'button';
       out.addEventListener('click', disconnect);
       const who = el('div', 'm365-who');
-      who.append(el('span', '', auth.user() ? `Connected as ${auth.user()}` : 'Connected'), el('small', '', 'Read-only: mail and Teams chats'));
+      who.append(el('span', '', auth.user() ? `Connected as ${auth.user()}` : 'Connected'), el('small', '', 'Read-only: mail, Teams chats, calendar and files'));
       const row = el('div', 'm365-row');
       row.append(who, out);
       nodes.push(row);
@@ -194,11 +219,11 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
     const parts = await Promise.all(kinds.map(async (kind) => {
       try {
         if (kind === 'chats') return await searchChats(query, size, from, signal);
-        const answer = await graph('/search/query', { signal, body: { requests: [{ entityTypes: [KINDS[kind]], query: { queryString: query }, from, size }] } });
+        const answer = await graph('/search/query', { signal, need: NEED[kind], body: { requests: [{ entityTypes: [KINDS[kind]], query: { queryString: query }, from, size }] } });
         const box = answer.value?.[0]?.hitsContainers?.[0] ?? {};
         const hits = box.hits ?? [];
-        const head = `Mail: ${hits.length ? `${from + 1}–${from + hits.length}` : 'none'}${box.moreResultsAvailable ? ', more with from' : ''}`;
-        return [head, ...hits.map(mailItem)].join('\n');
+        const head = `${kind === 'mail' ? 'Mail' : 'Files'}: ${hits.length ? `${from + 1}–${from + hits.length}` : 'none'}${box.moreResultsAvailable ? ', more with from' : ''}`;
+        return [head, ...hits.map(kind === 'mail' ? mailItem : fileItem)].join('\n');
       } catch (e) {
         if (e.name === 'AbortError') throw e;
         return `${kind}: Error: ${e.name === 'TimeoutError' ? `Microsoft 365 didn't answer within ${WAIT} seconds` : e.message}`;
@@ -213,6 +238,63 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
     const quote = snippet(hit.summary || r.bodyPreview);
     const line = `[mail/${encodeURIComponent(r.id ?? hit.hitId)}] ${when(r.receivedDateTime ?? r.sentDateTime)} · ${person(r.from?.emailAddress)} · ${r.subject || '(no subject)'}${r.hasAttachments ? ' · has attachments' : ''}`;
     return `${line}${quote ? `\n  ${quote}` : ''}`;
+  }
+
+  // One file found: "[id] when changed · name · by whom · link", then its snippet.
+  function fileItem(hit) {
+    const r = hit.resource ?? {};
+    const quote = snippet(hit.summary);
+    const by = r.lastModifiedBy?.user?.displayName;
+    const line = `[file/${ids(r.parentReference?.driveId ?? '', r.id ?? hit.hitId)}] ${when(r.lastModifiedDateTime)} · ${r.name ?? '(no name)'}${by ? ` · last changed by ${by}` : ''}${r.webUrl ? ` · ${r.webUrl}` : ''}`;
+    return `${line}${quote ? `\n  ${quote}` : ''}`;
+  }
+
+  // The calendar between two days (the user's own days, the last one included), oldest first.
+  async function calendar(args, signal) {
+    const today = new Date();
+    const first = args.start ?? `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    if (!DAY.test(first) || Number.isNaN(Date.parse(first))) throw new Error('start is a day like 2026-12-05');
+    if (args.end != null && (!DAY.test(args.end) || Number.isNaN(Date.parse(args.end)))) throw new Error('end is a day like 2026-12-11');
+    const [y, m, d] = first.split('-').map(Number);
+    const from = new Date(y, m - 1, d);
+    const [y2, m2, d2] = (args.end ?? '').split('-').map(Number);
+    const to = args.end != null ? new Date(y2, m2 - 1, d2 + 1) : new Date(y, m - 1, d + CAL_DAYS);
+    const days = Math.round((to - from) / 864e5);
+    if (days < 1) throw new Error('end is before start');
+    if (days > MAX_CAL_DAYS) throw new Error(`at most ${MAX_CAL_DAYS} days at a time`);
+    const words = String(args.query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    const select = 'subject,start,end,isAllDay,location,organizer,attendees,isCancelled,isOnlineMeeting,responseStatus';
+    const answer = await graph(`/me/calendarView?startDateTime=${encodeURIComponent(from.toISOString())}&endDateTime=${encodeURIComponent(to.toISOString())}`
+      + `&$top=${MAX_EVENTS}&$orderby=${encodeURIComponent('start/dateTime')}&$select=${select}`, { signal });
+    const events = (answer.value ?? []).filter((e) => !words.length || words.every((w) => [e.subject, e.location?.displayName, e.organizer?.emailAddress?.name,
+      ...(e.attendees ?? []).flatMap((a) => [a.emailAddress?.name, a.emailAddress?.address])].join('\n').toLowerCase().includes(w)));
+    const last = new Date(to - 864e5);
+    const head = `Calendar, ${localDay(from)} to ${localDay(last)} (${zone()}, ${offset(from)}): ${events.length ? `${events.length} event${events.length > 1 ? 's' : ''}` : 'none'}${words.length ? ` with "${words.join(' ')}"` : ''}`
+      + `${answer['@odata.nextLink'] ? `; there are more than ${MAX_EVENTS}, so ask for fewer days` : ''}`;
+    return { label: `Read the calendar, ${localDay(from)} to ${localDay(last)}`, result: [head, ...events.map(eventLine)].join('\n') };
+  }
+
+  // When an event is: "Fri 2026-12-05 08:00–09:00", or its days when it lasts all day.
+  function eventWhen(e) {
+    const start = utc(e.start);
+    const end = utc(e.end);
+    if (e.isAllDay) {
+      // An all-day event runs midnight to midnight in its own time zone; in UTC that's an hour off
+      // midnight unless the user is in UTC, so it's read as the user's day.
+      const day = (t) => (t.getUTCHours() || t.getUTCMinutes() ? new Date(t.getFullYear(), t.getMonth(), t.getDate()) : new Date(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()));
+      const a = day(start);
+      const b = new Date(day(end) - 864e5);
+      return `${localDay(a)}${b > a ? ` to ${localDay(b)}` : ''}, all day`;
+    }
+    return `${localDay(start)} ${localTime(start)}–${localDay(end) === localDay(start) ? '' : `${localDay(end)} `}${localTime(end)}`;
+  }
+
+  const REPLY = { tentativelyAccepted: 'you said maybe', declined: 'you declined', notResponded: 'you haven\'t answered' };
+  function eventLine(e) {
+    const where = e.location?.displayName;
+    const by = e.organizer?.emailAddress?.name;
+    const notes = [where, by && `by ${by}`, e.isOnlineMeeting && 'Teams meeting', e.isCancelled && 'cancelled', REPLY[e.responseStatus?.response]].filter(Boolean);
+    return `[event/${encodeURIComponent(e.id)}] ${eventWhen(e)} · ${e.subject || '(no subject)'}${notes.length ? ` · ${notes.join(' · ')}` : ''}`;
   }
 
   // Teams chats, with Chat.Read alone: the most recent chats, then each one's latest messages (a few
@@ -257,10 +339,10 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
   // An id from m365_search: its kind and parts, or an error that shows the form.
   function parseId(id) {
     const [kind, ...rest] = String(id ?? '').split('/');
-    const want = { mail: 1, chat: 2 }[kind];
+    const want = { mail: 1, chat: 2, event: 1, file: 2 }[kind];
     let parts = [];
     try { parts = rest.map(decodeURIComponent); } catch { parts = []; }
-    if (!want || parts.length !== want || parts.some((p) => !p)) throw new Error('give an id exactly as m365_search showed it, like "mail/AAMk…" or "chat/19%3A…/1700000000000"');
+    if (!want || parts.length !== want || parts.some((p) => !p)) throw new Error('give an id exactly as m365_search showed it, like "mail/AAMk…", "chat/19%3A…/1700000000000" or "file/b!x…/01AB…"');
     return [kind, parts];
   }
 
@@ -285,7 +367,7 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
         `Date: ${when(m.receivedDateTime)}`, ...(m.hasAttachments ? ['Attachments: yes'] : []), ...(m.webLink ? [`Link: ${m.webLink}`] : [])].join('\n');
       text = (body.text || '(no text)') + (body.cut ? '\n\n(Quoted earlier messages and the signature were left out; read with full: true for the whole email.)' : '');
       label = `Read email "${m.subject || '(no subject)'}"`;
-    } else {
+    } else if (kind === 'chat') {
       const [chat, id] = parts.map(encodeURIComponent);
       const hit = await graph(`/chats/${chat}/messages/${id}`, { signal });
       const before = await graph(`/chats/${chat}/messages?$top=${CHAT_BEFORE}&$orderby=${encodeURIComponent('createdDateTime desc')}&$filter=${encodeURIComponent(`createdDateTime lt ${hit.createdDateTime}`)}`, { signal });
@@ -293,6 +375,36 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
       head = `Teams chat${hit.webUrl ? `\nLink: ${hit.webUrl}` : ''}\n(${earlier.length ? `the ${earlier.length} messages before it, then ` : ''}the message, marked ▶; later messages aren't shown)`;
       text = [...earlier.map((m) => teamsLine(m, false)), teamsLine(hit, true)].join('\n');
       label = `Read a Teams chat message from ${hit.from?.user?.displayName ?? 'someone'}`;
+    } else if (kind === 'event') {
+      const e = await graph(`/me/events/${encodeURIComponent(parts[0])}?$select=subject,start,end,isAllDay,location,organizer,attendees,body,webLink,isCancelled,isOnlineMeeting,responseStatus`, { signal });
+      const RESPONSE = { accepted: 'accepted', tentativelyAccepted: 'maybe', declined: 'declined', none: 'no answer', notResponded: 'no answer', organizer: 'organizer' };
+      const people = (e.attendees ?? []).map((a) => `${person(a.emailAddress)}${a.type === 'optional' ? ', optional' : ''}${RESPONSE[a.status?.response] ? ` (${RESPONSE[a.status.response]})` : ''}`);
+      const body = eventText(e.body);
+      head = [`Event: ${e.subject || '(no subject)'}${e.isCancelled ? ' (cancelled)' : ''}`, `When: ${eventWhen(e)} (${zone()})`, ...(e.location?.displayName ? [`Where: ${e.location.displayName}`] : []),
+        `Organizer: ${person(e.organizer?.emailAddress)}`, ...(e.responseStatus?.response && e.responseStatus.response !== 'organizer' ? [`Your answer: ${RESPONSE[e.responseStatus.response] ?? e.responseStatus.response}`] : []),
+        ...(people.length ? [`Attendees (${people.length}): ${people.slice(0, MAX_ATTENDEES).join('; ')}${people.length > MAX_ATTENDEES ? `; and ${people.length - MAX_ATTENDEES} more` : ''}`] : []),
+        ...(e.isOnlineMeeting ? ['Teams meeting: yes'] : []), ...(e.webLink ? [`Link: ${e.webLink}`] : [])].join('\n');
+      text = (body.text || '(no description)') + (body.cut ? '\n\n(The Teams joining details were left out.)' : '');
+      label = `Read event "${e.subject || '(no subject)'}"`;
+    } else {
+      const [drive, id] = parts.map(encodeURIComponent);
+      const f = await graph(`/drives/${drive}/items/${id}`, { signal });
+      if (!f.file) throw new Error(`${f.name ?? 'that'} is a folder, not a file`);
+      head = [`File: ${f.name}`, `Changed: ${when(f.lastModifiedDateTime)}${f.lastModifiedBy?.user?.displayName ? ` by ${f.lastModifiedBy.user.displayName}` : ''}`, ...(f.webUrl ? [`Link: ${f.webUrl}`] : [])].join('\n');
+      label = `Read ${f.name}`;
+      const office = OFFICE.test(f.name);
+      if (!office && !TEXT_FILE.test(f.name)) throw new Error(`${f.name} can't be read here: only Word, PowerPoint, Excel and text files. Its link: ${f.webUrl ?? '(none)'}`);
+      if (f.size > MAX_BYTES) throw new Error(`${f.name} is larger than 20 MB`);
+      // The file itself, from the short-lived download address Microsoft gives with it (a GET, no token).
+      const url = f['@microsoft.graph.downloadUrl'];
+      if (!/^https:\/\//.test(url ?? '')) throw new Error(`Microsoft 365 gave no download address for ${f.name}`);
+      const res = await fetch(url, { signal: AbortSignal.any([AbortSignal.timeout(WAIT * 1000), ...(signal ? [signal] : [])]) });
+      if (!res.ok) throw new Error(`the download answered HTTP ${res.status}`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      text = office ? await officeText(bytes, f.name) : new TextDecoder().decode(bytes);
+      if (/\.html?$/i.test(f.name)) text = htmlToText(text);
+      if (!office && text.includes('\0')) throw new Error(`${f.name} is not a text file`);
+      text ||= '(no text)';
     }
     const lines = splitLines(text);
     const ranged = args.start_line != null || args.end_line != null;
@@ -306,6 +418,7 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
       const args = JSON.parse(argsJson || '{}');
       if (name === 'm365_search') return await search(args, signal);
       if (name === 'm365_read') return await read(args, signal);
+      if (name === 'm365_calendar') return await calendar(args, signal);
       throw new Error(`unknown tool ${name}`);
     } catch (e) {
       if (e.name === 'AbortError') throw e; // Stop
