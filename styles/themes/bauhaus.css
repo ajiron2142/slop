@@ -36,6 +36,10 @@
   font-weight: 500;
   text-transform: lowercase;
 }
+.theme-bauhaus .chat-title { min-width: 0; }
+/* The open chat's name in place of "chat", cut short with … when long. */
+.theme-bauhaus .chat-title:has(.chat-name:not(:empty)) .chat-word { display: none; }
+.theme-bauhaus .chat-name:not(:empty) { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .theme-bauhaus .chat-title::before {
   content: "";
   flex-shrink: 0;
@@ -83,3 +87,7 @@
 
 /* Pictures' paper (picture.css): its own page colour. */
 .theme-bauhaus { --paper: var(--bg); }
+
+/* The × on an attached file and on a chat stays a plain black mark, with nothing drawn behind it. */
+.theme-bauhaus .tray-remove:hover,
+.theme-bauhaus .chat-delete:hover { color: var(--ink); background: none; }

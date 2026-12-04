@@ -154,9 +154,10 @@
 .theme-bauhaus3d .flow-mk.think { background: var(--yellow); }
 @keyframes b3-sweep { to { --b3-sweep: 360deg; } }
 
-/* ---- The header shows the open chat's name (app/bauhaus-extras.js), cut short with … when long ---- */
+/* ---- The header shows the open chat's name in place of "chat", cut short with … when long ---- */
 .theme-bauhaus3d .chat-title { min-width: 0; }
-.theme-bauhaus3d .b3-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.theme-bauhaus3d .chat-title:has(.chat-name:not(:empty)) .chat-word { display: none; }
+.theme-bauhaus3d .chat-name:not(:empty) { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 
 /* ---- Composer: a sunk message box, a + slab, and a yellow Send ball that becomes a red Stop square ---- */

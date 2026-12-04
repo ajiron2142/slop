@@ -23,7 +23,7 @@ export default async function ({ browser, site, mock, check }) {
 
   await send(p, 'echo hello');
   check('a chat with messages has no game', !(await p.$('#messages .b3-hello')));
-  check('the header shows the open chat\'s name', (await p.textContent('.chat-title')).trim() === (await p.textContent('#chat-list li.active .chat-open')).trim());
+  check('the header shows the open chat\'s name', (await p.textContent('#chat-name')).trim() === (await p.textContent('#chat-list li.active .chat-open')).trim() && await p.isVisible('#chat-name') && !(await p.isVisible('.chat-word')));
   check('a finished reply is shown once, its words as the model wrote them', (await p.$$('.msg.assistant')).length === 1 && (await p.textContent('.msg.assistant .body')).includes('Got 0 image'));
 
   await p.click('#new-chat');
@@ -32,6 +32,6 @@ export default async function ({ browser, site, mock, check }) {
 
   await pickTheme('default');
   check('leaving the theme brings back the plain line', (await p.textContent('#messages .empty')).trim() === 'Start a conversation.' && !(await p.$('.b3-hello')));
-  check('leaving the theme puts the header back', (await p.textContent('.chat-title')).trim() === 'Chat');
+  check('leaving the theme puts the header back', await p.isVisible('.chat-word') && !(await p.isVisible('#chat-name')));
   check('no errors', errors.length === 0);
 }

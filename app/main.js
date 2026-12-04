@@ -249,6 +249,7 @@ $('settings-btn').addEventListener('click', () => openSettings());
 
 function render(options) {
   sidebar.render(state.chats, state.active?.meta.id);
+  drawName();
   const streamingMsg = state.streaming?.chat === state.active ? state.streaming.msg : null;
   messages.render(state.active?.messages ?? [], streamingMsg, { ...options, showStats: state.settings.showStats });
   const meta = state.active?.meta;
@@ -271,6 +272,12 @@ async function reloadChatList() {
   const q = sidebar.query();
   state.chats = q ? await store.searchChats(q) : await store.listChatMeta();
   sidebar.render(state.chats, state.active?.meta.id);
+  drawName();
+}
+
+// The open chat's name in the header, for themes that show it (base.css hides it).
+function drawName() {
+  $('chat-name').textContent = state.active?.meta.title ?? '';
 }
 
 const originOf = (url) => { try { return new URL(url).origin; } catch { return ''; } };
