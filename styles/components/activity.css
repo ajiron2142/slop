@@ -9,7 +9,11 @@
 .act-mark[hidden] { display: none; }
 .act-spin { width: 8px; height: 8px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: act-spin 0.9s linear infinite; }
 @keyframes act-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .act-spin { animation: none; } }
+/* While the model thinks, a soft light runs across "Thinking", so you can tell it's still going. The label
+   hugs its words while it shines, so the light crosses the word, not the empty row. */
+.act-shine { justify-self: start; color: transparent; background: linear-gradient(90deg, var(--muted) 40%, var(--ink) 50%, var(--muted) 60%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: act-shine 2.2s linear infinite; }
+@keyframes act-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .act-spin, .act-shine { animation: none; } .act-shine { color: inherit; background: none; } }
 .act-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .act-time { padding-left: 12px; text-align: right; font-family: var(--font-code); font-size: 11px; font-variant-numeric: tabular-nums; }
 .act-head .act-tw { grid-column: 1; }
