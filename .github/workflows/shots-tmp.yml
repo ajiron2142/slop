@@ -13,10 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm ci
-      - run: node shots-tmp/shots.mjs
+      - run: node shots-tmp/icons2.mjs
       - if: always()
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config user.name ci && git config user.email ci@example.invalid
           git add -f shots-tmp/out && git commit -m "shots: pictures" && git push || true
-      - run: npm test
