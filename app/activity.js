@@ -46,6 +46,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
     r.ui.tw.textContent = r.open ? '▾' : '▸';
     r.ui.spin.hidden = !running;
     r.ui.text.textContent = running ? doing : done;
+    r.ui.text.classList.toggle('act-shine', running && r.state === 'think'); // a soft light runs across "Thinking" while it thinks
     r.ui.time.textContent = secs((running ? t : r.ended) - r.t0); // the whole reply, whatever it's doing now
     r.ui.head.setAttribute('aria-expanded', String(r.open));
     r.ui.list.hidden = !r.open;
