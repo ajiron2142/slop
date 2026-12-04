@@ -1,0 +1,14 @@
+/* Temporary Microsoft 365 permission check page (m365-debug.html). */
+body.m365-debug { overflow: auto; }
+.m365-debug main { max-width: 680px; margin: 32px auto; padding: 0 20px; display: grid; gap: 12px; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.m365-debug h1 { margin: 0; font-size: 20px; }
+.m365-debug p { margin: 0; }
+.m365-debug code { font-family: var(--font-code); font-size: 12.5px; }
+.m365-debug table { border-collapse: collapse; width: 100%; }
+.m365-debug td { padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+.m365-debug td:first-child { width: 240px; }
+.m365-debug .btn { width: 100%; justify-content: flex-start; }
+.m365-debug .btn:disabled { opacity: 0.5; cursor: default; }
+.m365-debug .ok { color: var(--ink); font-weight: 600; }
+.m365-debug .no { color: var(--danger, #c0392b); font-weight: 600; }
+.m365-debug a { color: var(--ink); }

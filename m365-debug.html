@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Temporary: which Microsoft 365 permission needs an admin. Remove with app/m365-debug.js and styles/m365-debug.css. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Microsoft 365 permission check</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/m365-debug.css">
+  <script type="module" src="app/m365-debug.js"></script>
+</head>
+<body class="m365-debug themed">
+  <main>
+    <h1>Microsoft 365 permission check</h1>
+    <p>Each button signs in to Microsoft in a small window asking for one permission, to see which one your organization keeps for admins. It uses the tenant and client ID from Settings and comes back to <code id="back"></code>, the redirect URI already in your app registration. Nothing is kept: no token is ever fetched.</p>
+    <p>If the window says <b>Need admin approval</b>, click <b>Return to the application without granting consent</b> (or close it): that permission needs an admin. If it asks you to accept, accepting grants only that read permission to your own app.</p>
+    <p id="ids"></p>
+    <table><tbody id="rows"></tbody></table>
+    <p><a href="./">Back to the chat</a></p>
+  </main>
+</body>
+</html>

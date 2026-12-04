@@ -730,7 +730,7 @@ export const M365_MAIL_HTML = '<html><head><style>p { color: red; }</style></hea
 export async function fakeMicrosoft(context) {
   const crypto = await import('node:crypto');
   const LOGIN = 'https://login.microsoftonline.com/contoso.onmicrosoft.com';
-  const ms = { requests: [], grants: [], authorize: [], scope: 'Mail.Read Chat.Read Calendars.Read Files.Read.All User.Read openid profile email', rejectNext: false, throttled: new Set(), hold: [], searches: [], calendar: [] };
+  const ms = { requests: [], grants: [], authorize: [], scope: 'Mail.Read Chat.Read Calendars.Read Files.Read.All User.Read openid profile email', rejectNext: false, throttled: new Set(), hold: [], searches: [], calendar: [], adminOnly: [] };
   const codes = new Map();
   let n = 0;
   let refresh = null;
@@ -757,7 +757,11 @@ export async function fakeMicrosoft(context) {
       const code = `mcode-${codes.size + 1}`;
       codes.set(code, { challenge: p.get('code_challenge'), nonce: p.get('nonce'), redirect: p.get('redirect_uri') });
       const back = new URL(p.get('redirect_uri'));
-      back.searchParams.set('code', code);
+      // A permission the organization keeps for admins: Microsoft's error, after "Return to the application".
+      if (p.get('scope').split(' ').some((x) => ms.adminOnly.includes(x))) {
+        back.searchParams.set('error', 'access_denied');
+        back.searchParams.set('error_description', 'AADSTS65004: User declined to consent to access the app.');
+      } else back.searchParams.set('code', code);
       back.searchParams.set('state', p.get('state'));
       back.searchParams.set('session_state', 'abc');
       return route.fulfill({ status: 302, headers: { Location: back.href } });

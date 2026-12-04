@@ -131,6 +131,27 @@ export default async function ({ browser, site, mock, check }) {
   await idle(p);
   check('Stop ends a Microsoft 365 request that never answers', ms.hold.length === 1 && !(await p.evaluate(() => document.getElementById('send-btn').classList.contains('stop'))));
 
+  // The temporary permission check page: one sign-in window per permission, its answer read back.
+  const grantsBefore = ms.grants.filter((g) => g === 'authorization_code').length;
+  ms.adminOnly = ['Files.Read.All'];
+  const d = await context.newPage();
+  await d.goto(`${site}/m365-debug.html`);
+  await d.waitForFunction(() => document.getElementById('ids').textContent.includes('Tenant'));
+  const answer = async (name) => {
+    await d.click(`#rows button:text-is("${name}")`);
+    const h = await d.waitForFunction((n) => [...document.querySelectorAll('#rows tr')].find((r) => r.querySelector('button').textContent === n)?.querySelector('.result').textContent.match(/^(Granted|Refused|Closed).*/)?.[0], name, { timeout: 10000 });
+    return h.jsonValue();
+  };
+  const asked = ms.authorize.length;
+  const calOk = await answer('Calendars.Read');
+  const filesNo = await answer('Files.Read.All');
+  check('the permission check page signs in for one permission at a time and shows each answer, coming back to the app\'s address', calOk === 'Granted: you can use this one.'
+    && filesNo === 'Refused: access_denied: AADSTS65004: User declined to consent to access the app.'
+    && ms.authorize[asked]?.scope === 'openid profile offline_access Calendars.Read' && ms.authorize[asked]?.redirect_uri === `${site}/` && ms.authorize[asked]?.client_id === CLIENT);
+  check('and it never fetches a token', ms.grants.filter((g) => g === 'authorization_code').length === grantsBefore);
+  await d.close();
+  ms.adminOnly = [];
+
   // Off for other chats.
   await p.click('#new-chat');
   check('a new chat starts with it off', !(await p.isVisible(chip)));
