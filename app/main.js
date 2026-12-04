@@ -57,6 +57,8 @@ const canAuth = () => Boolean(state.settings.apiKey || state.auth?.signedIn());
 const openSettings = (message) => { signInBox?.draw(); gitlab.draw(); m365.draw(); mcp.draw(); settings.open(message); }; // gitlab, m365, mcp
 
 const notice = $('notice');
+// Looked up once, like the rest, because the mini window moves the header out of this page.
+const chatName = $('chat-name');
 const notify = (text = '') => { notice.textContent = text; notice.hidden = !text; };
 const withoutErrors = (messages) => messages.filter((m) => m.role !== 'error');
 // A reply the provider's content filter blocked is left out of what's sent, with the message just
@@ -278,7 +280,7 @@ async function reloadChatList() {
 
 // The open chat's name in the header, for themes that show it (base.css hides it).
 function drawName() {
-  $('chat-name').textContent = state.active?.meta.title ?? '';
+  chatName.textContent = state.active?.meta.title ?? '';
 }
 
 const originOf = (url) => { try { return new URL(url).origin; } catch { return ''; } };
