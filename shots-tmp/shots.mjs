@@ -17,7 +17,7 @@ const browser = await chromium.launch();
 
 async function run(tag, opts) {
   const mcp = await startMcp();
-  const { page: p, context } = await openApp({ browser, site, mock }, opts);
+  const { page: p, context } = await openApp({ browser, site: site.url, mock }, opts);
   const ms = await fakeMicrosoft(context);
   const shot = (name, o = {}) => p.screenshot({ path: join(out, `${tag}-${name}.png`), ...o });
   await p.click('#settings-btn');
