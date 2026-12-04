@@ -13,7 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm ci
-      - run: node shots-tmp/icons4.mjs
+      - run: npm test
+      - if: always()
+        run: node shots-tmp/shots.mjs
       - if: always()
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
