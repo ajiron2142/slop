@@ -164,13 +164,18 @@
   left: -3px;
   width: 22px;
   height: 18px;
-  margin-left: auto;
+  order: 2;
+  margin-left: 8px;
   border: 2px solid var(--ink);
   background: var(--tan);
   box-shadow: 1px 1px 0 var(--tan-d), 2px 2px 0 var(--tan-d), 3px 3px 0 var(--tan-d), 4px 4px 0 var(--ink), 5px 5px 0 var(--ink);
   transition: transform .12s, background-color .15s, box-shadow .12s;
 }
 .theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="true"]::after { background: var(--blue); transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--blu-d), 2px 2px 0 var(--ink); }
+/* Its On or Off sits just before the key, and a switch that's on keeps the menu's tan (the white is for hover only). */
+.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"]::before { content: "Off"; order: 1; margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); }
+.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="true"]::before { content: "On"; color: var(--blue); }
+.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="true"]:not(:hover, :focus-visible) { background: none; }
 
 /* ---- Chips over the message box are small slabs ---- */
 .theme-bauhaus3d .tray-chip { border: 2px solid var(--ink); border-radius: 0; background: var(--surface); box-shadow: var(--slab-sm); }
