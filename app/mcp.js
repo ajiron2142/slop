@@ -29,7 +29,7 @@
 
 import { el } from './dom.js';
 import { MAX_LINES, MAX_CHARS, splitLines } from './lines.js';
-import { openapiClient, specForm } from './openapi.js'; // openapi
+import { openapiClient, specForm, ICON as API_ICON } from './openapi.js'; // openapi
 
 const VERSION = '2025-11-25'; // the protocol version slop asks for
 const VERSIONS = ['2025-03-26', '2025-06-18', '2025-11-25']; // the ones it takes back: those with Streamable HTTP
@@ -352,8 +352,9 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
     };
     go.addEventListener('click', submit);
     for (const input of [urlInput, tokenInput]) input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) { e.preventDefault(); submit(); } });
-    const specs = specForm((url, signIn) => connect(url, '', { kind: 'openapi', signIn }).then(() => { draw(); onChange(); })); // openapi
-    box.replaceChildren(head, ...servers().map(serverRow), urlLabel, tokenForm, row, hint, specs); // openapi: specs
+    const api = (s) => s.kind === 'openapi'; // openapi: APIs are listed in their own part
+    const specs = specForm((url, signIn) => connect(url, '', { kind: 'openapi', signIn }).then(() => { draw(); onChange(); }), servers().filter(api).map(serverRow)); // openapi
+    box.replaceChildren(head, ...servers().filter((s) => !api(s)).map(serverRow), urlLabel, tokenForm, row, hint, specs); // openapi: specs, and only MCP servers here
   }
 
   // One switch per server in the + menu. Whether it's on is set by the composer, per chat; a redraw keeps it.
@@ -368,8 +369,9 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
       item.dataset.action = 'mcp';
       item.dataset.server = s.key;
       item.title = `${what(s)} ${s.url}: ${s.tools.length} read-only tool${s.tools.length === 1 ? '' : 's'}`;
-      item.innerHTML = ICON;
+      item.innerHTML = s.kind === 'openapi' ? API_ICON : ICON; // openapi
       item.append(el('span', 'mark', s.name));
+      if (s.kind === 'openapi') item.append(el('small', 'mcp-kind', 'OpenAPI')); // openapi: says what it is
       return item;
     }));
   }
@@ -406,7 +408,7 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
     },
     draw,
     // For the composer: the chat's servers, as chips.
-    chips: (keys) => on(keys).map((s) => ({ key: s.key, name: s.name, title: `${what(s)} ${s.url} (read-only): ${s.tools.length} tool${s.tools.length === 1 ? '' : 's'}` })),
+    chips: (keys) => on(keys).map((s) => ({ key: s.key, name: s.name, ...(s.kind === 'openapi' && { icon: API_ICON }), title: `${what(s)} ${s.url} (read-only): ${s.tools.length} tool${s.tools.length === 1 ? '' : 's'}` })),
     keys: (keys) => on(keys).map((s) => s.key),
     tools: (keys) => on(keys).flatMap((s) => s.tools.map((t) => ({
       type: 'function',

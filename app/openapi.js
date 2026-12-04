@@ -36,6 +36,9 @@ const TOOL_NAME = /^[A-Za-z0-9_-]{1,50}$/;
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 const TYPES = ['string', 'integer', 'number', 'boolean', 'array'];
 
+// A pair of curly braces, the usual mark for an API, in the line style of slop's other icons.
+export const ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H7a2 2 0 0 0-2 2v3.5a2.5 2.5 0 0 1-2.5 2.5 2.5 2.5 0 0 1 2.5 2.5V18a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v3.5a2.5 2.5 0 0 0 2.5 2.5 2.5 2.5 0 0 0-2.5 2.5V18a2 2 0 0 1-2 2h-1"/></svg>';
+
 const plain = (value, max) => String(value ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '').slice(0, max);
 const origin = () => globalThis.location?.origin ?? 'this page\'s address';
 
@@ -200,9 +203,10 @@ export function openapiClient(url, { signIn = false } = {}) {
   };
 }
 
-// The "OpenAPI specs" part of the MCP add-on's Settings: an address, the sign-in choice and Add.
-// `add(url, signIn)` adds it (and redraws Settings) or throws with the reason.
-export function specForm(add) {
+// The "OpenAPI specs" part of the MCP add-on's Settings: the APIs connected (`rows`, drawn by that
+// add-on), then an address, the sign-in choice and Connect. `add(url, signIn)` connects it (and redraws
+// Settings) or throws with the reason.
+export function specForm(add, rows = []) {
   const box = el('div', 'openapi-form');
   const urlInput = el('input');
   Object.assign(urlInput, { id: 'openapi-url', type: 'url', placeholder: 'https://example.com/swagger/v1/swagger.json', spellcheck: false, autocomplete: 'off' });
@@ -212,7 +216,7 @@ export function specForm(add) {
   Object.assign(signIn, { id: 'openapi-signin', type: 'checkbox' });
   const signInLabel = el('label', 'check');
   signInLabel.append(signIn, 'Use my browser sign-in (Kerberos, cookies)', el('span', '', 'The browser adds whatever sign-in it has for the API\'s site; slop never sees it.'));
-  const go = el('button', 'btn', 'Add API');
+  const go = el('button', 'btn', 'Connect API');
   go.type = 'button';
   go.disabled = true;
   const note = el('span', 'mcp-note');
@@ -232,6 +236,6 @@ export function specForm(add) {
   };
   go.addEventListener('click', submit);
   urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) { e.preventDefault(); submit(); } });
-  box.append(el('div', 'mcp-head', 'OpenAPI specs'), urlLabel, signInLabel, row, hint);
+  box.append(el('div', 'mcp-head', 'OpenAPI specs'), ...rows, urlLabel, signInLabel, row, hint);
   return box;
 }

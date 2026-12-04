@@ -124,7 +124,7 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
   function mcpChip(server) {
     const chip = el('span', 'tray-chip mcp');
     chip.title = server.title;
-    chip.innerHTML = MCP_ICON;
+    chip.innerHTML = server.icon ?? MCP_ICON; // openapi: an API has its own
     chip.append(el('span', 'tray-name', server.name), removeButton(`Turn off ${server.name}`, () => { onToggleMcp(server.key); input.focus(); }));
     return chip;
   }
