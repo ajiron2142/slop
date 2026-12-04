@@ -478,7 +478,7 @@ async function complete(chat, carried = null) {
       enter('wait');
       used.calls++;
       act.asking(); // activity
-      const { toolCalls, usage, finish: why, reasoned: thought } = await streamChat({
+      const { toolCalls, usage, finish: why, reasoning } = await streamChat({
         settings: { ...s, model }, // the whole reply stays on the model it started with, even if the picker changes meanwhile
         messages: history,
         tools,
@@ -510,7 +510,7 @@ async function complete(chat, carried = null) {
         },
       });
       finish = why ?? 'unfinished'; // the stream stopped without saying how it ended: the connection was lost
-      reasoned = thought;
+      reasoned = Boolean(reasoning);
       unreported = false;
       if (!usage) used.missed++;
       if (usage) {
@@ -523,7 +523,10 @@ async function complete(chat, carried = null) {
       // A cut-off or unfinished reply may end in a half-written tool call, so nothing more runs after one.
       if (!toolCalls.length || finish === 'length' || finish === 'unfinished') { if (text) history.push({ role: 'assistant', content: text }); break; }
       if (round > MAX_TOOL_ROUNDS) throw new Error(`Stopped after ${MAX_TOOL_ROUNDS} rounds of tool calls.`); // asked to answer, it called a tool anyway
-      history.push({ role: 'assistant', content: text || null, tool_calls: toolCalls });
+      // The round's reasoning goes back with its tool calls, for the rest of this reply only (never saved,
+      // so later replies don't carry it): models like gpt-oss expect it there and can lose their way
+      // without it. A round with no reasoning sends the message exactly as before.
+      history.push({ role: 'assistant', content: text || null, tool_calls: toolCalls, ...(reasoning && { reasoning_content: reasoning }) });
       if (text.trim()) { act.note(text.trim()); msg.content = msg.content.slice(0, -text.length); } // activity: what it wrote before its tool calls is a note among the steps, not the answer
       // The round's calls all start at once (they only read, so none waits on another); their results
       // go back in the order the model asked for them.

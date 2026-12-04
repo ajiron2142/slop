@@ -166,7 +166,7 @@ export async function streamChat({ settings, messages, tools, noMoreTools, maxTo
   const calls = [];
   let usage = null;
   let finish = null; // how the provider says it ended; null if the stream just stopped (a lost connection)
-  let reasoned = false; // the model sent reasoning (not shown), whatever it then wrote
+  let reasoning = ''; // what the model reasoned (not shown in the reply), whatever it then wrote
   let buffer = '';
   read: for (;;) {
     const { done, value } = await reader.read();
@@ -185,8 +185,8 @@ export async function streamChat({ settings, messages, tools, noMoreTools, maxTo
       finish = chunk.choices?.[0]?.finish_reason ?? finish;
       const delta = chunk.choices?.[0]?.delta;
       if (delta?.content) onDelta(delta.content);
-      const reasoning = delta?.reasoning_content || delta?.reasoning;
-      if (typeof reasoning === 'string' && reasoning) { reasoned = true; onReasoning?.(reasoning); } // activity: shown there
+      const thought = delta?.reasoning_content || delta?.reasoning;
+      if (typeof thought === 'string' && thought) { reasoning += thought; onReasoning?.(thought); } // activity: shown there
       // Tool calls arrive in pieces; join them up by index.
       for (const part of delta?.tool_calls ?? []) {
         const index = part.index ?? 0;
@@ -199,7 +199,7 @@ export async function streamChat({ settings, messages, tools, noMoreTools, maxTo
     }
     if (done) break;
   }
-  return { toolCalls: calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${i}` })), usage, finish, reasoned };
+  return { toolCalls: calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${i}` })), usage, finish, reasoning };
 }
 
 // Token counts, including how much input the provider served from its cache (cached) and how much it

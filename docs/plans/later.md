@@ -10,7 +10,8 @@ today (Claude models don't think unless asked; OpenAI's reasoning models think a
 models decide for themselves). Low, Medium and High send LiteLLM's `reasoning_effort`, which it turns
 into each provider's own setting. Check with a real model on your proxy before building.
 Claude models that think while using tools want their thinking handed back with each tool round (LiteLLM's
-`thinking_blocks`), and slop drops reasoning today, so check a reply that thinks *and* reads files.
+`thinking_blocks`); slop sends back only the reasoning text (`reasoning_content`), so check a reply that
+thinks *and* reads files.
 
 ## Web search (check your LiteLLM first)
 
