@@ -194,8 +194,8 @@
   .theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="false"]::after { animation: b3-key-off .35s var(--bounce); }
   .theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="true"]::after { animation: b3-key-on .35s var(--bounce); }
 }
-@keyframes b3-key-on { from { transform: translate(3px, 3px) perspective(120px) rotateX(90deg); } to { transform: translate(3px, 3px); } }
-@keyframes b3-key-off { from { transform: perspective(120px) rotateX(-90deg); } to { transform: none; } }
+@keyframes b3-key-on { from { transform: translate(3px, 3px) perspective(120px) rotateX(90deg); } to { transform: translate(3px, 3px) perspective(120px) rotateX(0); } }
+@keyframes b3-key-off { from { transform: perspective(120px) rotateX(-90deg); } to { transform: perspective(120px) rotateX(0); } }
 /* A switch that's on keeps the menu's tan (the white is for hover only). */
 .theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="true"]:not(:hover, :focus-visible) { background: none; }
 
