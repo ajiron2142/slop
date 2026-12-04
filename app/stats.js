@@ -30,7 +30,10 @@ export function costOf(info, { input, output, cached = 0, written = 0 }) {
 const speedOf = (s) => (s.output && s.ms > s.firstMs ? s.output / ((s.ms - s.firstMs) / 1000) : null);
 const average = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-// Everything the meter shows for one chat, given the currently selected model. `calls` are the chat's
+// Everything the meter shows for one chat. The context window is the one of the model that wrote the
+// chat's last reply (LiteLLM's figure, or the one saved with the reply when LiteLLM no longer lists it),
+// so a chat's numbers stay the same whichever model is picked. `model` is the picked one: only to warn
+// when the chat no longer fits it, since it would get the whole chat next. `calls` are the chat's
 // other calls to a model, outside its replies (the chat title), counted in the totals like a reply's;
 // `missed` is how many calls the provider took whose token report never came (stopped or failed
 // mid-answer), so their cost is missing from the total and it's shown as a lower bound.
@@ -54,13 +57,18 @@ export function summarize(messages, modelInfo, model, { calls = [], missed = 0 }
   for (const s of calls) add(s, false);
   const models = [...byModel.values()].map((r) => ({ ...r, speed: average(r.speeds) }));
   const contexts = replies.map((m) => m.stats.context);
-  const context = contexts.at(-1);
-  const limit = limitOf(modelInfo[model]);
+  const last = replies.at(-1).stats;
+  const context = last.context;
+  const limit = limitOf(modelInfo[last.model]) ?? last.limit ?? null;
+  const fits = (max) => !(max && context > max);
+  const picked = limitOf(modelInfo[model]);
   return {
+    model: last.model,
     context,
     limit,
-    percent: limit ? Math.round((context / limit) * 100) : null, // can pass 100 after switching to a smaller model
-    tooLong: Boolean(limit && context > limit),
+    percent: limit ? Math.round((context / limit) * 100) : null,
+    tooLong: !fits(limit) || !fits(picked),
+    tooLongFor: fits(picked) ? last.model : model, // the model the chat no longer fits, named in the warning
     models,
     cost: models.every((r) => r.priced) ? models.reduce((a, r) => a + r.cost, 0) : null,
     missed, // calls not in the cost: it's at least this much
@@ -77,7 +85,7 @@ export const replySpeed = speedOf;
 
 export const fmt = {
   int: (n) => Math.round(n).toLocaleString('en-US'),
-  short: (n) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(Math.round(n))),
+  short: (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(Math.round(n))),
   usd: (n) => (n === 0 ? 'Free' : n < 0.0001 ? '<$0.0001' : n < 0.01 ? `$${n.toFixed(4)}` : `$${n.toFixed(3)}`),
   usdShort: (n) => (n === 0 ? 'Free' : n < 0.01 ? '<$0.01' : `$${n.toFixed(2)}`),
   usd2: (n) => `$${(n ?? 0).toFixed(2)}`,

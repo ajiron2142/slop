@@ -22,7 +22,7 @@ export function createMeter({ row, button, pop }) {
   row.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { toggle(false); button.focus(); } });
 
   return {
-    render(sum, { detailed = false, key = null, model = '' } = {}) {
+    render(sum, { detailed = false, key = null } = {}) {
       row.hidden = !sum;
       if (!sum) { toggle(false); return; }
       button.classList.toggle('too-long', sum.tooLong);
@@ -33,7 +33,7 @@ export function createMeter({ row, button, pop }) {
         sum.cost != null && fmt.usdShort(sum.cost) + (sum.missed ? '+' : ''),
       ].filter(Boolean).join(' · ');
       pop.replaceChildren(
-        ...context(sum, model),
+        ...context(sum),
         ...budget(key),
         el('hr', 'meter-rule'),
         ...thisChat(sum, detailed),
@@ -42,7 +42,9 @@ export function createMeter({ row, button, pop }) {
   };
 }
 
-const pct = (sum) => (sum.percent === 0 && sum.context > 0 ? '<1%' : `${sum.percent}%`);
+// Past 100% (a window LiteLLM gives too small for what the chat already holds) the label says so
+// without a runaway number; the summary still shows the exact tokens.
+const pct = (sum) => (sum.percent === 0 && sum.context > 0 ? '<1%' : sum.percent > 100 ? '>100%' : `${sum.percent}%`);
 const date = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 // A titled line with the figures on the right: "Context window   1.2k / 32.8k  4%".
@@ -60,10 +62,10 @@ function bar(percent, state = '') {
   return node;
 }
 
-function context(sum, model) {
+function context(sum) {
   if (sum.limit == null) return [line('Context window', `${fmt.int(sum.context)} tokens`)];
   const nodes = [line('Context window', `${fmt.short(sum.context)} / ${fmt.short(sum.limit)} `, pct(sum)), bar(sum.percent, sum.tooLong ? 'bad' : '')];
-  if (sum.tooLong) nodes.push(el('div', 'meter-cap bad', `Too long for ${model}: start a new chat or pick a model with a bigger window.`));
+  if (sum.tooLong) nodes.push(el('div', 'meter-cap bad', `Too long for ${sum.tooLongFor}: start a new chat or pick a model with a bigger window.`));
   return nodes;
 }
 
