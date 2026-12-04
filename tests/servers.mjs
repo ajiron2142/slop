@@ -634,58 +634,22 @@ export const M365_CALLS = {
     ['m365_read', { id: `mail/${encodeURIComponent(MAIL_ID)}`, full: true }],
     ['m365_read', { id: 'mail/plain1' }],
     ['m365_read', { id: `chat/${encodeURIComponent('19:abc@thread.v2')}/1700000000002` }],
-    ['m365_read', { id: `channel/t1/${encodeURIComponent('19:chan@thread.tacv2')}/r2` }],
-    ['m365_read', { id: 'file/b%21drive/doc1' }],
-    ['m365_read', { id: 'file/b%21drive/xls1' }],
-    ['m365_read', { id: 'file/b%21drive/ppt1' }],
-    ['m365_read', { id: 'file/b%21drive/pdf1' }],
-    ['m365_read', { id: 'file/b%21drive/folder1' }],
     ['m365_read', { id: 'mail' }],
-    ['m365_search', { query: 'budget', kinds: ['email'] }],
-    ['m365_read', { id: 'file/b%21drive/long1', start_line: 1500 }],
+    ['m365_read', { id: 'file/b%21drive/doc1' }],
+    ['m365_search', { query: 'budget', kinds: ['files'] }],
+    ['m365_read', { id: 'mail/plain1', start_line: 2, end_line: 3 }],
   ],
   'm365 trouble': [
     ['m365_search', { query: 'nothing', kinds: ['mail'] }],
-    ['m365_search', { query: 'throttle', kinds: ['files'] }],
+    ['m365_search', { query: 'throttle', kinds: ['chats'] }],
     ['m365_search', { query: 'slowdown', kinds: ['mail'] }],
-    ['m365_search', { query: 'forbidden', kinds: ['chats', 'files'] }],
+    ['m365_search', { query: 'forbidden', kinds: ['chats', 'mail'] }],
     ['m365_search', { query: 'bad:(', kinds: ['mail'] }],
   ],
   'm365 hang': [['m365_search', { query: 'hang', kinds: ['mail'] }]],
 };
 
-// A zip archive of `files` (name -> text), deflated like Office writes them; one entry stored, to read both kinds.
-async function zip(files) {
-  const { deflateRawSync, crc32 } = await import('node:zlib');
-  const locals = [];
-  const central = [];
-  let offset = 0;
-  Object.entries(files).forEach(([name, text], i) => {
-    const raw = Buffer.from(text);
-    const stored = i === 0;
-    const data = stored ? raw : deflateRawSync(raw);
-    const n = Buffer.from(name);
-    const head = Buffer.alloc(30);
-    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(stored ? 0 : 8, 8);
-    head.writeUInt32LE(crc32(raw), 14); head.writeUInt32LE(data.length, 18); head.writeUInt32LE(raw.length, 22); head.writeUInt16LE(n.length, 26);
-    const dir = Buffer.alloc(46);
-    dir.writeUInt32LE(0x02014b50, 0); dir.writeUInt16LE(20, 4); dir.writeUInt16LE(20, 6); dir.writeUInt16LE(stored ? 0 : 8, 10);
-    dir.writeUInt32LE(crc32(raw), 16); dir.writeUInt32LE(data.length, 20); dir.writeUInt32LE(raw.length, 24); dir.writeUInt16LE(n.length, 28); dir.writeUInt32LE(offset, 42);
-    locals.push(head, n, data);
-    central.push(dir, n);
-    offset += 30 + n.length + data.length;
-  });
-  const dirSize = central.reduce((s, b) => s + b.length, 0);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(central.length / 2, 8); end.writeUInt16LE(central.length / 2, 10); end.writeUInt32LE(dirSize, 12); end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, ...central, end]);
-}
-
-const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
-const A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
-const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-
-// The emails, chats and files the fake Microsoft 365 holds.
+// The emails and chats the fake Microsoft 365 holds.
 export const M365_MAIL_HTML = '<html><head><style>p { color: red; }</style></head><body><div>Hi team,</div><div>The Q4 budget is <b>$1.2M</b>, see <a href="https://contoso.sharepoint.com/budget.xlsx">the sheet</a>.</div>'
   + '<div id="Signature"><p>Dana Wu<br>Finance Lead | Contoso<br>+1 555 0100</p></div><div id="appendonsend"></div><hr><div id="divRplyFwdMsg"><b>From:</b> Sam Lee<br><b>Sent:</b> Monday</div><div>Earlier question QUOTED-OLD</div></body></html>';
 
@@ -696,7 +660,7 @@ export const M365_MAIL_HTML = '<html><head><style>p { color: red; }</style></hea
 export async function fakeMicrosoft(context) {
   const crypto = await import('node:crypto');
   const LOGIN = 'https://login.microsoftonline.com/contoso.onmicrosoft.com';
-  const ms = { requests: [], grants: [], authorize: [], scope: 'Mail.Read Chat.Read ChannelMessage.Read.All Files.Read.All Sites.Read.All User.Read openid profile email', rejectNext: false, throttled: new Set(), hold: [] };
+  const ms = { requests: [], grants: [], authorize: [], scope: 'Mail.Read Chat.Read User.Read openid profile email', rejectNext: false, throttled: new Set(), hold: [] };
   const codes = new Map();
   let n = 0;
   let refresh = null;
@@ -754,28 +718,7 @@ export async function fakeMicrosoft(context) {
       { hitId: 'h1', summary: 'push the <c0>budget</c0> review', resource: { '@odata.type': 'microsoft.graph.chatMessage', id: '1700000000002', createdDateTime: '2026-12-02T10:00:00Z', chatId: '19:abc@thread.v2', channelIdentity: {}, from: { emailAddress: { name: 'Sam Lee', address: 'sam@contoso.com' } } } },
       { hitId: 'h2', summary: '<c0>budget</c0> owners', resource: { '@odata.type': 'microsoft.graph.chatMessage', id: 'r2', createdDateTime: '2026-12-02T11:00:00Z', chatId: '19:chan@thread.tacv2', channelIdentity: { teamId: 't1', channelId: '19:chan@thread.tacv2' }, subject: '', from: { emailAddress: { name: 'Ana Ruiz' } } } },
     ],
-    driveItem: [
-      { hitId: 'doc1', summary: 'Q4 <c0>budget</c0> plan', resource: { '@odata.type': '#microsoft.graph.driveItem', id: 'doc1', name: 'Budget.docx', webUrl: 'https://contoso.sharepoint.com/sites/fin/Budget.docx', lastModifiedDateTime: '2026-11-28T16:20:00Z', lastModifiedBy: { user: { displayName: 'Dana Wu' } }, parentReference: { driveId: 'b!drive' } } },
-    ],
   };
-  const files = {
-    doc1: { name: 'Budget.docx', bytes: await zip({ '[Content_Types].xml': '<Types/>', 'word/document.xml': `<w:document ${W}><w:body><w:p><w:r><w:t>Q4 budget plan</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Total: </w:t></w:r><w:r><w:t>$1.2M</w:t></w:r><w:r><w:tab/><w:t>approved</w:t></w:r></w:p></w:body></w:document>` }) },
-    xls1: { name: 'Budget.xlsx', bytes: await zip({
-      '[Content_Types].xml': '<Types/>',
-      'xl/workbook.xml': `<workbook ${S}><sheets><sheet name="Summary" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-      'xl/_rels/workbook.xml.rels': '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
-      'xl/sharedStrings.xml': `<sst ${S}><si><t>Team</t></si><si><t>Cost</t></si><si><t>Platform</t></si></sst>`,
-      'xl/worksheets/sheet1.xml': `<worksheet ${S}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="C2"><v>4200</v></c></row></sheetData></worksheet>`,
-    }) },
-    ppt1: { name: 'Plan.pptx', bytes: await zip({ '[Content_Types].xml': '<Types/>', 'ppt/slides/slide2.xml': `<p:sld ${A}><a:p><a:r><a:t>Second slide</a:t></a:r></a:p></p:sld>`, 'ppt/slides/slide1.xml': `<p:sld ${A}><a:p><a:r><a:t>Kickoff</a:t></a:r></a:p></p:sld>`, 'ppt/slides/slide10.xml': `<p:sld ${A}><a:p><a:r><a:t>Tenth slide</a:t></a:r></a:p></p:sld>` }) },
-    long1: { name: 'log.txt', bytes: Buffer.from(Array.from({ length: 2000 }, (_, i) => `line ${i + 1}`).join('\n')) },
-    pdf1: { name: 'Report.pdf', bytes: Buffer.from('%PDF-1.7') },
-  };
-
-  await context.route('https://contoso.sharepoint.com/download/**', (route) => {
-    const f = files[new URL(route.request().url()).pathname.split('/').pop()];
-    return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/octet-stream' }, body: f.bytes });
-  });
 
   await context.route('https://graph.microsoft.com/**', async (route) => {
     const req = route.request();
@@ -792,7 +735,7 @@ export async function fakeMicrosoft(context) {
       if (q === 'hang') { ms.hold.push(route); return; } // never answers
       if (q === 'throttle' && !ms.throttled.has(type)) { ms.throttled.add(type); return json(route, { error: { code: 'TooManyRequests', message: 'Slow down' } }, 429, { 'Retry-After': '1' }); }
       if (q === 'slowdown') return json(route, { error: { code: 'TooManyRequests' } }, 429, { 'Retry-After': '60' });
-      if (q === 'forbidden' && type === 'chatMessage') return json(route, { error: { code: 'Forbidden', message: 'Missing scope ChannelMessage.Read.All' } }, 403);
+      if (q === 'forbidden' && type === 'chatMessage') return json(route, { error: { code: 'Forbidden', message: 'Missing scope Chat.Read' } }, 403);
       if (q.includes('(')) return json(route, { error: { code: 'BadRequest', message: 'Syntax error in the query' } }, 400);
       const found = q === 'nothing' ? [] : (hits[type] ?? []).slice(r.from, r.from + r.size);
       return json(route, { value: [{ searchTerms: [q], hitsContainers: [{ hits: found, total: found.length, moreResultsAvailable: type === 'message' && q !== 'nothing' }] }] });
@@ -806,16 +749,6 @@ export async function fakeMicrosoft(context) {
       const f = url.searchParams.get('$filter');
       if (f !== 'createdDateTime lt 2026-12-02T10:00:00Z' || url.searchParams.get('$orderby') !== 'createdDateTime desc') return json(route, { error: { message: `unexpected ${f}` } }, 400);
       return json(route, { value: [chatMsg('1700000000001', '2026-12-02T09:58:00Z', 'Dana Wu', 'Budget <b>draft</b> is up'), { id: 'sys', messageType: 'systemEventMessage', createdDateTime: '2026-12-02T09:00:00Z', body: { content: '<systemEventMessage/>' } }] });
-    }
-    const chan = `/teams/t1/channels/${encodeURIComponent('19:chan@thread.tacv2')}/messages`;
-    if (p === `${chan}/r2`) return json(route, { ...chatMsg('r2', '2026-12-02T11:00:00Z', 'Ana Ruiz', 'Who owns the budget?'), replyToId: 'r1' });
-    if (p === `${chan}/r1`) return json(route, { ...chatMsg('r1', '2026-12-02T08:00:00Z', 'Dana Wu', 'Q4 planning kickoff'), subject: 'Q4 planning' });
-    if (p === `${chan}/r1/replies`) return json(route, { value: [chatMsg('r3', '2026-12-02T12:00:00Z', 'Dana Wu', 'I do.'), chatMsg('r2', '2026-12-02T11:00:00Z', 'Ana Ruiz', 'Who owns the budget?')] });
-    const item = p.match(/^\/drives\/b!drive\/items\/(\w+)$/);
-    if (item && item[1] === 'folder1') return json(route, { id: 'folder1', name: 'Finance', folder: { childCount: 3 } });
-    if (item && files[item[1]]) {
-      const f = files[item[1]];
-      return json(route, { id: item[1], name: f.name, size: f.bytes.length, file: {}, webUrl: `https://contoso.sharepoint.com/sites/fin/${f.name}`, lastModifiedDateTime: '2026-11-28T16:20:00Z', lastModifiedBy: { user: { displayName: 'Dana Wu' } }, '@microsoft.graph.downloadUrl': `https://contoso.sharepoint.com/download/${item[1]}` });
     }
     return json(route, { error: { code: 'itemNotFound', message: 'Not found' } }, 404);
   });

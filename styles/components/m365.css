@@ -9,17 +9,6 @@
 .m365-who { display: grid; flex: 1; min-width: 0; font-size: 13.5px; color: var(--ink); }
 .m365-who small { font-size: 11.5px; color: var(--muted); }
 
-.m365-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: step; font-size: 13px; color: var(--ink); }
-.m365-steps li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; counter-increment: step; }
-.m365-steps li::before { content: counter(step); display: grid; place-items: center; width: 20px; height: 20px; font: 600 11px var(--font-code); color: var(--ink); background: var(--surface); border-radius: 50%; }
-.m365-steps li > div { display: grid; gap: 6px; min-width: 0; }
-.m365-values { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; font-size: 12.5px; }
-.m365-values .k { color: var(--muted); }
-.m365-values .v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-code); font-size: 12px; }
-.m365-copy { padding: 3px 8px; font-size: 11.5px; }
-.m365-ticks { display: flex; flex-wrap: wrap; gap: 6px; }
-.m365-ticks .tick { padding: 2px 8px; font-family: var(--font-code); font-size: 11.5px; border: 1px solid var(--line); border-radius: 999px; }
-
 .attach-menu [data-action="m365"] { color: var(--muted); transition: color var(--ink-time) ease; }
 .attach-menu [data-action="m365"] .icon { transition: color var(--ink-time) ease; }
 .attach-menu [data-action="m365"][aria-checked="true"], .attach-menu [data-action="m365"][aria-checked="true"] .icon { color: var(--ink); }

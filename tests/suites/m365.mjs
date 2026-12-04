@@ -1,7 +1,8 @@
-// Microsoft 365 (optional add-on): the setup in Settings (what to ask IT for, the two IDs and their
-// rules), connecting through Entra ID, the per-chat switch in the + menu, the two read-only tools and
-// how they clean what they read, Microsoft's errors, and refusing a token that could do more than
-// read. Runs against a fake Microsoft 365 answered inside the browser (fakeMicrosoft).
+// Microsoft 365 (optional add-on), mail and Teams chats: the setup in Settings (the two IDs and their
+// rules), connecting through Entra ID, also under the page's real security policy on a plain-http
+// local address, the per-chat switch in the + menu, the two read-only tools and how they clean what
+// they read, Microsoft's errors, and refusing a token that could do more than read. Runs against a
+// fake Microsoft 365 answered inside the browser (fakeMicrosoft).
 import { fakeMicrosoft } from '../servers.mjs';
 import { openApp, send, idle, stepsLine } from '../helpers.mjs';
 
@@ -22,8 +23,7 @@ export default async function ({ browser, site, mock, check }) {
   // Settings: what to ask IT for, then the two IDs.
   await p.click('#settings-btn');
   check('Settings has an optional Microsoft 365 part', (await box()).includes('Microsoft 365 (optional)'));
-  check('it says to ask IT for a single-page app with this page as the redirect URI', (await box()).includes('Single-page application') && (await p.textContent('.m365-values')).includes(`${site}/`));
-  check('and lists the five read-only permissions', (await p.$$eval('.m365-ticks .tick', (t) => t.map((x) => x.textContent))).join(' ') === 'Mail.Read Chat.Read ChannelMessage.Read.All Files.Read.All Sites.Read.All');
+  check('it shows just the two IDs and Connect, no setup steps', await p.isVisible('#m365-tenant') && await p.isVisible('#m365-client-id') && !(await p.$('#m365-settings ol, #m365-settings .m365-ticks')));
   const connect = '#m365-settings button:text-is("Connect Microsoft 365")';
   check('Connect waits for both IDs', await p.isDisabled(connect));
   await p.fill('#m365-tenant', 'not a tenant');
@@ -37,9 +37,9 @@ export default async function ({ browser, site, mock, check }) {
   // Connecting.
   await p.click(connect);
   await p.waitForFunction(() => document.querySelector('#m365-settings')?.textContent.includes('Connected as'));
-  check('sign-in asks Microsoft only for the read permissions', ms.authorize[0]?.scope === 'openid profile offline_access Mail.Read Chat.Read ChannelMessage.Read.All Files.Read.All Sites.Read.All' && ms.authorize[0]?.client_id === CLIENT);
+  check('sign-in asks Microsoft only for the read permissions', ms.authorize[0]?.scope === 'openid profile offline_access Mail.Read Chat.Read' && ms.authorize[0]?.client_id === CLIENT);
   await p.click('#settings-btn');
-  check('connecting comes back connected, with who, and says it only reads', (await box()).includes('Connected as rebel@contoso.com') && (await box()).includes('Read-only'));
+  check('connecting comes back connected, with who, and says it only reads', (await box()).includes('Connected as rebel@contoso.com') && (await box()).includes('Read-only: mail and Teams chats'));
   await p.click('#close-settings');
 
   // The switch for this chat.
@@ -53,36 +53,31 @@ export default async function ({ browser, site, mock, check }) {
   await send(p, 'm365 tools');
   const sent = mock.requests.at(-1);
   check('the chat gets the two tools and a line about the account', ['m365_search', 'm365_read'].every((t) => sent.toolNames.includes(t)) && sent.system.includes('Microsoft 365 account (rebel@contoso.com)'));
-  const [found, mail, mailFull, plain, chat, channel, doc, xls, ppt, pdf, folder, badId, badKinds, long] = results();
-  check('search lists each kind with ids, who, when and a clean snippet', found.includes('Mail: 1–2, more with from')
+  const [found, mail, mailFull, plain, chat, badId, fileId, badKinds, ranged] = results();
+  check('search lists mail and chats with ids, who, when and a clean snippet', found.includes('Mail: 1–2, more with from')
     && found.includes('[mail/AAMk%2Fabc%2B1%3D] 2026-12-01 14:03 UTC · Dana Wu <dana@contoso.com> · Q4 budget · has attachments\n  The Q4 budget is $1.2M …')
-    && found.includes('[chat/19%3Aabc%40thread.v2/1700000000002] 2026-12-02 10:00 UTC · Sam Lee <sam@contoso.com>')
-    && found.includes('[channel/t1/19%3Achan%40thread.tacv2/r2]') && found.includes('Files: 1–1')
-    && found.includes('[file/b!drive/doc1] 2026-11-28 16:20 UTC · Budget.docx · last changed by Dana Wu · https://contoso.sharepoint.com/sites/fin/Budget.docx') && !found.includes('<c0>'));
+    && found.includes('Teams chats: 1–2') && found.includes('[chat/19%3Aabc%40thread.v2/1700000000002] 2026-12-02 10:00 UTC · Sam Lee <sam@contoso.com>')
+    && !found.includes('<c0>') && !found.includes('Files'));
+  check('a channel message that turns up has no id, and says it can\'t be read', found.includes('[in a Teams channel, can\'t be read here] 2026-12-02 11:00 UTC · Ana Ruiz') && !found.includes('channel/'));
   check('an email comes back as its own new text: no HTML, quoted replies or signature', mail.includes('Subject: Q4 budget\nFrom: Dana Wu <dana@contoso.com>') && mail.includes('Hi team,\nThe Q4 budget is $1.2M, see the sheet (https://contoso.sharepoint.com/budget.xlsx).')
     && !mail.includes('QUOTED-OLD') && !mail.includes('Finance Lead') && !mail.includes('color: red') && !/<\/?[a-z]+[ >]/i.test(mail.split('\n\n').slice(1).join('\n\n')) && mail.includes('read with full: true'));
   check('with full, the whole email, quoted part included', mailFull.includes('QUOTED-OLD') && mailFull.includes('Finance Lead') && !mailFull.includes('read with full: true'));
   check('a plain-text email loses its "> " lines and "-- " signature', plain.includes('Budget looks fine to me.') && !plain.includes('old quoted line') && !plain.includes('Sam Lee, Platform'));
   check('a chat message comes with the ones before it, oldest first, without system messages', chat.includes('[2026-12-02 09:58 UTC] Dana Wu: Budget draft is up\n▶ [2026-12-02 10:00 UTC] Sam Lee: Can we push the Dana review?') && !chat.includes('systemEvent'));
-  check('a channel message comes with its whole thread', channel.includes('Teams channel thread: Q4 planning') && channel.includes('Dana Wu: Q4 planning kickoff\n▶ [2026-12-02 11:00 UTC] Ana Ruiz: Who owns the budget?\n[2026-12-02 12:00 UTC] Dana Wu: I do.'));
-  check('a Word file is read as text', doc.includes('File: Budget.docx') && doc.includes('Q4 budget plan\nTotal: $1.2M\tapproved'));
-  check('an Excel file is read sheet by sheet, cells in their columns', xls.includes('Sheet: Summary\nTeam\tCost\nPlatform\t\t4200'));
-  check('a PowerPoint file is read slide by slide, in order (10 after 2)', ppt.endsWith('Slide 1\nKickoff\n\nSlide 2\nSecond slide\n\nSlide 3\nTenth slide'));
-  check('a PDF is refused with its link', pdf.startsWith('Error: Report.pdf can\'t be read here') && pdf.includes('https://contoso.sharepoint.com/sites/fin/Report.pdf'));
-  check('a folder is refused', folder === 'Error: Finance is a folder, not a file');
   check('a made-up id is refused with the form', badId.startsWith('Error: give an id exactly as m365_search showed it'));
-  check('an unknown kind is refused with the list', badKinds.startsWith('Error: kinds is a list of "mail", "chats", "files"'));
-  check('a long file can be read from any line', long.includes('1500\tline 1500') && /\(lines 1500–\d+ of 2000\)/.test(long));
+  check('files aren\'t read', fileId.startsWith('Error: give an id exactly as m365_search showed it'));
+  check('only mail and chats can be searched', badKinds === 'Error: kinds is a list of "mail", "chats"');
+  check('any lines of an email can be read', ranged.includes('3\tSam') && /\(lines 2–3 of \d+/.test(ranged));
   check('the reply shows what was read', (await stepsLine(p)).startsWith('Searched Microsoft 365 for "budget" · Read email "Q4 budget"'));
-  check('every Graph request was a read; only the search query is a POST', ms.requests.length > 10 && ms.requests.every((r) => r.startsWith('GET ') || r === 'POST /search/query'));
+  check('every Graph request was a read; only the search query is a POST', ms.requests.length >= 7 && ms.requests.every((r) => r.startsWith('GET ') || r === 'POST /search/query'));
 
   // Microsoft's trouble, said plainly.
   await send(p, 'm365 trouble');
   const [nothing, throttled, slow, forbidden, syntax] = results();
   check('no results says none', nothing === 'Mail: none');
-  check('a short "slow down" is waited out once', throttled.startsWith('Files: 1–1'));
+  check('a short "slow down" is waited out once', throttled.startsWith('Teams chats: 1–2'));
   check('a long one is an error saying when to try', slow === 'mail: Error: Microsoft 365 is busy (HTTP 429). Try again in 60 seconds.');
-  check('a 403 names the permissions, and the other kind still answers', forbidden.includes('chats: Error: Microsoft 365 refused this (HTTP 403: Missing scope ChannelMessage.Read.All)') && forbidden.includes('ChannelMessage.Read.All, Files.Read.All') && forbidden.includes('Files: 1–1'));
+  check('a 403 names the permissions, and the other kind still answers', forbidden.includes('chats: Error: Microsoft 365 refused this (HTTP 403: Missing scope Chat.Read)') && forbidden.includes('missing a permission: Mail.Read, Chat.Read') && forbidden.includes('Mail: 1–2'));
   check('a bad query gives Microsoft\'s reason', syntax === 'mail: Error: Microsoft 365 answered HTTP 400: Syntax error in the query');
 
   // An expired token is renewed once, without asking.
@@ -116,6 +111,21 @@ export default async function ({ browser, site, mock, check }) {
   check('and it isn\'t kept', !(await p.evaluate(() => sessionStorage.getItem('m365-tokens'))));
 
   // The browser logs each 401, 403 and 429 above; they're what those checks are for.
+  // The real page, with its security policy on, at a plain-http local address like http://localhost:8000.
+  const strict = await browser.newContext();
+  const ms2 = await fakeMicrosoft(strict);
+  const s = await strict.newPage();
+  const blocked = [];
+  s.on('console', (m) => { if (/Content Security Policy/i.test(m.text()) && !m.text().includes('/config.json')) blocked.push(m.text()); }); // config.json is the sign-in add-on's, unused here
+  await s.goto(site);
+  await s.waitForSelector('#settings[open]');
+  await s.fill('#m365-tenant', TENANT);
+  await s.fill('#m365-client-id', CLIENT);
+  await s.click(connect);
+  await s.waitForFunction(() => document.querySelector('#m365-settings')?.textContent.includes('Connected as'), null, { timeout: 10000 });
+  check('with the page\'s security policy on, sign-in works from a plain-http local address, redirect URI being that address', blocked.length === 0 && site.startsWith('http://') && ms2.authorize[0]?.redirect_uri === `${site}/` && ms2.grants.includes('authorization_code'));
+  await strict.close();
+
   check('no other errors in the browser console', errors.every((e) => /status of (401|403|429)/.test(e)));
   for (const r of ms.hold) await r.abort().catch(() => {});
   await context.close();
