@@ -1,0 +1,18 @@
+# Temporary: runs the test suite on the mcp-connector branch only. Deploys nothing. Removed before merging.
+name: Branch tests
+
+on:
+  push:
+    branches: [mcp-connector]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm test
