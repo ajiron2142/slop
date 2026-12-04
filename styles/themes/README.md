@@ -37,6 +37,7 @@ Delete its file and its line in `index.html`.
 
 ## Rules
 
+- A theme is CSS only, with no scripts. If it needs to know something the page doesn't show, add a hook to slop's core so every theme gets it.
 - Only set tokens and style things inside `.theme-<name>`. Never change layout (widths, positions of the sidebar or composer); that stays in `base.css`.
 - Fonts come from `fonts/`. A theme names a font with fallbacks, e.g. `"Jost", system-ui, sans-serif`; if the font is missing it falls back quietly.
 - Drawings are inlined as `url("data:image/svg+xml,…")` so each theme stays one file.
