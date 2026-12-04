@@ -76,7 +76,7 @@ export default async function ({ browser, site, mock, check }) {
   const add = async (url, signIn = false) => {
     await p.fill('#openapi-url', url);
     await p.setChecked('#openapi-signin', signIn);
-    await p.click('#mcp-settings button:text-is("Add API")');
+    await p.click('#mcp-settings button:text-is("Connect API")');
     await p.waitForFunction(() => !document.querySelector('#mcp-settings .openapi-form .mcp-note')?.textContent.startsWith('Loading'));
   };
   let expected = 0; // console errors the browser logs for the failures checked on purpose
@@ -105,7 +105,7 @@ export default async function ({ browser, site, mock, check }) {
 
   await p.click('#settings-btn');
   check('Settings has an OpenAPI part under the MCP servers', (await p.textContent('#mcp-settings .openapi-form')).includes('OpenAPI specs'));
-  check('Add waits for an address', await p.isDisabled('#mcp-settings button:text-is("Add API")'));
+  check('Add waits for an address', await p.isDisabled('#mcp-settings button:text-is("Connect API")'));
   check('the browser\'s sign-in is off until you tick it', !(await p.isChecked('#openapi-signin')) && (await p.textContent('.openapi-form label.check')).startsWith('Use my browser sign-in (Kerberos, cookies)'));
 
   await add(`${api.url}/open/spec.yaml`);
@@ -129,13 +129,17 @@ export default async function ({ browser, site, mock, check }) {
   await p.waitForFunction(() => document.querySelectorAll('#mcp-settings .mcp-server').length === 2);
   await add(`${api.url}/auth/spec.json`, true);
   await p.waitForFunction(() => document.querySelectorAll('#mcp-settings .mcp-server').length === 3);
+  check('APIs are listed under OpenAPI specs, not with the MCP servers', (await p.$$('#mcp-settings .openapi-form .mcp-server')).length === 3 && (await p.$$('#mcp-settings > .mcp-server')).length === 0);
   check('with the browser\'s sign-in on, the spec loads with it', api.requests.filter((r) => r.path === '/auth/spec.json').at(-1).cookie);
   await p.click('#close-settings');
 
   // The + menu's switches, all three on for one chat.
   await p.click('#attach-btn');
   for (const key of ['mcp1', 'mcp2', 'mcp3']) await p.click(`#attach-menu [data-action="mcp"][data-server="${key}"]`);
-  check('each API gets its switch, named by its title', (await p.textContent('#attach-menu [data-server="mcp1"]')) === 'Things API');
+  const sw = '#attach-menu [data-server="mcp1"]';
+  check('each API gets its switch, named by its title alone', (await p.textContent(sw)) === 'Things API');
+  const ICON = await p.evaluate(() => import('/app/openapi.js').then((m) => new DOMParser().parseFromString(m.ICON, 'text/html').querySelector('path').getAttribute('d')));
+  check('with the OpenAPI icon, not the MCP one', (await p.$eval(`${sw} svg`, (e) => e.querySelector('path').getAttribute('d'))) === ICON);
   await p.keyboard.press('Escape');
 
   const asked = p.waitForRequest((r) => r.url().endsWith('/v1/chat/completions'));
@@ -146,6 +150,7 @@ export default async function ({ browser, site, mock, check }) {
   check('only GET operations are offered', sent.toolNames.filter((t) => t.startsWith('mcp')).join() === 'mcp1_listThings,mcp1_getThing,mcp1_get_big,mcp1_fails,mcp1_pic,mcp2_oldThings,mcp3_getMe');
   check('a tool says which API it comes from, then its method, path and summary', sentTools.find((t) => t.function.name === 'mcp1_getThing').function.description === `(From the API at ${host}.) GET /things/{id}: One thing.`);
   check('the system prompt names the API by its address', sent.system.includes(`API at ${host}`) && !sent.system.includes('Things API'));
+  check('the chat\'s chip has the OpenAPI icon too', (await p.$eval('.tray-chip.mcp svg', (e) => e.querySelector('path').getAttribute('d'))) === ICON);
   check('a call fills in the path parameter, escaped, at the spec\'s server', api.requests.at(-1).path === '/open/api/things/pump%207');
   check('the JSON answer comes back as text', (await GOT(p)).startsWith('GOT[{') && (await GOT(p)).includes('"id": "pump 7"'));
 
