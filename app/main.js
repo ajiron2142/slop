@@ -22,7 +22,7 @@ import { createViewer } from './viewer.js'; // image viewer
 import { loadConfig, createAuth, renderSignIn } from './oidc.js'; // sign-in
 import { autoTitle } from './autotitle.js'; // chat titles
 import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab.js'; // gitlab
-import { createM365, M365_TOOLS, m365Prompt, isM365Tool } from './m365.js'; // m365
+import { createM365, isM365Tool } from './m365.js'; // m365
 import { createMcp } from './mcp.js'; // mcp
 import { createActivity } from './activity.js'; // activity
 import { createFlow } from './flow.js'; // flow
@@ -456,11 +456,11 @@ async function complete(chat, carried = null) {
     const microsoft = m365.connected() && Boolean(chat.meta.m365); // m365
     const servers = mcp.keys(chat.meta.mcp); // mcp: the chat's servers that are still connected
     // Tools only for what this chat has: a folder, a git repo, a GitLab project, Microsoft 365, a paste still in memory, the sandbox, MCP servers.
-    const offered = [...(folder ? FOLDER_TOOLS : []), ...(repo ? GIT_TOOLS : []), ...(project ? GITLAB_TOOLS : []), ...(microsoft ? M365_TOOLS : []), ...(hasPastes(chat.messages) ? PASTE_TOOLS : []), ...(sandbox ? SANDBOX_TOOLS : []), ...mcp.tools(servers)]; // git, gitlab, m365, smart paste, sandbox, mcp
+    const offered = [...(folder ? FOLDER_TOOLS : []), ...(repo ? GIT_TOOLS : []), ...(project ? GITLAB_TOOLS : []), ...(microsoft ? m365.tools() : []), ...(hasPastes(chat.messages) ? PASTE_TOOLS : []), ...(sandbox ? SANDBOX_TOOLS : []), ...mcp.tools(servers)]; // git, gitlab, m365, smart paste, sandbox, mcp
     tools = offered.length ? offered : undefined;
     const names = (list) => list.map((t) => t.function.name); // flow: which place each tool reaches
-    act.places([folder && { id: 'folder', kind: 'Folder', name: folder.name, tools: names([...FOLDER_TOOLS, ...(repo ? GIT_TOOLS : [])]) }, project && { id: 'gitlab', kind: 'GitLab project', name: project.path, sub: `branch ${project.ref}`, tools: names(GITLAB_TOOLS) }, microsoft && { id: 'm365', kind: 'Microsoft 365', name: m365.user() || 'Mail, Teams, calendar and files', tools: names(M365_TOOLS) }, hasPastes(chat.messages) && { id: 'paste', kind: 'Pasted text', name: 'Pastes in this chat', tools: names(PASTE_TOOLS) }, sandbox && { id: 'sandbox', kind: 'Sandbox', name: 'JavaScript, offline', tools: names(SANDBOX_TOOLS) }, ...mcp.places(servers)].filter(Boolean)); // flow, git, gitlab, m365, smart paste, sandbox, mcp
-    const system = [today(), s.systemPrompt.trim(), folder && folderPrompt(folder), repo && gitPrompt, project && gitlabPrompt(project), microsoft && m365Prompt(m365.user()), (folder || project) && patchPrompt([folder?.name, project?.path].filter(Boolean)), mcp.prompt(servers)].filter(Boolean).join('\n\n'); // git, gitlab, m365, patch, mcp
+    act.places([folder && { id: 'folder', kind: 'Folder', name: folder.name, tools: names([...FOLDER_TOOLS, ...(repo ? GIT_TOOLS : [])]) }, project && { id: 'gitlab', kind: 'GitLab project', name: project.path, sub: `branch ${project.ref}`, tools: names(GITLAB_TOOLS) }, microsoft && { id: 'm365', kind: 'Microsoft 365', name: m365.user() || 'Mail and Teams', tools: names(m365.tools()) }, hasPastes(chat.messages) && { id: 'paste', kind: 'Pasted text', name: 'Pastes in this chat', tools: names(PASTE_TOOLS) }, sandbox && { id: 'sandbox', kind: 'Sandbox', name: 'JavaScript, offline', tools: names(SANDBOX_TOOLS) }, ...mcp.places(servers)].filter(Boolean)); // flow, git, gitlab, m365, smart paste, sandbox, mcp
+    const system = [today(), s.systemPrompt.trim(), folder && folderPrompt(folder), repo && gitPrompt, project && gitlabPrompt(project), microsoft && m365.prompt(), (folder || project) && patchPrompt([folder?.name, project?.path].filter(Boolean)), mcp.prompt(servers)].filter(Boolean).join('\n\n'); // git, gitlab, m365, patch, mcp
     history.unshift({ role: 'system', content: system });
     const reads = []; // sandbox: what the other tools returned in this reply, for the code to use as is
     // With a folder connected the model may ask to read files first: run those and ask again.

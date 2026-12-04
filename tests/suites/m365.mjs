@@ -33,13 +33,17 @@ export default async function ({ browser, site, mock, check }) {
   check('a client ID that isn\'t a GUID shows the rule, and Connect stays off', (await p.textContent('.m365-note')).includes('The client ID is a GUID') && await p.isDisabled(connect));
   await p.fill('#m365-client-id', CLIENT);
   check('with both right, the rule goes and Connect is on', (await p.textContent('.m365-note')) === '' && !(await p.isDisabled(connect)));
+  check('calendar and files are switches, off, each with the permission it adds', !(await p.isChecked('#m365-calendar')) && !(await p.isChecked('#m365-files'))
+    && (await box()).includes('CalendarCalendars.Read') && (await box()).includes('OneDrive and SharePoint filesFiles.Read.All'));
 
-  // Connecting.
+  // Connecting, in an organization that keeps Calendars.Read and Files.Read.All for admins.
+  ms.adminOnly = ['Calendars.Read', 'Files.Read.All'];
   await p.click(connect);
   await p.waitForFunction(() => document.querySelector('#m365-settings')?.textContent.includes('Connected as'));
-  check('sign-in asks Microsoft only for the read permissions', ms.authorize[0]?.scope === 'openid profile offline_access Mail.Read Chat.Read Calendars.Read Files.Read.All' && ms.authorize[0]?.client_id === CLIENT);
+  check('with the switches off, sign-in asks only for Mail.Read and Chat.Read, so it needs no admin', ms.authorize[0]?.scope === 'openid profile offline_access Mail.Read Chat.Read' && ms.authorize[0]?.client_id === CLIENT);
   await p.click('#settings-btn');
-  check('connecting comes back connected, with who, and says it only reads', (await box()).includes('Connected as rebel@contoso.com') && (await box()).includes('Read-only: mail, Teams chats, calendar and files'));
+  check('connecting comes back connected, with who, and says it only reads', (await box()).includes('Connected as rebel@contoso.com') && (await box()).includes('Read-only: mail, Teams chats'));
+  check('the switches can\'t be changed while connected', !(await p.$('#m365-calendar')) && !(await p.$('#m365-files')));
   await p.click('#close-settings');
 
   // The switch for this chat.
@@ -52,7 +56,8 @@ export default async function ({ browser, site, mock, check }) {
   // Both tools, with every kind of item.
   await send(p, 'm365 tools');
   const sent = mock.requests.at(-1);
-  check('the chat gets the three tools and a line about the account', ['m365_search', 'm365_calendar', 'm365_read'].every((t) => sent.toolNames.includes(t)) && sent.system.includes('Microsoft 365 account (rebel@contoso.com)'));
+  check('the chat gets search and read, no calendar, and a line about the account without calendar or files', ['m365_search', 'm365_read'].every((t) => sent.toolNames.includes(t)) && !sent.toolNames.includes('m365_calendar')
+    && sent.system.includes('Microsoft 365 account (rebel@contoso.com) to this chat, read-only: mail, Teams chats. ') && !sent.system.includes('m365_calendar'));
   const [found, mail, mailFull, plain, chat, badId, noEventId, badKinds, ranged, fromDana, paged, noWords] = results();
   check('search lists mail with ids, who, when and a clean snippet', found.includes('Mail: 1–2, more with from')
     && found.includes('[mail/AAMk%2Fabc%2B1%3D] 2026-12-01 14:03 UTC · Dana Wu <dana@contoso.com> · Q4 budget · has attachments\n  The Q4 budget is $1.2M …') && !found.includes('<c0>'));
@@ -70,11 +75,36 @@ export default async function ({ browser, site, mock, check }) {
   check('a chat message comes with the ones before it, oldest first, without system messages', chat.includes('[2026-12-02 09:58 UTC] Dana Wu: Budget draft is up\n▶ [2026-12-02 10:00 UTC] Sam Lee: Can we push the Dana review?') && !chat.includes('systemEvent'));
   check('a made-up id is refused with the form', badId.startsWith('Error: give an id exactly as m365_search showed it'));
   check('an id with a part missing is refused', noEventId.startsWith('Error: give an id exactly as m365_search showed it'));
-  check('mail, chats and files can be searched, nothing else', badKinds === 'Error: kinds is a list of "mail", "chats", "files"');
-  check('a search with no kinds given looks in files too', found.includes('Files: 1–1'));
+  check('with files off, only mail and chats can be searched', badKinds === 'Error: kinds is a list of "mail", "chats"' && !found.includes('Files'));
   check('any lines of an email can be read', ranged.includes('3\tSam') && /\(lines 2–3 of \d+/.test(ranged));
   check('the reply shows what was read', (await stepsLine(p)).startsWith('Searched Microsoft 365 for "budget" · Read email "Q4 budget"'));
   check('every Graph request was a read; only the search query is a POST', ms.requests.length >= 7 && ms.requests.every((r) => r.startsWith('GET ') || r === 'POST /search/query'));
+
+  // Calendar and files while they're off: a clear refusal, and no request to Microsoft.
+  const before = ms.requests.length;
+  await send(p, 'm365 off');
+  const [calOff, fileOff, filesOff] = results();
+  const offNote = (what, perm) => `Error: ${what} off; its switch is under Microsoft 365 in Settings, while disconnected (it needs ${perm}, which may need an admin's approval)`;
+  check('with calendar and files off, the calendar tool isn\'t there, and files say how to turn them on, asking Microsoft nothing', calOff.startsWith('Error: m365_calendar isn\'t available in this chat')
+    && fileOff === offNote('OneDrive and SharePoint files are', 'Files.Read.All') && filesOff === fileOff && ms.requests.length === before);
+
+  // Turning both on: disconnect, switch them on, connect again.
+  await p.click('#settings-btn');
+  await p.click('#m365-settings button:text-is("Disconnect")');
+  await p.check('#m365-calendar');
+  await p.check('#m365-files');
+  await p.click(connect);
+  await p.waitForSelector('#settings[open]');
+  await p.waitForFunction(() => document.getElementById('settings-status').textContent.includes('Sign-in failed'));
+  check('before an admin approves them, sign-in says Microsoft\'s reason', (await p.textContent('#settings-status')).includes('Sign-in failed: AADSTS65004') && !(await box()).includes('Connected as'));
+  ms.adminOnly = []; // the admin approved them
+  await p.click(connect);
+  await p.waitForFunction(() => document.querySelector('#m365-settings')?.textContent.includes('Connected as'));
+  check('with both switches on, sign-in also asks for Calendars.Read and Files.Read.All', ms.authorize.at(-1)?.scope === 'openid profile offline_access Mail.Read Chat.Read Calendars.Read Files.Read.All');
+  await p.click('#settings-btn');
+  check('and Settings says it reads them too', (await box()).includes('Read-only: mail, Teams chats, calendar, OneDrive and SharePoint files'));
+  await p.click('#close-settings');
+  if (!(await p.isVisible(chip))) { await p.click('#attach-btn'); await p.click(row); await p.keyboard.press('Escape'); } // after the sign-in's reload, in whichever chat opened
 
   // Microsoft's trouble, said plainly.
   await send(p, 'm365 trouble');
@@ -90,6 +120,7 @@ export default async function ({ browser, site, mock, check }) {
   // The calendar, in the user's time zone, and files.
   const calls = ms.calendar.length; // calendar requests before this message
   await send(p, 'm365 more');
+  check('with both on, the chat gets the calendar tool too, and search looks in files', mock.requests.at(-1).toolNames.includes('m365_calendar') && mock.requests.at(-1).system.includes('calendar, OneDrive and SharePoint files'));
   const cal = ms.calendar.slice(calls);
   const [week, withSam, today, backwards, tooLong, tooMany, event, files, doc, xls, ppt, pdf, folder, long, notes] = results();
   check('the calendar lists the days asked for, in the user\'s time zone, oldest first', week.startsWith('Calendar, Mon 2026-12-07 to Tue 2026-12-08 (America/Denver, UTC-07:00): 3 events\n')
@@ -130,27 +161,6 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#send-btn');
   await idle(p);
   check('Stop ends a Microsoft 365 request that never answers', ms.hold.length === 1 && !(await p.evaluate(() => document.getElementById('send-btn').classList.contains('stop'))));
-
-  // The temporary permission check page: one sign-in window per permission, its answer read back.
-  const grantsBefore = ms.grants.filter((g) => g === 'authorization_code').length;
-  ms.adminOnly = ['Files.Read.All'];
-  const d = await context.newPage();
-  await d.goto(`${site}/m365-debug.html`);
-  await d.waitForFunction(() => document.getElementById('ids').textContent.includes('Tenant'));
-  const answer = async (name) => {
-    await d.click(`#rows button:text-is("${name}")`);
-    const h = await d.waitForFunction((n) => [...document.querySelectorAll('#rows tr')].find((r) => r.querySelector('button').textContent === n)?.querySelector('.result').textContent.match(/^(Granted|Refused|Closed).*/)?.[0], name, { timeout: 10000 });
-    return h.jsonValue();
-  };
-  const asked = ms.authorize.length;
-  const calOk = await answer('Calendars.Read');
-  const filesNo = await answer('Files.Read.All');
-  check('the permission check page signs in for one permission at a time and shows each answer, coming back to the app\'s address', calOk === 'Granted: you can use this one.'
-    && filesNo === 'Refused: access_denied: AADSTS65004: User declined to consent to access the app.'
-    && ms.authorize[asked]?.scope === 'openid profile offline_access Calendars.Read' && ms.authorize[asked]?.redirect_uri === `${site}/` && ms.authorize[asked]?.client_id === CLIENT);
-  check('and it never fetches a token', ms.grants.filter((g) => g === 'authorization_code').length === grantsBefore);
-  await d.close();
-  ms.adminOnly = [];
 
   // Off for other chats.
   await p.click('#new-chat');

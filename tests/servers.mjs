@@ -668,6 +668,11 @@ export const M365_CALLS = {
     ['m365_search', { query: 'bad:(', kinds: ['mail'] }],
     ['m365_calendar', { start: '2026-06-01', end: '2026-06-01' }],
   ],
+  'm365 off': [
+    ['m365_calendar', {}],
+    ['m365_read', { id: 'file/b%21drive/doc1' }],
+    ['m365_search', { query: 'budget', kinds: ['files'] }],
+  ],
   'm365 more': [
     ['m365_calendar', { start: '2026-12-07', end: '2026-12-08' }],
     ['m365_calendar', { start: '2026-12-07', end: '2026-12-08', query: 'sam' }],
@@ -757,7 +762,7 @@ export async function fakeMicrosoft(context) {
       const code = `mcode-${codes.size + 1}`;
       codes.set(code, { challenge: p.get('code_challenge'), nonce: p.get('nonce'), redirect: p.get('redirect_uri') });
       const back = new URL(p.get('redirect_uri'));
-      // A permission the organization keeps for admins: Microsoft's error, after "Return to the application".
+      // A permission the organization keeps for admins: Microsoft's error (after "Return to the application").
       if (p.get('scope').split(' ').some((x) => ms.adminOnly.includes(x))) {
         back.searchParams.set('error', 'access_denied');
         back.searchParams.set('error_description', 'AADSTS65004: User declined to consent to access the app.');
