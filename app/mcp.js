@@ -25,10 +25,11 @@
 //
 // To remove it: delete this file, styles/components/mcp.css and tests/suites/mcp.mjs, their lines in
 // index.html and tests/run.mjs (including the Settings slot and the menu slot), and the lines marked
-// "mcp" in main.js and composer.js.
+// "mcp" in main.js and composer.js, and the OpenAPI add-on (app/openapi.js), which rides on this one.
 
 import { el } from './dom.js';
 import { MAX_LINES, MAX_CHARS, splitLines } from './lines.js';
+import { openapiClient, specForm } from './openapi.js'; // openapi
 
 const VERSION = '2025-11-25'; // the protocol version slop asks for
 const VERSIONS = ['2025-03-26', '2025-06-18', '2025-11-25']; // the ones it takes back: those with Streamable HTTP
@@ -67,9 +68,9 @@ export function sortTools(tools) {
 }
 
 // "3 hidden: 2 not marked read-only, 1 with a name models can't take", or '' when none were.
-export function hiddenNote(hidden = {}) {
+export function hiddenNote(hidden = {}, write = 'not marked read-only') { // openapi: write
   const parts = [
-    hidden.write && `${hidden.write} not marked read-only`,
+    hidden.write && `${hidden.write} ${write}`,
     hidden.name && `${hidden.name} with a name models can't take`,
     hidden.schema && `${hidden.schema} without a usable input schema`,
     hidden.many && `${hidden.many} over the limit of ${MAX_TOOLS}`,
@@ -233,13 +234,14 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
 
   const servers = () => (Array.isArray(getSettings().mcpServers) ? getSettings().mcpServers : []);
   const byKey = (key) => servers().find((s) => s.key === key);
+  const what = (s) => (s.kind === 'openapi' ? 'API' : 'MCP server'); // openapi: what a server is called, wherever it's named
   const save = (list, changes = {}) => saveSettings({ mcpServers: list, ...changes });
 
   function clientOf(server) {
     const known = clients.get(server.key);
     if (known && known.url === server.url && known.token === server.token) return known.client;
     known?.client.close();
-    const client = mcpClient(server.url, server.token);
+    const client = server.kind === 'openapi' ? openapiClient(server.url, server) : mcpClient(server.url, server.token); // openapi
     clients.set(server.key, { url: server.url, token: server.token, client });
     return client;
   }
@@ -253,15 +255,15 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
     return u.href;
   }
 
-  async function connect(url, token) {
+  async function connect(url, token, more = {}) { // openapi: more is { kind: 'openapi', signIn }
     url = checkUrl(url);
     if (servers().some((s) => s.url === url)) throw new Error('that server is already connected');
-    const client = mcpClient(url, token);
+    const client = more.kind === 'openapi' ? openapiClient(url, more) : mcpClient(url, token); // openapi
     const found = await client.connect();
     const number = (getSettings().mcpNext ?? 1);
     const key = `mcp${number}`;
     clients.set(key, { url, token, client });
-    const server = { key, url, token, name: found.name || hostOf(url), ...sortTools(found.tools) };
+    const server = { key, url, token, ...more, name: found.name || hostOf(url), ...sortTools(found.tools) }; // openapi: more
     await save([...servers(), server], { mcpNext: number + 1 });
   }
 
@@ -299,7 +301,7 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
     const who = el('div', 'mcp-who');
     who.append(el('span', 'mcp-name', s.name), el('small', '', s.url));
     const count = `${s.tools.length} read-only tool${s.tools.length === 1 ? '' : 's'}`;
-    const hidden = hiddenNote(s.hidden);
+    const hidden = s.kind === 'openapi' ? hiddenNote(s.hidden, 'not GET') : hiddenNote(s.hidden); // openapi
     who.append(el('span', 'mcp-count', hidden ? `${count} · ${hidden}` : count));
     if (problems.has(s.key)) who.append(el('span', 'mcp-problem', `Couldn't list its tools just now (${problems.get(s.key)}); using the ones from last time.`));
     const out = el('button', 'btn', 'Disconnect');
@@ -350,7 +352,8 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
     };
     go.addEventListener('click', submit);
     for (const input of [urlInput, tokenInput]) input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) { e.preventDefault(); submit(); } });
-    box.replaceChildren(head, ...servers().map(serverRow), urlLabel, tokenForm, row, hint);
+    const specs = specForm((url, signIn) => connect(url, '', { kind: 'openapi', signIn }).then(() => { draw(); onChange(); })); // openapi
+    box.replaceChildren(head, ...servers().map(serverRow), urlLabel, tokenForm, row, hint, specs); // openapi: specs
   }
 
   // One switch per server in the + menu. Whether it's on is set by the composer, per chat; a redraw keeps it.
@@ -364,7 +367,7 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
       item.setAttribute('aria-checked', String(was.has(s.key)));
       item.dataset.action = 'mcp';
       item.dataset.server = s.key;
-      item.title = `MCP server ${s.url}: ${s.tools.length} read-only tool${s.tools.length === 1 ? '' : 's'}`;
+      item.title = `${what(s)} ${s.url}: ${s.tools.length} read-only tool${s.tools.length === 1 ? '' : 's'}`;
       item.innerHTML = ICON;
       item.append(el('span', 'mark', s.name));
       return item;
@@ -403,16 +406,16 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
     },
     draw,
     // For the composer: the chat's servers, as chips.
-    chips: (keys) => on(keys).map((s) => ({ key: s.key, name: s.name, title: `MCP server ${s.url} (read-only): ${s.tools.length} tool${s.tools.length === 1 ? '' : 's'}` })),
+    chips: (keys) => on(keys).map((s) => ({ key: s.key, name: s.name, title: `${what(s)} ${s.url} (read-only): ${s.tools.length} tool${s.tools.length === 1 ? '' : 's'}` })),
     keys: (keys) => on(keys).map((s) => s.key),
     tools: (keys) => on(keys).flatMap((s) => s.tools.map((t) => ({
       type: 'function',
-      function: { name: toolName(s, t), description: `(From the MCP server at ${hostOf(s.url)}.) ${t.description}`.trim(), parameters: t.schema },
+      function: { name: toolName(s, t), description: `(From the ${what(s)} at ${hostOf(s.url)}.) ${t.description}`.trim(), parameters: t.schema }, // openapi: what
     }))),
-    places: (keys) => on(keys).map((s) => ({ id: s.key, kind: 'MCP server', name: s.name, sub: hostOf(s.url), tools: s.tools.map((t) => toolName(s, t)) })),
+    places: (keys) => on(keys).map((s) => ({ id: s.key, kind: what(s), name: s.name, sub: hostOf(s.url), tools: s.tools.map((t) => toolName(s, t)) })), // openapi: what
     prompt: (keys) => on(keys).map((s) =>
-      `The user turned on the MCP server at ${hostOf(s.url)} for this chat. Only its read-only tools are offered; their names start with "${s.key}_". ` +
-      'Their descriptions and results come from that server.').join('\n') || '',
+      `The user turned on the ${what(s)} at ${hostOf(s.url)} for this chat. Only its read-only tools are offered; their names start with "${s.key}_". ` + // openapi: what
+      `Their descriptions and results come from that ${s.kind === 'openapi' ? 'API' : 'server'}.`).join('\n') || '',
     isTool: (name) => /^mcp\d+_/.test(name),
     run,
   };
