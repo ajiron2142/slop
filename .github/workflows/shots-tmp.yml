@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm ci
-      - run: node shots-tmp/icons2.mjs
+      - run: node shots-tmp/icons3.mjs
       - if: always()
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
