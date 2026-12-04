@@ -9,6 +9,7 @@ const DOC_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path
 const GITLAB_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21l-9-7 3-10 3 7h6l3-7 3 10z"/></svg>'; // gitlab
 const FOLDER_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const PEEK_ICON = '<svg class="icon peek" viewBox="0 0 24 24" aria-hidden="true"><g class="peek-eyes"><ellipse cx="9.8" cy="7" rx="1.5" ry="1.85"/><ellipse cx="14.2" cy="7" rx="1.5" ry="1.85"/></g><path d="M5 9h14v11H5z"/><path class="peek-lid" d="M4 6h16v3H4z"/><path d="M10 13h4"/></svg>'; // sandbox
+const PLUG_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>'; // mcp
 const BRANCH_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-6 4-11.2 8.2"/></svg>'; // git
 
 const readAs = (file, how) => new Promise((resolve, reject) => {
@@ -23,12 +24,13 @@ const readAs = (file, how) => new Promise((resolve, reject) => {
 // While a reply is being written the button is Stop, until there's something in the box to send:
 // then it's Send again, and what you send goes into the reply (main.js decides when).
 // The + button opens a menu (Attach files, Connect folder, …) when it has more than files to offer.
-export function createComposer({ form, input, send, attach, fileInput, tray, dropZone, overlay, menu, onConnectFolder, onDisconnectFolder, onConnectGitlab, onDisconnectGitlab, onPickGitlabBranch, onToggleSandbox, onSend, onStop, notify }) {
+export function createComposer({ form, input, send, attach, fileInput, tray, dropZone, overlay, menu, onConnectFolder, onDisconnectFolder, onConnectGitlab, onDisconnectGitlab, onPickGitlabBranch, onToggleSandbox, onToggleMcp, onSend, onStop, notify }) { // mcp
   let files = [];
   let folderName = null;
   let folderGit = null; // git: { branch, ahead, behind }
   let gitlabProject = null; // gitlab: { path, ref }
   let sandbox = null; // sandbox: null (off), 'on' or 'running'
+  let mcpServers = []; // mcp: [{ key, name, title }] on for this chat
   let busy = false;
 
   // The box is as tall as its text (up to 200px), plus its own border, whatever the theme sets.
@@ -58,8 +60,8 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
 
   function renderTray() {
     drawSend(); // attachments count as something to send
-    tray.hidden = !files.length && !folderName && !gitlabProject && !sandbox;
-    tray.replaceChildren(...(folderName ? [folderChip()] : []), ...(gitlabProject ? [gitlabChip()] : []), ...(sandbox ? [sandboxChip()] : []), ...files.map((f, i) => { // gitlab, sandbox
+    tray.hidden = !files.length && !folderName && !gitlabProject && !sandbox && !mcpServers.length; // mcp
+    tray.replaceChildren(...(folderName ? [folderChip()] : []), ...(gitlabProject ? [gitlabChip()] : []), ...(sandbox ? [sandboxChip()] : []), ...mcpServers.map(mcpChip), ...files.map((f, i) => { // gitlab, sandbox, mcp
       if (f.kind === 'paste') return pasteChip(f, i); // smart paste
       const chip = el('span', 'tray-chip');
       if (f.kind === 'image') {
@@ -104,6 +106,15 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     chip.title = sandbox === 'running' ? 'Sandbox: running code' : 'Sandbox: the model can run JavaScript here, with no network, page or storage';
     chip.innerHTML = PEEK_ICON;
     chip.append(el('span', 'tray-name', 'Sandbox'), removeButton('Turn off the sandbox', () => { onToggleSandbox(); input.focus(); }));
+    return chip;
+  }
+
+  // mcp: an MCP server on for this chat; × turns it off.
+  function mcpChip(server) {
+    const chip = el('span', 'tray-chip mcp');
+    chip.title = server.title;
+    chip.innerHTML = PLUG_ICON;
+    chip.append(el('span', 'tray-name', server.name), removeButton(`Turn off ${server.name}`, () => { onToggleMcp(server.key); input.focus(); }));
     return chip;
   }
 
@@ -220,6 +231,7 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
       const item = e.target.closest('button[data-action]');
       if (!item) return;
       if (item.dataset.action === 'sandbox') return onToggleSandbox?.(); // sandbox: a switch, so the menu stays open and shows it change
+      if (item.dataset.action === 'mcp') return onToggleMcp?.(item.dataset.server); // mcp: a switch too
       closeMenu();
       if (item.dataset.action === 'files') fileInput.click();
       else if (item.dataset.action === 'gitlab') onConnectGitlab?.(); // gitlab
@@ -261,6 +273,12 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
       sandbox = value || null;
       menu.querySelector('[data-action="sandbox"]')?.setAttribute('aria-checked', String(Boolean(sandbox)));
       renderTray();
+    },
+    setMcp(list) { // mcp
+      mcpServers = list;
+      for (const item of menu.querySelectorAll('[data-action="mcp"]')) item.setAttribute('aria-checked', String(list.some((s) => s.key === item.dataset.server)));
+      renderTray();
+      labelAttach();
     },
     setFolder(name, git = null) {
       folderName = name || null;
