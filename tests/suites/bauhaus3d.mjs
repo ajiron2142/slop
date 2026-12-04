@@ -1,6 +1,7 @@
-// Bauhaus 3D (optional theme + games add-on): the empty chat shows slop's game message only in
-// this theme, a chat with messages never does, and every other theme keeps the plain placeholder.
-// Removed along with styles/themes/bauhaus-3d.css and app/bauhaus-games.js.
+// Bauhaus 3D (optional theme + add-ons): the empty chat shows slop's game message only in this
+// theme, a chat with messages never does, the header shows the chat's name, every reply is shown
+// a second time word by word (a temporary comparison), and every other theme keeps the plain look.
+// Removed along with styles/themes/bauhaus-3d.css, app/bauhaus-games.js and app/bauhaus-extras.js.
 import { openApp, send } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
@@ -22,6 +23,9 @@ export default async function ({ browser, site, mock, check }) {
 
   await send(p, 'echo hello');
   check('a chat with messages has no game', !(await p.$('#messages .b3-hello')));
+  check('the header shows the open chat\'s name', (await p.textContent('.chat-title')).trim() === (await p.textContent('#chat-list li.active .chat-open')).trim());
+  check('the reply is shown again word by word, the same words', await p.$eval('.msg.assistant', (m) => m.querySelector('.b3-twin')?.inert === true && m.querySelector('.b3-twin-body').textContent === m.querySelector(':scope > .body').textContent));
+  check('your messages are not shown twice', !(await p.$('.msg.user .b3-twin')));
 
   await p.click('#new-chat');
   await p.waitForSelector('#messages > .empty .b3-hello');
@@ -29,5 +33,6 @@ export default async function ({ browser, site, mock, check }) {
 
   await pickTheme('default');
   check('leaving the theme brings back the plain line', (await p.textContent('#messages .empty')).trim() === 'Start a conversation.' && !(await p.$('.b3-hello')));
+  check('leaving the theme puts the header back and drops the second copies', (await p.textContent('.chat-title')).trim() === 'Chat' && !(await p.$('.b3-twin')));
   check('no errors', errors.length === 0);
 }

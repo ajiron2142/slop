@@ -8,9 +8,9 @@
    right, and sunk things (the message box, the game's holes) are shaded
    on their top and left.
 
-   To remove it: delete this file, app/bauhaus-games.js and
-   tests/suites/bauhaus3d.mjs, and the lines marked "bauhaus-3d" in
-   index.html (two) and tests/run.mjs.
+   To remove it: delete this file, app/bauhaus-games.js,
+   app/bauhaus-extras.js and tests/suites/bauhaus3d.mjs, and the lines
+   marked "bauhaus-3d" in index.html (three) and tests/run.mjs.
    ============================================================ */
 
 .theme-bauhaus3d {
@@ -129,8 +129,39 @@
   .theme-bauhaus3d .messages.replying .msg.user:nth-last-child(2) .body { animation: b3-flip .6s cubic-bezier(.3, 1.4, .5, 1) both; transform-origin: 50% 0; }
 }
 
-/* ---- What a reply is doing: a yellow ball hops while it waits, thinks or runs a step ---- */
-.theme-bauhaus3d .act-spin { width: 9px; height: 9px; border: 0; border-radius: 50%; background: var(--yellow); box-shadow: 1px 1px 0 var(--yel-d); animation: b3-hop .6s cubic-bezier(.4, 0, .6, 1) infinite; }
+/* ---- What a reply is doing: clock dials. A red dial sweeps round while it waits, writes or runs a
+   step; a yellow ball hops while it thinks; a finished step is a blue disc with its tick, a failed one
+   red with its cross (app/bauhaus-extras.js marks those b3-bad). The tree's rings match. ---- */
+@property --b3-sweep { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.theme-bauhaus3d .act-spin, .theme-bauhaus3d .flow-mk.run {
+  box-sizing: border-box; width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%;
+  background: conic-gradient(var(--red) var(--b3-sweep), var(--cre) 0);
+  box-shadow: 1px 1px 0 var(--ink);
+  animation: b3-sweep 1.2s linear infinite;
+}
+.theme-bauhaus3d .flow-mk.run svg { display: none; }
+.theme-bauhaus3d .act-head:has(.act-shine) .act-spin { width: 10px; height: 10px; border: 0; background: var(--yellow); box-shadow: 1px 1px 0 var(--yel-d); animation: b3-hop .6s cubic-bezier(.4, 0, .6, 1) infinite; }
+.theme-bauhaus3d .act-step .act-mark:not(.act-spin, :empty) {
+  box-sizing: border-box; display: inline-grid; place-items: center; width: 14px; height: 14px;
+  border: 2px solid var(--ink); border-radius: 50%; background: var(--blu); color: var(--on-accent);
+  font-size: 8px; font-weight: 700; line-height: 1; box-shadow: 1px 1px 0 var(--ink);
+}
+.theme-bauhaus3d .act-step .act-mark.b3-bad { background: var(--red); }
+.theme-bauhaus3d .flow-mk { box-sizing: border-box; border: 2px solid var(--ink); background: var(--blu); box-shadow: 1px 1px 0 var(--ink); }
+.theme-bauhaus3d .flow-mk.bad { background: var(--red); }
+.theme-bauhaus3d .flow-mk.think { background: var(--yellow); }
+@keyframes b3-sweep { to { --b3-sweep: 360deg; } }
+
+/* ---- The header shows the open chat's name (app/bauhaus-extras.js), cut short with … when long ---- */
+.theme-bauhaus3d .chat-title { min-width: 0; }
+.theme-bauhaus3d .b3-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ---- Word by word, to compare (temporary): each reply shown again under itself, its words popping in
+   as they arrive. To drop it, delete this block and the "word by word" part of app/bauhaus-extras.js. ---- */
+.theme-bauhaus3d .b3-twin { margin-top: 14px; padding-top: 10px; border-top: 2px dashed var(--ink); }
+.theme-bauhaus3d .b3-twin-who { display: block; margin-bottom: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.theme-bauhaus3d .b3-twin .b3-new { display: inline-block; animation: b3-word .35s var(--bounce) both; }
+@keyframes b3-word { from { opacity: 0; transform: translateY(.45em) scale(.9); } to { opacity: 1; transform: none; } }
 
 /* ---- Composer: a sunk message box, a + slab, and a yellow Send ball that becomes a red Stop square ---- */
 .theme-bauhaus3d .composer textarea { border: 2px solid var(--ink); border-radius: 0; background: var(--surface); box-shadow: var(--well); }
@@ -189,7 +220,7 @@
 @keyframes b3-flip { from { transform: rotateX(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes b3-unfold { from { transform: rotateX(95deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes b3-hop { 0%, 100% { transform: translateY(0) scale(1.1, .9); } 50% { transform: translateY(-5px) scale(.95, 1.05); } }
-@media (prefers-reduced-motion: reduce) { .theme-bauhaus3d .act-spin { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .theme-bauhaus3d .act-spin, .theme-bauhaus3d .flow-mk.run, .theme-bauhaus3d .b3-twin .b3-new { animation: none; } .theme-bauhaus3d .act-spin, .theme-bauhaus3d .flow-mk.run { --b3-sweep: 270deg; } }
 
 /* ============================================================
    The new-chat game (app/bauhaus-games.js). It sits in a message from slop,

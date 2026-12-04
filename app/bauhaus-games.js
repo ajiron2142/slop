@@ -8,8 +8,8 @@
 // the empty chat's placeholder, so the rest of the app doesn't know it's there; a game stops (its
 // timers and animation frames end) whenever its message leaves the screen.
 //
-// To remove it: delete this file, styles/themes/bauhaus-3d.css and tests/suites/bauhaus3d.mjs,
-// and the lines marked "bauhaus-3d" in index.html (two) and tests/run.mjs.
+// To remove it: delete this file, app/bauhaus-extras.js, styles/themes/bauhaus-3d.css and
+// tests/suites/bauhaus3d.mjs, and the lines marked "bauhaus-3d" in index.html (three) and tests/run.mjs.
 
 const THEME = 'theme-bauhaus3d';
 const EMPTY_TEXT = 'Start a conversation.'; // what messages.js shows in an empty chat
