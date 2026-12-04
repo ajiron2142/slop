@@ -256,7 +256,6 @@ function render(options) {
   meter.render(summarize(state.active?.messages ?? [], state.modelInfo, state.settings.model, { calls: [meta?.titleUse].filter(Boolean), missed: meta?.missed ?? 0 }), { // chat titles: titleUse
     detailed: state.settings.showStats,
     key: state.keyInfo,
-    model: state.settings.model,
   });
   composer.setBusy(Boolean(state.streaming));
   composer.fit();

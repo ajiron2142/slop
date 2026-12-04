@@ -63,7 +63,7 @@ export default async function ({ browser, site, mock, check }) {
   check('each model appears once, with speed before its tokens', blocks.length === 2 && blocks.every((b) => /\d+\/s · [\d.k]+ tokens \([\d.k]+ in · [\d.k]+ out\)/.test(b)));
   check('models are sorted by cost, free ones after', blocks[0].startsWith('claude-haiku') && blocks[1].startsWith('llama-3.1-70b') && blocks[1].includes('Free'));
   check('growth per reply shown', pop2.includes('Grows per reply'));
-  check('context is measured against the newly picked model', pop2.includes('/ 32.8k'));
+  check('context is measured against the model of the last reply', pop2.includes('/ 32.8k'));
   const shares = await p.$$eval('.meter-share small', (xs) => xs.map((x) => x.textContent));
   check('each model shows its share of the cost', shares.join() === '100%,0%');
   await p.keyboard.press('Escape');
@@ -101,6 +101,16 @@ export default async function ({ browser, site, mock, check }) {
   check('the chat title\'s call is in the chat\'s cost and tokens, but isn\'t a reply', sum.cost === 3.5 && sum.input === 150 && sum.output === 15 && sum.replies === 1 && sum.models[0].replies === 1);
   check('and calls never reported are passed on, so the cost reads as at least that', sum.missed === 2);
   check('there\'s no next-reply cost guess', !('nextCost' in sum));
+  const window = await p.evaluate(async () => {
+    const { summarize, fmt } = await import(new URL('app/stats.js', location.href));
+    const chat = [{ role: 'assistant', stats: { model: 'gone', input: 900, output: 100, context: 1000, limit: 4000 } }, { role: 'assistant', stats: { model: 'small', input: 1500, output: 500, context: 2000 } }];
+    const info = { small: { max_input_tokens: 8000 }, big: { max_input_tokens: 100000 }, tiny: { max_input_tokens: 1000 } };
+    return { big: summarize(chat, info, 'big'), tiny: summarize(chat, info, 'tiny'), saved: summarize(chat.slice(0, 1), {}, 'big'), short: [fmt.short(1_250_000), fmt.short(32768)] };
+  });
+  check('the window is the last reply\'s model\'s, not the picked one\'s', window.big.limit === 8000 && window.big.percent === 25 && window.tiny.percent === 25 && window.big.model === 'small');
+  check('a model LiteLLM no longer lists uses the window saved with its reply', window.saved.limit === 4000 && window.saved.percent === 25);
+  check('only a picked model the chat won\'t fit makes it too long', !window.big.tooLong && window.tiny.tooLong && window.tiny.tooLongFor === 'tiny');
+  check('millions read as M', window.short.join() === '1.3M,32.8k');
   check('the chat title\'s call has its usage reported, so this chat has nothing uncounted', !(await label()).endsWith('+'));
 
   // A reply counts as finished only when the stream says it ended: a lost connection keeps the text and says so.
@@ -178,7 +188,29 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#meter-btn');
   const huge = await p.textContent('#meter-pop');
   check('a chat too long for the model shows a warning', huge.includes('Too long for llama-3.1-70b') && await p.evaluate(() => document.getElementById('meter-btn').classList.contains('too-long')));
+  check('past 100% the label says so, not a runaway number', (await label()).startsWith('>100%'));
   await p.keyboard.press('Escape');
+
+  // A chat's meter is its own: measured against the model that wrote its last reply, whatever is picked now.
+  await p.click('#new-chat');
+  await pickModel(p, 'claude-haiku');
+  await send(p, 'huge question');
+  const own = await label();
+  check('a chat on a big window shows its own share of it', own.startsWith('20% · '));
+  await pickModel(p, 'llama-3.1-70b');
+  await p.click('#meter-btn');
+  const picked = await p.textContent('#meter-pop');
+  check('picking another model leaves the chat\'s numbers alone', (await label()) === own && picked.includes('/ 200k'));
+  check('but warns when the chat won\'t fit the picked model', picked.includes('Too long for llama-3.1-70b') && await p.evaluate(() => document.getElementById('meter-btn').classList.contains('too-long')));
+  await p.keyboard.press('Escape');
+  await p.click('#chat-list li:nth-child(2) .chat-open');
+  await p.waitForTimeout(300);
+  check('switching chats shows each chat\'s own numbers', (await label()).startsWith('>100%'));
+  await p.click('#chat-list li:first-child .chat-open');
+  await p.waitForTimeout(300);
+  check('and switching back gives the same numbers as before', (await label()) === own);
+  await pickModel(p, 'claude-haiku');
+  check('a chat that fits the picked model has no warning', !(await p.evaluate(() => document.getElementById('meter-btn').classList.contains('too-long'))));
 
   await p.click('#new-chat');
   check('a new chat hides the meter', await p.isHidden('#meter-row'));
