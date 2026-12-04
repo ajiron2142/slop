@@ -131,12 +131,11 @@
 .theme-bauhaus3d .chat-title { min-width: 0; }
 .theme-bauhaus3d .b3-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
-/* ---- Word by word, to compare (temporary): each reply shown again under itself, its words popping in
-   as they arrive. To drop it, delete this block and the "word by word" part of app/bauhaus-extras.js. ---- */
-.theme-bauhaus3d .b3-twin { margin-top: 14px; padding-top: 10px; border-top: 2px dashed var(--ink); }
-.theme-bauhaus3d .b3-twin-who { display: block; margin-bottom: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
-.theme-bauhaus3d .b3-twin .b3-new { display: inline-block; animation: b3-word .35s var(--bounce) both; }
-@keyframes b3-word { from { opacity: 0; transform: translateY(.45em) scale(.9); } to { opacity: 1; transform: none; } }
+/* ---- Word by word: words of a reply being written fade in, a ripple behind each chunk
+   (app/bauhaus-extras.js). Fading only, so lines never shift as they arrive. To drop it, delete
+   this block and the "word by word" part of app/bauhaus-extras.js. ---- */
+.theme-bauhaus3d .msg.streaming .b3-new { animation: b3-word .45s ease-out both; }
+@keyframes b3-word { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---- Composer: a sunk message box, a + slab, and a yellow Send ball that becomes a red Stop square ---- */
 .theme-bauhaus3d .composer textarea { border: 2px solid var(--ink); border-radius: 0; background: var(--surface); box-shadow: var(--well); }
@@ -208,7 +207,7 @@
 @keyframes b3-flip { from { transform: rotateX(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes b3-unfold { from { transform: rotateX(95deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes b3-hop { 0%, 100% { transform: translateY(0) scale(1.1, .9); } 50% { transform: translateY(-5px) scale(.95, 1.05); } }
-@media (prefers-reduced-motion: reduce) { .theme-bauhaus3d .act-spin, .theme-bauhaus3d .flow-mk.run, .theme-bauhaus3d .b3-twin .b3-new { animation: none; } .theme-bauhaus3d .act-spin, .theme-bauhaus3d .flow-mk.run { --b3-sweep: 270deg; } }
+@media (prefers-reduced-motion: reduce) { .theme-bauhaus3d .act-spin, .theme-bauhaus3d .flow-mk.run, .theme-bauhaus3d .msg.streaming .b3-new { animation: none; } .theme-bauhaus3d .act-spin, .theme-bauhaus3d .flow-mk.run { --b3-sweep: 270deg; } }
 
 /* ============================================================
    The new-chat game (app/bauhaus-games.js). It sits in a message from slop,
