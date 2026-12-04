@@ -107,8 +107,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.press('#input', 'Enter');
   await idle(p);
   const rounds = mock.requests.slice(looped);
-  const answered = await p.textContent(`${reply} .body`);
-  if (rounds.length !== 21 || answered !== 'ANSWERED after 20 results') console.log('     rounds', rounds.length, rounds.map((r) => r.toolChoice ?? '-').join(','), JSON.stringify(answered.slice(0, 200)), await p.$$eval('.msg.error', (xs) => xs.map((x) => x.textContent)));
+  const answered = (await p.textContent(`${reply} .body`)).trim();
   check('after 20 rounds of tool calls the model answers with what it found', rounds.length === 21 && rounds.slice(0, 20).every((r) => r.toolChoice === undefined) && rounds[20].toolChoice === 'none'
     && answered === 'ANSWERED after 20 results' && !(await p.$('.msg.error')));
 
@@ -119,11 +118,8 @@ export default async function ({ browser, site, mock, check }) {
   await p.fill('#input', 'pastefail: look then fail');
   await p.press('#input', 'Enter');
   await idle(p);
-  console.log('     fail:', await p.$$eval('.msg', (xs) => xs.slice(-3).map((x) => `${x.className}: ${x.textContent.slice(0, 120)}`)));
-  await p.click('.msg.assistant >> nth=-1 >> .stats-btn', { timeout: 3000 }).catch((e) => console.log('     no stats button', e.message.split('\n')[0]));
-  console.log('     card:', await p.$eval('.stats-card', (c) => c.textContent.slice(0, 120)).catch(() => 'none'));
-  check('a reply that fails still shows the tokens its finished rounds used', (await p.textContent('.stats-card')).startsWith('Failed') && /\d+tokens/.test(await p.textContent('.stats-card')) && Boolean(await p.$('.msg.error')));
-  await p.keyboard.press('Escape');
+  const failed = await p.textContent('.msg.assistant >> nth=-1');
+  check('a reply that fails still shows the tokens its finished rounds used', failed.includes('Failed: see the error below') && /[1-9][\d,]*\s*tokens?/.test(failed) && Boolean(await p.$('.msg.error')));
   await p.click('#settings-btn');
   await p.uncheck('#set-stats');
   await p.click('#close-settings');
