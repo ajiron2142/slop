@@ -22,6 +22,7 @@ import { createViewer } from './viewer.js'; // image viewer
 import { loadConfig, createAuth, renderSignIn } from './oidc.js'; // sign-in
 import { autoTitle } from './autotitle.js'; // chat titles
 import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab.js'; // gitlab
+import { createM365, M365_TOOLS, m365Prompt, isM365Tool } from './m365.js'; // m365
 import { createActivity } from './activity.js'; // activity
 import { createFlow } from './flow.js'; // flow
 import { patchPrompt, patchBlock } from './patch.js'; // patch
@@ -41,6 +42,7 @@ const state = {
   draftFolder: null, // folder connected before a new chat's first message
   draftGitlab: null, // gitlab: project connected before a new chat's first message
   draftSandbox: false, // sandbox: turned on before a new chat's first message
+  draftM365: false, // m365: turned on before a new chat's first message
   sandboxRunning: null, // sandbox: the chat whose code is running now
   streaming: null, // { chat, msg, controller, toolsRunning, notes }
   auth: null, // sign-in, when config.json sets it up
@@ -49,7 +51,7 @@ const state = {
 let signInBox = null; // sign-in: the Sign in / Signed in as part of Settings
 // Requests can go out with a pasted API key or, when sign-in is set up, while signed in.
 const canAuth = () => Boolean(state.settings.apiKey || state.auth?.signedIn());
-const openSettings = (message) => { signInBox?.draw(); gitlab.draw(); settings.open(message); }; // gitlab
+const openSettings = (message) => { signInBox?.draw(); gitlab.draw(); m365.draw(); settings.open(message); }; // gitlab, m365
 
 const notice = $('notice');
 const notify = (text = '') => { notice.textContent = text; notice.hidden = !text; };
@@ -100,6 +102,15 @@ const gitlab = createGitlab({
   onChange: () => render(),
 });
 
+// m365: its part of Settings and the "Microsoft 365" switch in the + menu.
+const m365 = createM365({
+  box: $('m365-settings'),
+  menuItem: document.querySelector('#attach-menu [data-action="m365"]'),
+  getSettings: () => state.settings,
+  saveSettings: (changes) => { Object.assign(state.settings, changes); return store.saveSettings(state.settings); },
+  onChange: () => render(),
+});
+
 const activity = createActivity({ flow: createFlow() }); // activity, flow
 const messages = createMessages($('messages'), {
   onRetry: retry,
@@ -132,6 +143,7 @@ const composer = createComposer({
     if (project) setGitlabProject(project);
   },
   onToggleSandbox: () => setSandbox(!sandboxOn()), // sandbox
+  onToggleM365: () => setM365(!m365On()), // m365
   onSend: send,
   onStop: stop,
   notify,
@@ -183,10 +195,12 @@ const settings = createSettings({
     state.auth?.signOut(); // sign-in
     signInBox?.draw();
     gitlab.disconnect(); // gitlab
+    m365.disconnect(); // m365
     state.settings = await store.loadSettings();
     state.active = null;
     state.draftFolder = null;
     state.draftSandbox = false; // sandbox
+    state.draftM365 = false; // m365
     panel.close();
     applyTheme('');
     sidebar.setCollapsed(false);
@@ -234,6 +248,7 @@ function render(options) {
   composer.setFolder(folder?.name, folder && gitStatusOf(folder)); // git
   composer.setGitlab(gitlab.connected() ? (state.active ? state.active.meta.gitlab : state.draftGitlab) : null); // gitlab
   drawSandbox(); // sandbox
+  composer.setM365(m365.connected() && m365On()); // m365
 }
 
 async function reloadChatList() {
@@ -310,11 +325,12 @@ function send({ text, files }) {
   if (!state.active) {
     const now = Date.now();
     const title = (text || files[0].name).replace(/\s+/g, ' ').slice(0, 40);
-    state.active = { meta: { id: crypto.randomUUID(), title, created: now, updated: now, ...(state.draftGitlab && { gitlab: state.draftGitlab }), ...(state.draftSandbox && { sandbox: true }) }, messages: [], folder: state.draftFolder }; // gitlab, sandbox
+    state.active = { meta: { id: crypto.randomUUID(), title, created: now, updated: now, ...(state.draftGitlab && { gitlab: state.draftGitlab }), ...(state.draftSandbox && { sandbox: true }), ...(state.draftM365 && { m365: true }) }, messages: [], folder: state.draftFolder }; // gitlab, sandbox, m365
     if (state.draftFolder) { store.saveFolder(state.active.meta.id, state.draftFolder); folders.set(state.active.meta.id, state.draftFolder); }
     state.draftFolder = null;
     state.draftGitlab = null; // gitlab
     state.draftSandbox = false; // sandbox
+    state.draftM365 = false; // m365
   }
   notify('');
   const chat = state.active;
@@ -419,12 +435,13 @@ async function complete(chat, carried = null) {
     const repo = Boolean(folder) && await isRepo(folder); // git
     const project = gitlab.connected() ? chat.meta.gitlab : null; // gitlab
     const sandbox = Boolean(chat.meta.sandbox); // sandbox
+    const microsoft = m365.connected() && Boolean(chat.meta.m365); // m365
     // Tools only for what this chat has: a folder, a git repo, a GitLab project, a paste still in memory, the sandbox.
-    const offered = [...(folder ? FOLDER_TOOLS : []), ...(repo ? GIT_TOOLS : []), ...(project ? GITLAB_TOOLS : []), ...(hasPastes(chat.messages) ? PASTE_TOOLS : []), ...(sandbox ? SANDBOX_TOOLS : [])]; // git, gitlab, smart paste, sandbox
+    const offered = [...(folder ? FOLDER_TOOLS : []), ...(repo ? GIT_TOOLS : []), ...(project ? GITLAB_TOOLS : []), ...(microsoft ? M365_TOOLS : []), ...(hasPastes(chat.messages) ? PASTE_TOOLS : []), ...(sandbox ? SANDBOX_TOOLS : [])]; // git, gitlab, m365, smart paste, sandbox
     tools = offered.length ? offered : undefined;
     const names = (list) => list.map((t) => t.function.name); // flow: which place each tool reaches
-    act.places([folder && { id: 'folder', kind: 'Folder', name: folder.name, tools: names([...FOLDER_TOOLS, ...(repo ? GIT_TOOLS : [])]) }, project && { id: 'gitlab', kind: 'GitLab project', name: project.path, sub: `branch ${project.ref}`, tools: names(GITLAB_TOOLS) }, hasPastes(chat.messages) && { id: 'paste', kind: 'Pasted text', name: 'Pastes in this chat', tools: names(PASTE_TOOLS) }, sandbox && { id: 'sandbox', kind: 'Sandbox', name: 'JavaScript, offline', tools: names(SANDBOX_TOOLS) }].filter(Boolean)); // flow, git, gitlab, smart paste, sandbox
-    const system = [today(), s.systemPrompt.trim(), folder && folderPrompt(folder), repo && gitPrompt, project && gitlabPrompt(project), (folder || project) && patchPrompt([folder?.name, project?.path].filter(Boolean))].filter(Boolean).join('\n\n'); // git, gitlab, patch
+    act.places([folder && { id: 'folder', kind: 'Folder', name: folder.name, tools: names([...FOLDER_TOOLS, ...(repo ? GIT_TOOLS : [])]) }, project && { id: 'gitlab', kind: 'GitLab project', name: project.path, sub: `branch ${project.ref}`, tools: names(GITLAB_TOOLS) }, microsoft && { id: 'm365', kind: 'Microsoft 365', name: m365.user() || 'Mail, Teams and files', tools: names(M365_TOOLS) }, hasPastes(chat.messages) && { id: 'paste', kind: 'Pasted text', name: 'Pastes in this chat', tools: names(PASTE_TOOLS) }, sandbox && { id: 'sandbox', kind: 'Sandbox', name: 'JavaScript, offline', tools: names(SANDBOX_TOOLS) }].filter(Boolean)); // flow, git, gitlab, m365, smart paste, sandbox
+    const system = [today(), s.systemPrompt.trim(), folder && folderPrompt(folder), repo && gitPrompt, project && gitlabPrompt(project), microsoft && m365Prompt(m365.user()), (folder || project) && patchPrompt([folder?.name, project?.path].filter(Boolean))].filter(Boolean).join('\n\n'); // git, gitlab, m365, patch
     history.unshift({ role: 'system', content: system });
     const reads = []; // sandbox: what the other tools returned in this reply, for the code to use as is
     // With a folder connected the model may ask to read files first: run those and ask again.
@@ -490,6 +507,7 @@ async function complete(chat, carried = null) {
           : isSandboxTool(name) ? await runCode(chat, call.function.arguments, reads) // sandbox
           : isGitTool(name) ? await runGitTool(folder, name, call.function.arguments) // git
           : isGitlabTool(name) ? await gitlab.run(project, name, call.function.arguments, controller.signal) // gitlab
+          : isM365Tool(name) ? await m365.run(name, call.function.arguments, controller.signal) // m365
           : await runTool(folder, name, call.function.arguments));
         stepDone(run.label, run.result); // activity
         return run;
@@ -625,6 +643,7 @@ function newChat() {
   state.draftFolder = null;
   state.draftGitlab = null; // gitlab
   state.draftSandbox = false; // sandbox
+  state.draftM365 = false; // m365
   panel.close();
   sidebar.close();
   render();
@@ -735,6 +754,17 @@ async function setSandbox(on) {
   if (state.active) await store.saveMeta(state.active.meta);
 }
 
+// m365: on per chat (or for the next new one), saved with the chat.
+const m365On = () => Boolean(state.active ? state.active.meta.m365 : state.draftM365);
+
+async function setM365(on) {
+  if (!state.active) state.draftM365 = on;
+  else if (on) state.active.meta.m365 = true;
+  else delete state.active.meta.m365;
+  render();
+  if (state.active) await store.saveMeta(state.active.meta);
+}
+
 // ---- unsent drafts ----
 
 // What you've typed but not sent is kept per chat (and for the next new one) while this tab is open,
@@ -767,6 +797,7 @@ async function init() {
   const note = await setUpSignIn(); // sign-in
   // gitlab: also finishes a connect coming back from GitLab. Models don't wait for it.
   gitlab.start().then((gitlabNote) => { if (gitlabNote) openSettings(gitlabNote); });
+  m365.start().then((m365Note) => { if (m365Note) openSettings(m365Note); else render(); }); // m365: also finishes a connect coming back from Microsoft
   if (!state.settings.baseUrl) openSettings(note || 'Welcome! Enter your LiteLLM base URL and API key.');
   else if (!canAuth()) openSettings(note || (state.auth ? `Welcome! ${state.auth.label} to start, or enter an API key.` : 'Enter your API key to start.'));
   else {

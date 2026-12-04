@@ -90,6 +90,8 @@ app/                  behaviour
   copy.js             Copy reply: formatted HTML for Teams/Outlook plus markdown, in one click; a partial copy (Ctrl+C) leaves the theme behind
   oidc.js             sign-in with an identity provider, when config.json sets it up (removable add-on)
   gitlab.js           GitLab, read-only: self-service connect in Settings, a project per chat, four tools (removable add-on)
+  m365.js             Microsoft 365, read-only: connect in Settings with an app IT registers, on per chat, search and read (removable add-on)
+  m365-text.js        cleans what m365.js reads: email HTML, quoted replies and signatures, Teams messages, Word/PowerPoint/Excel text
   autotitle.js        names a chat after its first reply with one short request (removable add-on)
   activity.js         what a reply is doing and did, foldable under it (removable add-on)
   flow.js             the reply's tree beside its steps: where it went, one ring per call, what failed (removable, builds on activity)
@@ -113,7 +115,7 @@ app/                  behaviour
     settings.js       settings dialog
 styles/
   base.css            tokens, the chat column's layout, app shell, shared buttons
-  components/         one file per component, same names as app/components (plus one per add-on: folder-git.css, gitlab.css, patch.css, …)
+  components/         one file per component, same names as app/components (plus one per add-on: folder-git.css, gitlab.css, m365.css, patch.css, …)
   themes/             one self-contained file per theme (see its README)
 sandbox/              sandbox.html + runner.js + helpers.js: a hidden, sandboxed iframe with no network, page or storage (see docs/plans/sandbox.md)
 fonts/                self-hosted fonts; fonts.css declares them
@@ -141,6 +143,8 @@ tests/                browser tests; not part of the deployed app (see tests/REA
 
 **GitLab (read-only, self-service).** Anyone can connect their own GitLab: in Settings, type your GitLab address and slop shows the steps right there: a button that opens your GitLab's Applications page, the name and redirect URI to paste (with Copy buttons), and the boxes to tick (`openid` and `read_api`, not *Confidential*). Paste the Application ID back and click Connect GitLab; your company's sign-on does the rest. Nobody has to set anything up centrally. Then **Connect GitLab project…** in the + menu connects one of your projects to that chat with one click, on its default branch (click the branch on the chip to pick another), and the chat gets the four `gitlab_` tools above. GitLab gets 30 seconds to answer each request, and Stop ends one at once. Every request slop makes to GitLab is a read, and a token that could do more than read (`api`, `write_repository`, …) is refused and never kept. The token lasts while the tab is open, like sign-in's; Disconnect in Settings forgets it.
 
+**Microsoft 365 (read-only).** Each person connects their own Microsoft 365 account in Settings. The Microsoft 365 part lists what to ask IT for: a Microsoft Entra app registration on the *Single-page application* platform, with this page's address as the redirect URI (both with Copy buttons) and five delegated Microsoft Graph permissions, all read-only, with admin consent: `Mail.Read`, `Chat.Read`, `ChannelMessage.Read.All`, `Files.Read.All` and `Sites.Read.All`. Paste the tenant ID and client ID IT gives you and click Connect Microsoft 365; sign-in runs in the browser (PKCE, no secret). Then **Microsoft 365** in the + menu turns it on for that chat, and the chat gets two tools. `m365_search` is a live Microsoft Search with a KQL query (`from:dana budget`, `filetype:docx`, `received>=2026-11-01`) over mail, Teams chats and channel messages, and OneDrive and SharePoint files, one short list per kind. `m365_read` reads one result in full, cleaned so it costs few tokens: an email is its own new text, without HTML, the quoted earlier messages or the signature (`full: true` gets the whole email); a Teams chat message comes with the 25 before it; a channel message with its whole thread; a Word, PowerPoint, Excel or text file as text (PDFs and other files are refused with their link). Nothing is cached. Every request is a read (the search query is a POST, as Microsoft Search takes it), and a token that grants anything more than these read permissions (`Mail.Send`, `Files.ReadWrite`, …) is refused and never kept. Microsoft gets 30 seconds per request; a "slow down" is waited out once for up to 10 seconds, then said plainly, and Stop ends a request at once. The token lasts while the tab is open; Disconnect in Settings forgets it.
+
 **What a reply is doing.** Under "Model" a folded line says what's happening right now (*Waiting for claude-haiku*, *Thinking*, *Running gitlab_read*) with a timer, and when the reply is done, how many steps it took. Click it for every step with its time; click a step for exactly what was asked and what came back, or the model's thinking (shown only for models that send their reasoning). What a model writes just before its tool calls (some models write there what others think) is a note among the steps, so the reply is what it wrote after its last call; the model still gets its notes back. An opened step is at most 200px tall and scrolls; nothing in it is cut, and Ctrl+A inside it selects just that step. It all lives in the tab's memory: after a reload a reply shows its one-line "Read …" summary, and none of it is ever sent to the model.
 
 **When the provider is busy.** A reply the provider turns down as busy or rate-limited (HTTP 429, 500, 502, 503, 504 or 529), before anything has streamed, is asked for again at most twice: after 2 s, then 5 s, or after the wait the server gives (`Retry-After`, up to 30 s, when the proxy exposes it). A notice says so, and Stop cancels the wait. Nothing else is retried, so text is never repeated.
@@ -166,6 +170,8 @@ tests/                browser tests; not part of the deployed app (see tests/REA
 | `gitlab_search` | Searches the project's files; matching lines with line numbers | the chat has a GitLab project connected |
 | `gitlab_read` | Reads a file from the project, or a range of its lines | the chat has a GitLab project connected |
 | `gitlab_api` | Any read-only GitLab API request for the project (pipelines, jobs and their logs, merge requests, commits, issues, or with an empty path the project itself), with GitLab's links; long JSON in parts, a long job log as its first 100 and last 400 lines | the chat has a GitLab project connected |
+| `m365_search` | Searches the user's Microsoft 365 (mail, Teams, OneDrive and SharePoint) with a KQL query; per kind an id, when, who, subject or file name, and a snippet | the chat has Microsoft 365 turned on |
+| `m365_read` | Reads one email, Teams conversation or file from m365_search in full, cleaned (no HTML, quoted replies or signature), long text in parts | the chat has Microsoft 365 turned on |
 | `search_paste` | Searches a long paste, like grep | the chat has a pasted chip still in memory |
 | `read_paste` | Reads lines of a long paste | the chat has a pasted chip still in memory |
 

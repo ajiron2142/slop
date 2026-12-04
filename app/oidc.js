@@ -69,7 +69,7 @@ export function createAuth(oidc, { name = 'oidc', allowedScopes = null } = {}) {
     const extra = allowedScopes && String(body.scope ?? '').split(/\s+/).filter((s) => s && !allowedScopes.includes(s));
     if (extra?.length) {
       write(KEY, null);
-      throw new Error(`the token can do more than read (${extra.join(', ')}). Change the app to only ${allowedScopes.filter((s) => s.startsWith('read') || s === 'openid').join(' and ')}, then connect again.`);
+      throw new Error(`the token can do more than read (${extra.join(', ')}). Change the app to only ${allowedScopes.filter((s) => /(^|\.)read(_|\.|$)/i.test(s) || s === 'openid').join(' and ')}, then connect again.`);
     }
     const tokens = {
       access_token: body.access_token,
