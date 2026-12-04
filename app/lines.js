@@ -29,6 +29,18 @@ export function excerpt(line, re) {
   return `${at ? '…' : ''}${text.slice(at, at + 160)}…`;
 }
 
+// A long text's first `head` and last `tail` lines, numbered, for logs, whose failure is usually at
+// the end. Each part is kept under half of MAX_CHARS; a note says which lines were left out.
+export function headAndTail(lines, head, tail) {
+  const part = (from, to) => {
+    let body = '';
+    for (let n = from; n <= to && body.length < MAX_CHARS / 2; n++) body += `${n}\t${lines[n - 1].slice(0, 2000)}\n`;
+    return body;
+  };
+  const start = lines.length - tail + 1;
+  return `${part(1, head)}… (lines ${head + 1}–${start - 1} left out; read them with start_line ${head + 1})\n${part(start, lines.length)}(lines 1–${head} and ${start}–${lines.length} of ${lines.length})`;
+}
+
 // Lines start_line..end_line, numbered, at most MAX_LINES at a time, with a note saying what's left.
 export function numberedRange(lines, start, end) {
   const from = Math.min(Math.max(1, start ?? 1), lines.length);

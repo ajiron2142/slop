@@ -80,6 +80,8 @@ Done.`;
 //                "patchbad …" with a diff block that isn't a valid patch, "patchmarker …" with one that
 //                contains the end-marker line, "patchctrl …" with one that has a control character in it;
 //   "patchplain …" replies with PLAIN_PATCH in a four-backtick diff block
+//   "pasteloop …" (with a paste) searches it every round until asked to answer; "pastefail …" searches
+//                once, then its next request fails
 //   "git …"      (with git tools) reads the log and the uncommitted changes, then reports both
 //   "gitlab …"   (with GitLab tools) uses every GitLab tool once (and one path without the project), then reports
 //   "badjson …"  (with tools) a tool call whose arguments are cut off, then reports the result it got;
@@ -224,6 +226,7 @@ export async function startMock() {
         model: body.model,
         text,
         hasTools: Boolean(body.tools),
+        toolChoice: body.tool_choice,
         emptyAssistant: body.messages.some((m) => m.role === 'assistant' && !m.content && !m.tool_calls),
         maxTokens: body.max_tokens,
         toolNames: (body.tools ?? []).map((t) => t.function.name),
@@ -269,7 +272,25 @@ export async function startMock() {
       // Like strict providers: a request carrying a tool call with broken JSON arguments is refused.
       const broken = body.messages.flatMap((m) => m.tool_calls ?? []).find((c) => { try { JSON.parse(c.function.arguments); return false; } catch { return true; } });
       if (broken) { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'Unterminated string starting at: line 1' } })); }
+      // "pastefail …": the second request fails, after a first round that searched the paste.
+      if (body.tools && text.startsWith('pastefail') && body.messages.some((m) => m.role === 'tool')) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: { message: 'Bad request' } }));
+      }
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+
+      // "pasteloop …" searches the paste again every round until it's asked to answer (tool_choice none);
+      // "pastefail …" searches once (and its next request fails, above).
+      if (body.tools && /^paste(loop|fail)/.test(text)) {
+        const results = body.messages.filter((m) => m.role === 'tool');
+        const id = JSON.stringify(body.messages).match(/pasted id=\\"(\w+)\\"/)?.[1];
+        const answer = body.tool_choice === 'none';
+        if (answer) sse(res, { choices: [{ delta: { content: `ANSWERED after ${results.length} results` } }] });
+        else sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: `l${results.length}`, type: 'function', function: { name: 'search_paste', arguments: JSON.stringify({ id, query: 'ERROR' }) } }] } }] });
+        sse(res, { choices: [{ delta: {}, finish_reason: answer ? 'stop' : 'tool_calls' }] });
+        if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(100)));
+        return res.end('data: [DONE]\n\n');
+      }
 
       if (body.tools && text.startsWith('cuttool')) {
         sse(res, { choices: [{ delta: { content: 'I\'ll check the settings.', tool_calls: [{ index: 0, id: 'x1', type: 'function', function: { name: 'read_file', arguments: '{"path":"proj' } }] } }] });
@@ -321,6 +342,7 @@ export async function startMock() {
             call(7, 'gitlab_api', { path: 'jobs/%2E%2e/%2e%2e/users' }),
             call(8, 'gitlab_api', { path: '' }),
             call(9, 'gitlab_api', { path: '?statistics=true' }),
+            call(10, 'gitlab_api', { path: 'jobs/503/trace' }),
           ] } }] });
         } else {
           sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
@@ -545,6 +567,7 @@ export async function startGitlab() {
   ];
   const files = { 'src/handler.js': 'export function handle() {\n  const timeout = 30_000;\n  return timeout;\n}\n', 'README.md': '# Route service\n' };
   const log = Array.from({ length: 250 }, (_, i) => (i === 249 ? '\x1b[31mFAIL handler.test.js: expected 30000, got 120000\x1b[0m' : `\x1b[32mstep ${i + 1}\x1b[0m`)).join('\n');
+  const longLog = Array.from({ length: 3000 }, (_, i) => (i === 2999 ? 'FAIL at the end' : `long step ${i + 1}`)).join('\n'); // a job log past one read
   const gitlab = { methods: [], refs: [] };
   let server = null; // what the test holds: its flags (slowUser) are read from there, and searches are counted there
   const json = (res, body) => res.setHeader('Content-Type', 'application/json').end(JSON.stringify(body));
@@ -578,6 +601,7 @@ export async function startGitlab() {
     if (p === '/projects/7/pipelines') return json(res, [{ id: 99, status: 'failed', sha: 'abcdef1234567', web_url: 'https://gitlab.example/platform/route-service/-/pipelines/99' }]), true;
     if (p === '/projects/7/pipelines/99/jobs') return json(res, [{ id: 501, name: 'build', stage: 'build', status: 'success' }, { id: 502, name: 'test-unit', stage: 'test', status: 'failed' }]), true;
     if (p === '/projects/7/jobs/502/trace') return res.end(log), true;
+    if (p === '/projects/7/jobs/503/trace') return res.end(longLog), true;
     res.writeHead(404).end(JSON.stringify({ message: '404 Not Found' }));
     return true;
   };

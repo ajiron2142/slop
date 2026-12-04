@@ -57,7 +57,7 @@ const withoutErrors = (messages) => messages.filter((m) => m.role !== 'error');
 // A reply the provider's content filter blocked is left out of what's sent, with the message just
 // before it, so the filter isn't tripped again by every later message. Both stay on screen.
 const blockedOut = (messages) => messages.filter((m, i) => m.stats?.finish !== 'content_filter' && !(m.role === 'user' && messages[i + 1]?.stats?.finish === 'content_filter'));
-const MAX_TOOL_ROUNDS = 20;
+const MAX_TOOL_ROUNDS = 20; // then one more request, without tool calls, for the answer
 
 // Today's date and this computer's time zone, for the system prompt: "Today is Thursday, October 8,
 // 2026. The user's time zone is America/Denver (UTC-06:00)." Models don't know the date otherwise.
@@ -438,6 +438,7 @@ async function complete(chat, carried = null) {
         settings: { ...s, model }, // the whole reply stays on the model it started with, even if the picker changes meanwhile
         messages: history,
         tools,
+        noMoreTools: round > MAX_TOOL_ROUNDS, // after the last round of tool calls the model answers with what it has
         maxTokens: maxOutputOf(state.modelInfo[model]),
         signal: controller.signal,
         onReasoning: (delta) => {
@@ -474,7 +475,7 @@ async function complete(chat, carried = null) {
       }
       // A cut-off or unfinished reply may end in a half-written tool call, so nothing more runs after one.
       if (!toolCalls.length || finish === 'length' || finish === 'unfinished') { if (text) history.push({ role: 'assistant', content: text }); break; }
-      if (round > MAX_TOOL_ROUNDS) throw new Error(`Stopped after ${MAX_TOOL_ROUNDS} rounds of tool calls.`);
+      if (round > MAX_TOOL_ROUNDS) throw new Error(`Stopped after ${MAX_TOOL_ROUNDS} rounds of tool calls.`); // asked to answer, it called a tool anyway
       history.push({ role: 'assistant', content: text || null, tool_calls: toolCalls });
       if (text.trim()) { act.note(text.trim()); msg.content = msg.content.slice(0, -text.length); } // activity: what it wrote before its tool calls is a note among the steps, not the answer
       // The round's calls all start at once (they only read, so none waits on another); their results
@@ -529,12 +530,12 @@ async function complete(chat, carried = null) {
   msg.content = msg.content.trimEnd();
   // An empty reply goes away only when you stopped or interrupted it or it failed; one the model finished empty stays, and says so.
   if (!msg.content && !msg.tools && (!finish || finish === 'stopped' || finish === 'interrupted')) chat.messages.splice(chat.messages.indexOf(msg), 1);
-  else if (finish) {
+  else if (finish || used.context > 0) { // a reply that failed still shows what its finished rounds used
     const info = state.modelInfo[model];
-    const counted = used.context > 0; // a stopped reply never gets the usage report
+    const counted = used.context > 0; // a stopped reply never gets the usage report for the round it stopped in
     msg.stats = {
       model,
-      finish,
+      finish: finish ?? 'failed',
       ...(!msg.content && reasoned && { reasoned }),
       ms: Math.round(ended - started),
       firstMs: firstAt && Math.round(firstAt - started),

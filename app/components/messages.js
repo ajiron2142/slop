@@ -125,7 +125,7 @@ function messageNode(msg, streaming, openStats, act) {
     node.append(el('div', 'reply-note', 'Didn\'t finish: the connection ended before the reply was complete. Say "continue" to get the rest.'));
   } else if (msg.role === 'assistant' && !streaming && msg.stats?.finish === 'length') {
     node.append(el('div', 'reply-note', 'Cut off: the model reached the most it can write in one reply. Say "continue" to get the rest.'));
-  } else if (msg.role === 'assistant' && !streaming && msg.stats && msg.stats.finish !== 'stopped' && msg.stats.finish !== 'interrupted' && !msg.content) {
+  } else if (msg.role === 'assistant' && !streaming && msg.stats && !['stopped', 'interrupted', 'failed'].includes(msg.stats.finish) && !msg.content) {
     node.append(el('div', 'reply-note', `No answer: the model finished without writing anything${msg.stats.reasoned ? ' (it sent only its reasoning, which isn\'t shown)' : ''}.`));
   }
   // Under a finished reply, on the right so they don't read as part of it: Stats (when detailed
@@ -218,7 +218,7 @@ function copyButton(text) {
 }
 
 // How a reply ended, first in its Stats card: grey when it ended normally, coloured when it didn't.
-const FINISH = { stop: ['Completed', ''], tool_calls: ['Completed', ''], length: ['Cut off: hit the length limit', 'bad'], content_filter: ['Blocked by the provider\'s content filter', 'bad'], unfinished: ['Didn\'t finish: the connection ended', 'bad'], stopped: ['Stopped by you', 'odd'], interrupted: ['Interrupted by your message', 'odd'] };
+const FINISH = { stop: ['Completed', ''], tool_calls: ['Completed', ''], length: ['Cut off: hit the length limit', 'bad'], content_filter: ['Blocked by the provider\'s content filter', 'bad'], unfinished: ['Didn\'t finish: the connection ended', 'bad'], stopped: ['Stopped by you', 'odd'], interrupted: ['Interrupted by your message', 'odd'], failed: ['Failed: see the error below', 'bad'] };
 const PHASES = [['wait', 'Waiting'], ['think', 'Thinking'], ['tools', 'Tools'], ['write', 'Writing']];
 const MIN_PHASE = 72; // px: the narrowest a part of the time bar gets, so its label above fits
 

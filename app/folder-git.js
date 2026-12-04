@@ -37,6 +37,8 @@ export const isGitTool = (name) => name === 'git_log' || name === 'git_diff';
 
 const MAX_WALK = 3000; // commits looked at per question
 const MAX_OUT = 40_000; // characters of diff per answer (~10k tokens)
+const MIN_CUT = 2_000; // a file's diff too big for any answer shows its start when at least this much room is left
+const MAX_UNSHOWN = 50; // files named in the "Not shown" list; the rest are counted
 const MAX_BLOB = 1024 * 1024; // larger files are listed, not diffed
 const MAX_UNTRACKED = 20_000; // files looked at for new, untracked ones
 
@@ -191,14 +193,22 @@ async function describe(repo, changes, what) {
     add += lines.stats.add;
     del += lines.stats.del;
     const text = `--- ${before === null ? '/dev/null' : `a/${shown}`}\n+++ ${after === null ? '/dev/null' : `b/${shown}`}\n${after === null ? '(deleted)' : unifiedText(lines)}`;
-    if (size + text.length > MAX_OUT) { listed.push(`${shown} (+${lines.stats.add} −${lines.stats.del}, not shown: ask with path)`); continue; }
-    size += text.length;
-    parts.push(text);
+    const counts = `+${lines.stats.add} −${lines.stats.del}`;
+    if (size + text.length <= MAX_OUT) { size += text.length; parts.push(text); continue; }
+    // Too big for any answer: its start, cut at a line, in the room that's left. Otherwise it waits.
+    const room = MAX_OUT - size - 200; // the note after the cut
+    if (text.length > MAX_OUT && room >= MIN_CUT) {
+      parts.push(`${text.slice(0, text.lastIndexOf('\n', room) + 1)}… (cut off: this file's diff is ${text.length.toLocaleString('en-US')} characters, ${counts} in all, more than one answer holds)`);
+      size = MAX_OUT;
+      continue;
+    }
+    listed.push(`${shown} (${counts}, not shown: ask with path${text.length > MAX_OUT ? ' for its start' : ''})`);
   }
   const count = parts.length + listed.length;
   if (!count) return `No ${what}.`;
   const summary = `${count} file${count === 1 ? '' : 's'} changed, +${add} −${del}: ${what}`;
-  return [summary, ...parts, ...(listed.length ? [`Not shown:\n${listed.join('\n')}`] : [])].join('\n\n');
+  const unshown = listed.slice(0, MAX_UNSHOWN).join('\n') + (listed.length > MAX_UNSHOWN ? `\n…and ${listed.length - MAX_UNSHOWN} more` : '');
+  return [summary, ...parts, ...(listed.length ? [`Not shown:\n${unshown}`] : [])].join('\n\n');
 }
 
 // Text of a blob or working file; null when it doesn't exist; undefined when binary or too big.

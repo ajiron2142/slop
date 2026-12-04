@@ -133,13 +133,14 @@ const withCacheMarks = (messages) => messages.map((m, i) => ((i === 0 && m.role 
 // the model made (only possible when tools are sent), the token usage the server reports
 // at the end, and why the reply finished ("stop", "length", "tool_calls"). `maxTokens` caps how
 // much the model may write; without it the provider's own default applies.
-export async function streamChat({ settings, messages, tools, maxTokens, signal, onDelta, onReasoning, onRetry, onToolCall }) {
+export async function streamChat({ settings, messages, tools, noMoreTools, maxTokens, signal, onDelta, onReasoning, onRetry, onToolCall }) {
   const body = JSON.stringify({
     model: settings.model,
     messages: withCacheMarks(messages),
     stream: true,
     stream_options: { include_usage: true },
     ...(tools && { tools }),
+    ...(tools && noMoreTools && { tool_choice: 'none' }), // the last round: answer with what's been found
     ...(maxTokens && { max_tokens: maxTokens }),
   });
   let res;

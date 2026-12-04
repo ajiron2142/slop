@@ -101,6 +101,29 @@ export default async function ({ browser, site, mock, check }) {
   check('a reply stays on the model it started with, even if the picker changes meanwhile', used.length === 3 && used.every((m) => m === 'claude-haiku'));
   await pickModel(p, 'claude-haiku');
 
+  // After 20 rounds of tool calls the model is asked once more, without tool calls, and its answer is kept.
+  const looped = mock.requests.length;
+  await p.fill('#input', 'pasteloop: keep looking');
+  await p.press('#input', 'Enter');
+  await idle(p);
+  const rounds = mock.requests.slice(looped);
+  check('after 20 rounds of tool calls the model answers with what it found', rounds.length === 21 && rounds.slice(0, 20).every((r) => r.toolChoice === undefined) && rounds[20].toolChoice === 'none'
+    && (await p.textContent(`${reply} .body`)) === 'ANSWERED after 20 results' && !(await p.$('.msg.error')));
+
+  // A reply that fails after a finished round keeps what that round used.
+  await p.click('#settings-btn');
+  await p.check('#set-stats');
+  await p.click('#close-settings');
+  await p.fill('#input', 'pastefail: look then fail');
+  await p.press('#input', 'Enter');
+  await idle(p);
+  await p.click('.msg.assistant >> nth=-1 >> .stats-btn');
+  check('a reply that fails still shows the tokens its finished rounds used', (await p.textContent('.stats-card')).startsWith('Failed') && /\d+tokens/.test(await p.textContent('.stats-card')) && Boolean(await p.$('.msg.error')));
+  await p.keyboard.press('Escape');
+  await p.click('#settings-btn');
+  await p.uncheck('#set-stats');
+  await p.click('#close-settings');
+
   await p.reload();
   await p.waitForSelector('#chat-list li[data-id]');
   await p.click('#chat-list li:nth-child(1) .chat-open');

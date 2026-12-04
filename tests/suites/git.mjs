@@ -60,6 +60,9 @@ function makeRepo() {
   put(work, 'staged.txt', 'staged\n');
   run(work, 'add', 'staged.txt');
   put(work, 'new.txt', 'brand new\n');
+  // Last in path order: a new file whose diff is too big for one answer, then 60 small ones that no longer fit.
+  put(work, 'zz/big.txt', Array.from({ length: 2000 }, (_, i) => `big line ${i + 1} with some words`).join('\n') + '\n');
+  for (let n = 1; n <= 60; n++) put(work, `zz/s-${String(n).padStart(2, '0')}.txt`, 'small\n');
   put(work, 'build/out.js', 'ignored\n');
   put(work, 'debug.log', 'ignored\n');
 
@@ -135,6 +138,9 @@ export default async function ({ browser, site, mock, check }) {
   check('git_diff compares two revisions like git', expected.every((f) => between.includes(`+++ b/work/${f}`)) && between.startsWith(`${expected.length} files changed`));
   const work = (await tool('git_diff')).result;
   check('uncommitted changes include edits, deletions, staged and new files', work.includes('+More words.') && work.includes('--- a/work/deploy/route.yaml\n+++ /dev/null') && work.includes('+++ b/work/staged.txt') && work.includes('+++ b/work/new.txt'));
+  check('a file too big for one answer shows its start, cut off with a note', work.includes('+++ b/work/zz/big.txt\n') && work.includes('+big line 1 with some words\n') && work.includes("… (cut off: this file's diff is") && !work.includes('big line 2000 '));
+  check('the list of files not shown is capped', work.includes('Not shown:\nwork/zz/s-01.txt (+1 −0, not shown: ask with path)') && work.endsWith('\n…and 10 more') && work.split('\n').filter((l) => l.startsWith('work/zz/s-')).length === 50);
+  check('asked for alone, the too-big file shows its start', (await tool('git_diff', { path: 'work/zz/big.txt' })).result.includes('+big line 1 with some words\n'));
   check('ignored files are left out', !work.includes('out.js') && !work.includes('debug.log'));
   check('a path narrows the diff', (await tool('git_diff', { path: 'work/README.md' })).result.startsWith('1 file changed, +2 −0'));
   check('short ids, ~ and ^ work', (await tool('git_diff', { from: repo.git('rev-parse', '--short=5', 'HEAD^') })).result.includes('Local change one'));

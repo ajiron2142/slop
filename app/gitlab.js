@@ -18,7 +18,7 @@
 import { el } from './dom.js';
 import { createAuth } from './oidc.js';
 import { globTest } from './folder.js';
-import { MAX_LINES, MAX_CHARS, splitLines, numberedRange } from './lines.js';
+import { MAX_LINES, MAX_CHARS, splitLines, numberedRange, headAndTail } from './lines.js';
 
 const ALLOWED = ['openid', 'profile', 'email', 'read_user', 'read_api', 'read_repository'];
 const SCOPE = 'openid read_api';
@@ -26,6 +26,8 @@ const MAX_FILES = 500; // per listing
 const MAX_MATCHES = 100; // lines per search
 const MAX_BYTES = 4 * 1024 * 1024;
 const WAIT = 30; // seconds GitLab gets to answer one request
+const LOG_HEAD = 100; // a long plain-text answer (a job log) comes back as its first lines…
+const LOG_TAIL = 400; // …and its last ones
 
 // How long ago, in the largest whole unit: "now", "5m", "3h", "2d", "3w", "4mo", "2y". Unknown: "".
 export function ago(date, now = Date.now()) {
@@ -55,7 +57,7 @@ export const GITLAB_TOOLS = [
     start_line: int('First line to read (from 1).'),
     end_line: int('Last line to read.'),
   }, ['path']),
-  tool('gitlab_api', `A read-only GitLab API request (GET) for the connected project: anything GitLab's REST API has under /projects/:id/, such as pipelines, jobs and their logs, merge requests, commits and issues. JSON comes back indented; long answers come back ${MAX_LINES} lines at a time, and the note says how many there are, so ask for any part (like the end of a job log) with start_line.`, {
+  tool('gitlab_api', `A read-only GitLab API request (GET) for the connected project: anything GitLab's REST API has under /projects/:id/, such as pipelines, jobs and their logs, merge requests, commits and issues. JSON comes back indented; long JSON comes back ${MAX_LINES} lines at a time, and a long plain-text answer like a job log comes back as its first ${LOG_HEAD} and last ${LOG_TAIL} lines. The note says how many lines there are, so ask for any other part with start_line.`, {
     path: str('The API path after /projects/:id/, with any query, e.g. "pipelines?ref=main&per_page=5", "pipelines/123/jobs", "jobs/456/trace", "merge_requests?state=opened", "repository/compare?from=main&to=feat/x" (what changed between two branches). Empty, or only a query like "?statistics=true", for the project itself (created_at, last_activity_at, default_branch, …).'),
     start_line: int('First line to read (from 1).'),
     end_line: int('Last line to read.'),
@@ -394,11 +396,14 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
         let text = await res.text();
         if (text.length > MAX_BYTES) throw new Error('the answer is larger than 4 MB; ask for less (per_page, filters)');
         // JSON indented so it reads in lines; colour codes (as in job logs) removed.
-        if ((res.headers.get('content-type') ?? '').includes('json')) text = JSON.stringify(JSON.parse(text), null, 1);
+        const json = (res.headers.get('content-type') ?? '').includes('json');
+        if (json) text = JSON.stringify(JSON.parse(text), null, 1);
         text = text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/\r/g, '');
         const lines = splitLines(text);
         const ranged = args.start_line != null || args.end_line != null;
         if (!ranged && lines.length <= MAX_LINES && text.length <= MAX_CHARS) return { label: `Read GitLab ${path || 'project'}`, result: text || '(empty)' };
+        // A long plain-text answer, like a job log: its start and its end, where a failure usually is.
+        if (!ranged && !json && lines.length > LOG_HEAD + LOG_TAIL) return { label: `Read GitLab ${path || 'project'} (start and end)`, result: headAndTail(lines, LOG_HEAD, LOG_TAIL) };
         const { from, last, text: result } = numberedRange(lines, args.start_line, args.end_line);
         return { label: `Read GitLab ${path || 'project'}${ranged ? `:${from}–${last}` : ''}`, result };
       }
