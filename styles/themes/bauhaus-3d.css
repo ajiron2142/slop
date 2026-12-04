@@ -191,9 +191,10 @@
   .theme-bauhaus3d .attach-menu:not([hidden]) > :nth-child(5) { animation-delay: 160ms; }
   .theme-bauhaus3d .attach-menu:not([hidden]) > :nth-child(n+6), .theme-bauhaus3d .attach-menu:not([hidden]) .mcp-menu button { animation-delay: 200ms; }
 }
-/* A switch is a tan key at the end of its row: up when off, pressed down and blue when on. */
-.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"]::after {
-  content: "Off";
+/* A switch is a tan key at the end of its row with two faces: "Off" (tan, raised) and "On"
+   (blue, pressed down). Switching turns the key over sideways to show the other face. */
+.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"]::after,
+.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"]::before {
   flex: none;
   position: relative;
   top: -2px;
@@ -203,25 +204,38 @@
   box-sizing: border-box;
   width: 34px;
   height: 20px;
-  margin-left: auto;
   border: 2px solid var(--ink);
-  background: var(--tan);
-  color: var(--ink);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .04em;
   text-transform: uppercase;
+  backface-visibility: hidden;
+}
+.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"]::after {
+  content: "Off";
+  order: 1;
+  margin-left: auto;
+  background: var(--tan);
+  color: var(--ink);
   box-shadow: 1px 1px 0 var(--tan-d), 2px 2px 0 var(--tan-d), 3px 3px 0 var(--tan-d), 4px 4px 0 var(--ink), 5px 5px 0 var(--ink);
-  transition: transform .12s, background-color .15s, box-shadow .12s;
+  transform: perspective(200px) rotateY(0);
 }
-.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="true"]::after { content: "On"; background: var(--blue); color: var(--on-accent); transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--blu-d), 2px 2px 0 var(--ink); }
-/* The word is on the key, and flips over as it changes (two names, so it plays each way). */
+/* The "On" face sits right on top of the "Off" one (34px wide plus the row's 10px gap). */
+.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"]::before {
+  content: "On";
+  order: 2;
+  margin-left: -44px;
+  background: var(--blue);
+  color: var(--on-accent);
+  box-shadow: 1px 1px 0 var(--blu-d), 2px 2px 0 var(--ink);
+  transform: translate(3px, 3px) perspective(200px) rotateY(-180deg);
+}
+.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="true"]::after { transform: perspective(200px) rotateY(180deg); }
+.theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="true"]::before { transform: translate(3px, 3px) perspective(200px) rotateY(0); }
 @media (prefers-reduced-motion: no-preference) {
-  .theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="false"]::after { animation: b3-key-off .35s var(--bounce); }
-  .theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="true"]::after { animation: b3-key-on .35s var(--bounce); }
+  .theme-bauhaus3d .attach-menu [role="menuitemcheckbox"]::after,
+  .theme-bauhaus3d .attach-menu [role="menuitemcheckbox"]::before { transition: transform .5s cubic-bezier(.3, 1.4, .5, 1); }
 }
-@keyframes b3-key-on { from { transform: translate(3px, 3px) perspective(120px) rotateX(90deg); } to { transform: translate(3px, 3px) perspective(120px) rotateX(0); } }
-@keyframes b3-key-off { from { transform: perspective(120px) rotateX(-90deg); } to { transform: perspective(120px) rotateX(0); } }
 /* A switch that's on keeps the menu's tan (the white is for hover only). */
 .theme-bauhaus3d .attach-menu [role="menuitemcheckbox"][aria-checked="true"]:not(:hover, :focus-visible) { background: none; }
 
