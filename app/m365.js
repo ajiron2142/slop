@@ -239,7 +239,7 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
     const allowed = kindsOn(on());
     const kinds = args.kinds == null ? allowed : args.kinds;
     if (Array.isArray(kinds) && kinds.includes('files') && !allowed.includes('files')) throw turnedOff('files');
-    if (!Array.isArray(kinds) || !kinds.length || kinds.some((k) => !allowed.includes(k))) throw new Error(`kinds is a list of ${allowed.map((k) => `"${k}"`).join(', ')}`);
+    if (!Array.isArray(kinds) || !kinds.length || kinds.some((k) => !allowed.includes(k))) throw new Error(`kinds is a list of ${allowed.map((k) => `"${k}"`).join(', ')}, like ["${allowed[0]}"]; it was ${JSON.stringify(kinds)}`);
     const size = args.size ?? PAGE;
     const from = args.from ?? 0;
     if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE) throw new Error(`size is a whole number from 1 to ${MAX_PAGE}`);
