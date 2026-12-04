@@ -48,6 +48,7 @@ async function run(tag, opts) {
   await shot('2-settings-connected');
   await p.locator('#mcp-settings').screenshot({ path: join(out, `${tag}-2b-settings-mcp-part.png`) });
   await p.click('#close-settings');
+  if (await p.evaluate(() => document.getElementById('app').classList.contains('sidebar-open'))) { await p.click('.menu-btn').catch(() => p.keyboard.press('Escape')); await p.waitForTimeout(400); }
   // The + menu with both switches; MCP turned on.
   await p.click('#attach-btn');
   await p.click('#attach-menu [data-action="m365"]');
@@ -60,7 +61,7 @@ async function run(tag, opts) {
   await idle(p);
   await p.waitForTimeout(300);
   await shot('4-chat-tool-call');
-  await p.click('.msg.assistant:last-of-type .tool-log, .msg.assistant:last-of-type summary').catch(() => {});
+  await p.click('.msg.assistant:last-of-type >> text=/^1 step/').catch((e) => console.log('steps:', e.message.split('\n')[0]));
   await p.waitForTimeout(300);
   await shot('5-chat-steps-open');
   await context.close();
