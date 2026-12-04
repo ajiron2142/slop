@@ -118,7 +118,7 @@
 }
 
 /* ---- Messages: your message is a red slab that flips down as it's sent; replies hang off a blue bar ---- */
-.theme-bauhaus3d .user .body { border: 2px solid var(--ink); border-radius: 0; font-weight: 500; box-shadow: var(--slab); }
+.theme-bauhaus3d .user .body { border: 2px solid var(--ink); border-radius: 0 0 0 32px; font-weight: 500; box-shadow: var(--slab); }
 .theme-bauhaus3d .assistant .body { position: relative; padding: 2px 0 2px 18px; }
 .theme-bauhaus3d .assistant .body::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 6px; background: var(--blue); box-shadow: 1px 1px 0 var(--blu-d), 2px 2px 0 var(--blu-d), 3px 3px 0 var(--blu-d); }
 @media (prefers-reduced-motion: no-preference) {
