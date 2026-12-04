@@ -286,9 +286,10 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
     clients.get(key)?.client.close();
     clients.delete(key);
     problems.delete(key);
-    await save(servers().filter((s) => s.key !== key));
+    const saved = save(servers().filter((s) => s.key !== key)); // settings change at once; storing them can take a moment
     draw();
     onChange();
+    await saved;
   }
 
   // ---- Settings, and the menu's switches ----

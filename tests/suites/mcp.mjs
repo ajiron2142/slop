@@ -223,6 +223,7 @@ export default async function ({ browser, site, mock, check }) {
   // Disconnect: gone from Settings and the menu, the session is ended, and a new connect gets a new key.
   await p.click('#settings-btn');
   await p.click('#mcp-settings .mcp-server button:text-is("Disconnect")');
+  await p.waitForFunction(() => !document.querySelector('#mcp-settings .mcp-server'), null, { timeout: 3000 }).catch(() => {});
   check('Disconnect removes the server from Settings and the + menu', !(await p.$('#mcp-settings .mcp-server')) && !(await p.$(item)));
   for (let i = 0; i < 40 && !mcp.deletes; i++) await p.waitForTimeout(50);
   check('and tells the server the session is over', mcp.deletes >= 1);
