@@ -23,6 +23,7 @@ import { loadConfig, createAuth, renderSignIn } from './oidc.js'; // sign-in
 import { autoTitle } from './autotitle.js'; // chat titles
 import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab.js'; // gitlab
 import { createM365, M365_TOOLS, m365Prompt, isM365Tool } from './m365.js'; // m365
+import { createMcp } from './mcp.js'; // mcp
 import { createActivity } from './activity.js'; // activity
 import { createFlow } from './flow.js'; // flow
 import { patchPrompt, patchBlock } from './patch.js'; // patch
@@ -43,6 +44,7 @@ const state = {
   draftGitlab: null, // gitlab: project connected before a new chat's first message
   draftSandbox: false, // sandbox: turned on before a new chat's first message
   draftM365: false, // m365: turned on before a new chat's first message
+  draftMcp: [], // mcp: servers turned on before a new chat's first message
   sandboxRunning: null, // sandbox: the chat whose code is running now
   streaming: null, // { chat, msg, controller, toolsRunning, notes }
   auth: null, // sign-in, when config.json sets it up
@@ -51,7 +53,7 @@ const state = {
 let signInBox = null; // sign-in: the Sign in / Signed in as part of Settings
 // Requests can go out with a pasted API key or, when sign-in is set up, while signed in.
 const canAuth = () => Boolean(state.settings.apiKey || state.auth?.signedIn());
-const openSettings = (message) => { signInBox?.draw(); gitlab.draw(); m365.draw(); settings.open(message); }; // gitlab, m365
+const openSettings = (message) => { signInBox?.draw(); gitlab.draw(); m365.draw(); mcp.draw(); settings.open(message); }; // gitlab, m365, mcp
 
 const notice = $('notice');
 const notify = (text = '') => { notice.textContent = text; notice.hidden = !text; };
@@ -111,6 +113,15 @@ const m365 = createM365({
   onChange: () => render(),
 });
 
+// mcp: its part of Settings and a switch per server in the + menu.
+const mcp = createMcp({
+  box: $('mcp-settings'),
+  menuSlot: $('mcp-menu'),
+  getSettings: () => state.settings,
+  saveSettings: (changes) => { Object.assign(state.settings, changes); return store.saveSettings(state.settings); },
+  onChange: () => render(),
+});
+
 const activity = createActivity({ flow: createFlow() }); // activity, flow
 const messages = createMessages($('messages'), {
   onRetry: retry,
@@ -144,6 +155,7 @@ const composer = createComposer({
   },
   onToggleSandbox: () => setSandbox(!sandboxOn()), // sandbox
   onToggleM365: () => setM365(!m365On()), // m365
+  onToggleMcp: (key) => toggleMcp(key), // mcp
   onSend: send,
   onStop: stop,
   notify,
@@ -197,10 +209,12 @@ const settings = createSettings({
     gitlab.disconnect(); // gitlab
     m365.disconnect(); // m365
     state.settings = await store.loadSettings();
+    mcp.draw(); // mcp: no servers left
     state.active = null;
     state.draftFolder = null;
     state.draftSandbox = false; // sandbox
     state.draftM365 = false; // m365
+    state.draftMcp = []; // mcp
     panel.close();
     applyTheme('');
     sidebar.setCollapsed(false);
@@ -249,6 +263,7 @@ function render(options) {
   composer.setGitlab(gitlab.connected() ? (state.active ? state.active.meta.gitlab : state.draftGitlab) : null); // gitlab
   drawSandbox(); // sandbox
   composer.setM365(m365.connected() && m365On()); // m365
+  composer.setMcp(mcp.chips(mcpKeys())); // mcp
 }
 
 async function reloadChatList() {
@@ -325,12 +340,13 @@ function send({ text, files }) {
   if (!state.active) {
     const now = Date.now();
     const title = (text || files[0].name).replace(/\s+/g, ' ').slice(0, 40);
-    state.active = { meta: { id: crypto.randomUUID(), title, created: now, updated: now, ...(state.draftGitlab && { gitlab: state.draftGitlab }), ...(state.draftSandbox && { sandbox: true }), ...(state.draftM365 && { m365: true }) }, messages: [], folder: state.draftFolder }; // gitlab, sandbox, m365
+    state.active = { meta: { id: crypto.randomUUID(), title, created: now, updated: now, ...(state.draftGitlab && { gitlab: state.draftGitlab }), ...(state.draftSandbox && { sandbox: true }), ...(state.draftM365 && { m365: true }), ...(state.draftMcp.length && { mcp: state.draftMcp }) }, messages: [], folder: state.draftFolder }; // gitlab, sandbox, m365, mcp
     if (state.draftFolder) { store.saveFolder(state.active.meta.id, state.draftFolder); folders.set(state.active.meta.id, state.draftFolder); }
     state.draftFolder = null;
     state.draftGitlab = null; // gitlab
     state.draftSandbox = false; // sandbox
     state.draftM365 = false; // m365
+    state.draftMcp = []; // mcp
   }
   notify('');
   const chat = state.active;
@@ -436,12 +452,13 @@ async function complete(chat, carried = null) {
     const project = gitlab.connected() ? chat.meta.gitlab : null; // gitlab
     const sandbox = Boolean(chat.meta.sandbox); // sandbox
     const microsoft = m365.connected() && Boolean(chat.meta.m365); // m365
-    // Tools only for what this chat has: a folder, a git repo, a GitLab project, a paste still in memory, the sandbox.
-    const offered = [...(folder ? FOLDER_TOOLS : []), ...(repo ? GIT_TOOLS : []), ...(project ? GITLAB_TOOLS : []), ...(microsoft ? M365_TOOLS : []), ...(hasPastes(chat.messages) ? PASTE_TOOLS : []), ...(sandbox ? SANDBOX_TOOLS : [])]; // git, gitlab, m365, smart paste, sandbox
+    const servers = mcp.keys(chat.meta.mcp); // mcp: the chat's servers that are still connected
+    // Tools only for what this chat has: a folder, a git repo, a GitLab project, Microsoft 365, a paste still in memory, the sandbox, MCP servers.
+    const offered = [...(folder ? FOLDER_TOOLS : []), ...(repo ? GIT_TOOLS : []), ...(project ? GITLAB_TOOLS : []), ...(microsoft ? M365_TOOLS : []), ...(hasPastes(chat.messages) ? PASTE_TOOLS : []), ...(sandbox ? SANDBOX_TOOLS : []), ...mcp.tools(servers)]; // git, gitlab, m365, smart paste, sandbox, mcp
     tools = offered.length ? offered : undefined;
     const names = (list) => list.map((t) => t.function.name); // flow: which place each tool reaches
-    act.places([folder && { id: 'folder', kind: 'Folder', name: folder.name, tools: names([...FOLDER_TOOLS, ...(repo ? GIT_TOOLS : [])]) }, project && { id: 'gitlab', kind: 'GitLab project', name: project.path, sub: `branch ${project.ref}`, tools: names(GITLAB_TOOLS) }, microsoft && { id: 'm365', kind: 'Microsoft 365', name: m365.user() || 'Mail, Teams and files', tools: names(M365_TOOLS) }, hasPastes(chat.messages) && { id: 'paste', kind: 'Pasted text', name: 'Pastes in this chat', tools: names(PASTE_TOOLS) }, sandbox && { id: 'sandbox', kind: 'Sandbox', name: 'JavaScript, offline', tools: names(SANDBOX_TOOLS) }].filter(Boolean)); // flow, git, gitlab, m365, smart paste, sandbox
-    const system = [today(), s.systemPrompt.trim(), folder && folderPrompt(folder), repo && gitPrompt, project && gitlabPrompt(project), microsoft && m365Prompt(m365.user()), (folder || project) && patchPrompt([folder?.name, project?.path].filter(Boolean))].filter(Boolean).join('\n\n'); // git, gitlab, m365, patch
+    act.places([folder && { id: 'folder', kind: 'Folder', name: folder.name, tools: names([...FOLDER_TOOLS, ...(repo ? GIT_TOOLS : [])]) }, project && { id: 'gitlab', kind: 'GitLab project', name: project.path, sub: `branch ${project.ref}`, tools: names(GITLAB_TOOLS) }, microsoft && { id: 'm365', kind: 'Microsoft 365', name: m365.user() || 'Mail, Teams and files', tools: names(M365_TOOLS) }, hasPastes(chat.messages) && { id: 'paste', kind: 'Pasted text', name: 'Pastes in this chat', tools: names(PASTE_TOOLS) }, sandbox && { id: 'sandbox', kind: 'Sandbox', name: 'JavaScript, offline', tools: names(SANDBOX_TOOLS) }, ...mcp.places(servers)].filter(Boolean)); // flow, git, gitlab, m365, smart paste, sandbox, mcp
+    const system = [today(), s.systemPrompt.trim(), folder && folderPrompt(folder), repo && gitPrompt, project && gitlabPrompt(project), microsoft && m365Prompt(m365.user()), (folder || project) && patchPrompt([folder?.name, project?.path].filter(Boolean)), mcp.prompt(servers)].filter(Boolean).join('\n\n'); // git, gitlab, m365, patch, mcp
     history.unshift({ role: 'system', content: system });
     const reads = []; // sandbox: what the other tools returned in this reply, for the code to use as is
     // With a folder connected the model may ask to read files first: run those and ask again.
@@ -508,6 +525,7 @@ async function complete(chat, carried = null) {
           : isGitTool(name) ? await runGitTool(folder, name, call.function.arguments) // git
           : isGitlabTool(name) ? await gitlab.run(project, name, call.function.arguments, controller.signal) // gitlab
           : isM365Tool(name) ? await m365.run(name, call.function.arguments, controller.signal) // m365
+          : mcp.isTool(name) ? await mcp.run(name, call.function.arguments, controller.signal) // mcp
           : await runTool(folder, name, call.function.arguments));
         stepDone(run.label, run.result); // activity
         return run;
@@ -644,6 +662,7 @@ function newChat() {
   state.draftGitlab = null; // gitlab
   state.draftSandbox = false; // sandbox
   state.draftM365 = false; // m365
+  state.draftMcp = []; // mcp
   panel.close();
   sidebar.close();
   render();
@@ -765,6 +784,19 @@ async function setM365(on) {
   if (state.active) await store.saveMeta(state.active.meta);
 }
 
+// mcp: a server on or off for this chat (or for the next new one), saved with the chat.
+const mcpKeys = () => mcp.keys(state.active ? state.active.meta.mcp : state.draftMcp);
+
+async function toggleMcp(key) {
+  const now = mcpKeys();
+  const next = now.includes(key) ? now.filter((k) => k !== key) : [...now, key];
+  if (!state.active) state.draftMcp = next;
+  else if (next.length) state.active.meta.mcp = next;
+  else delete state.active.meta.mcp;
+  render();
+  if (state.active) await store.saveMeta(state.active.meta);
+}
+
 // ---- unsent drafts ----
 
 // What you've typed but not sent is kept per chat (and for the next new one) while this tab is open,
@@ -798,6 +830,7 @@ async function init() {
   // gitlab: also finishes a connect coming back from GitLab. Models don't wait for it.
   gitlab.start().then((gitlabNote) => { if (gitlabNote) openSettings(gitlabNote); });
   m365.start().then((m365Note) => { if (m365Note) openSettings(m365Note); else render(); }); // m365: also finishes a connect coming back from Microsoft
+  mcp.start(); // mcp: each server lists its tools again; models don't wait for it
   if (!state.settings.baseUrl) openSettings(note || 'Welcome! Enter your LiteLLM base URL and API key.');
   else if (!canAuth()) openSettings(note || (state.auth ? `Welcome! ${state.auth.label} to start, or enter an API key.` : 'Enter your API key to start.'));
   else {

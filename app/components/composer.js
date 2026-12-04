@@ -7,9 +7,10 @@ const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|yaml|yml|toml|ini|xml|ht
 
 const DOC_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>'; // smart paste
 const GITLAB_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21l-9-7 3-10 3 7h6l3-7 3 10z"/></svg>'; // gitlab
-const M365_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>'; // m365
+const M365_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v8H3zM3 5l6 4.5L15 5M13 15h8v5h-3l-2 2v-2h-3z"/></svg>'; // m365
 const FOLDER_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const PEEK_ICON = '<svg class="icon peek" viewBox="0 0 24 24" aria-hidden="true"><g class="peek-eyes"><ellipse cx="9.8" cy="7" rx="1.5" ry="1.85"/><ellipse cx="14.2" cy="7" rx="1.5" ry="1.85"/></g><path d="M5 9h14v11H5z"/><path class="peek-lid" d="M4 6h16v3H4z"/><path d="M10 13h4"/></svg>'; // sandbox
+const MCP_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="1.47" d="M3.7 11.13L11.99 2.84C13.13 1.7 14.99 1.7 16.13 2.84V2.84C17.27 3.98 17.27 5.84 16.13 6.98L9.87 13.24M9.96 13.16L16.13 6.98C17.27 5.84 19.13 5.84 20.27 6.98L20.32 7.03C21.46 8.17 21.46 10.03 20.32 11.17L12.82 18.67C12.44 19.05 12.44 19.67 12.82 20.05L14.36 21.59M14.06 4.91L7.93 11.04C6.78 12.19 6.78 14.04 7.93 15.19V15.19C9.07 16.33 10.93 16.33 12.07 15.19L18.2 9.06"/></svg>'; // mcp
 const BRANCH_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-6 4-11.2 8.2"/></svg>'; // git
 
 const readAs = (file, how) => new Promise((resolve, reject) => {
@@ -24,13 +25,14 @@ const readAs = (file, how) => new Promise((resolve, reject) => {
 // While a reply is being written the button is Stop, until there's something in the box to send:
 // then it's Send again, and what you send goes into the reply (main.js decides when).
 // The + button opens a menu (Attach files, Connect folder, …) when it has more than files to offer.
-export function createComposer({ form, input, send, attach, fileInput, tray, dropZone, overlay, menu, onConnectFolder, onDisconnectFolder, onConnectGitlab, onDisconnectGitlab, onPickGitlabBranch, onToggleSandbox, onToggleM365, onSend, onStop, notify }) {
+export function createComposer({ form, input, send, attach, fileInput, tray, dropZone, overlay, menu, onConnectFolder, onDisconnectFolder, onConnectGitlab, onDisconnectGitlab, onPickGitlabBranch, onToggleSandbox, onToggleM365, onToggleMcp, onSend, onStop, notify }) { // mcp
   let files = [];
   let folderName = null;
   let folderGit = null; // git: { branch, ahead, behind }
   let gitlabProject = null; // gitlab: { path, ref }
   let sandbox = null; // sandbox: null (off), 'on' or 'running'
   let m365 = false; // m365: on for this chat
+  let mcpServers = []; // mcp: [{ key, name, title }] on for this chat
   let busy = false;
 
   // The box is as tall as its text (up to 200px), plus its own border, whatever the theme sets.
@@ -60,8 +62,8 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
 
   function renderTray() {
     drawSend(); // attachments count as something to send
-    tray.hidden = !files.length && !folderName && !gitlabProject && !sandbox && !m365; // m365
-    tray.replaceChildren(...(folderName ? [folderChip()] : []), ...(gitlabProject ? [gitlabChip()] : []), ...(m365 ? [m365Chip()] : []), ...(sandbox ? [sandboxChip()] : []), ...files.map((f, i) => { // gitlab, m365, sandbox
+    tray.hidden = !files.length && !folderName && !gitlabProject && !sandbox && !m365 && !mcpServers.length; // m365, mcp
+    tray.replaceChildren(...(folderName ? [folderChip()] : []), ...(gitlabProject ? [gitlabChip()] : []), ...(m365 ? [m365Chip()] : []), ...(sandbox ? [sandboxChip()] : []), ...mcpServers.map(mcpChip), ...files.map((f, i) => { // gitlab, m365, sandbox, mcp
       if (f.kind === 'paste') return pasteChip(f, i); // smart paste
       const chip = el('span', 'tray-chip');
       if (f.kind === 'image') {
@@ -115,6 +117,15 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     chip.title = sandbox === 'running' ? 'Sandbox: running code' : 'Sandbox: the model can run JavaScript here, with no network, page or storage';
     chip.innerHTML = PEEK_ICON;
     chip.append(el('span', 'tray-name', 'Sandbox'), removeButton('Turn off the sandbox', () => { onToggleSandbox(); input.focus(); }));
+    return chip;
+  }
+
+  // mcp: an MCP server on for this chat; × turns it off.
+  function mcpChip(server) {
+    const chip = el('span', 'tray-chip mcp');
+    chip.title = server.title;
+    chip.innerHTML = MCP_ICON;
+    chip.append(el('span', 'tray-name', server.name), removeButton(`Turn off ${server.name}`, () => { onToggleMcp(server.key); input.focus(); }));
     return chip;
   }
 
@@ -232,6 +243,7 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
       if (!item) return;
       if (item.dataset.action === 'sandbox') return onToggleSandbox?.(); // sandbox: a switch, so the menu stays open and shows it change
       if (item.dataset.action === 'm365') return onToggleM365?.(); // m365: a switch too
+      if (item.dataset.action === 'mcp') return onToggleMcp?.(item.dataset.server); // mcp: a switch too
       closeMenu();
       if (item.dataset.action === 'files') fileInput.click();
       else if (item.dataset.action === 'gitlab') onConnectGitlab?.(); // gitlab
@@ -279,6 +291,12 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
       sandbox = value || null;
       menu.querySelector('[data-action="sandbox"]')?.setAttribute('aria-checked', String(Boolean(sandbox)));
       renderTray();
+    },
+    setMcp(list) { // mcp
+      mcpServers = list;
+      for (const item of menu.querySelectorAll('[data-action="mcp"]')) item.setAttribute('aria-checked', String(list.some((s) => s.key === item.dataset.server)));
+      renderTray();
+      labelAttach();
     },
     setFolder(name, git = null) {
       folderName = name || null;

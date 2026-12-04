@@ -24,7 +24,9 @@ import sandbox from './suites/sandbox.mjs'; // sandbox
 import edit from './suites/edit.mjs'; // edit
 import m365 from './suites/m365.mjs'; // m365
 
-const SUITES = { app, edit, folder, git, paste, patch, activity, flow, sandbox, mini, viewer, signin, titles, gitlab, m365, stats, speed };
+import mcp from './suites/mcp.mjs'; // mcp
+
+const SUITES = { app, edit, folder, git, paste, patch, activity, flow, sandbox, mini, viewer, signin, titles, gitlab, m365, mcp, stats, speed }; // mcp
 const args = process.argv.slice(2);
 const all = args.includes('--all'); // print every check, not just the failures
 const only = args.filter((a) => a !== '--all'); // e.g. `npm test -- stats` runs one suite
