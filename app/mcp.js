@@ -371,7 +371,6 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
       item.title = `${what(s)} ${s.url}: ${s.tools.length} read-only tool${s.tools.length === 1 ? '' : 's'}`;
       item.innerHTML = s.kind === 'openapi' ? API_ICON : ICON; // openapi
       item.append(el('span', 'mark', s.name));
-      if (s.kind === 'openapi') item.append(el('small', 'mcp-kind', 'OpenAPI')); // openapi: says what it is
       return item;
     }));
   }

@@ -137,7 +137,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#attach-btn');
   for (const key of ['mcp1', 'mcp2', 'mcp3']) await p.click(`#attach-menu [data-action="mcp"][data-server="${key}"]`);
   const sw = '#attach-menu [data-server="mcp1"]';
-  check('each API gets its switch, named by its title and marked OpenAPI', (await p.textContent(`${sw} .mark`)) === 'Things API' && (await p.textContent(`${sw} .mcp-kind`)) === 'OpenAPI');
+  check('each API gets its switch, named by its title alone', (await p.textContent(sw)) === 'Things API');
   const ICON = await p.evaluate(() => import('/app/openapi.js').then((m) => new DOMParser().parseFromString(m.ICON, 'text/html').querySelector('path').getAttribute('d')));
   check('with the OpenAPI icon, not the MCP one', (await p.$eval(`${sw} svg`, (e) => e.querySelector('path').getAttribute('d'))) === ICON);
   await p.keyboard.press('Escape');
