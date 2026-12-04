@@ -7,7 +7,7 @@ const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|yaml|yml|toml|ini|xml|ht
 
 const DOC_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>'; // smart paste
 const GITLAB_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21l-9-7 3-10 3 7h6l3-7 3 10z"/></svg>'; // gitlab
-const M365_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>'; // m365
+const M365_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v8H3zM3 5l6 4.5L15 5M13 15h8v5h-3l-2 2v-2h-3z"/></svg>'; // m365
 const FOLDER_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const PEEK_ICON = '<svg class="icon peek" viewBox="0 0 24 24" aria-hidden="true"><g class="peek-eyes"><ellipse cx="9.8" cy="7" rx="1.5" ry="1.85"/><ellipse cx="14.2" cy="7" rx="1.5" ry="1.85"/></g><path d="M5 9h14v11H5z"/><path class="peek-lid" d="M4 6h16v3H4z"/><path d="M10 13h4"/></svg>'; // sandbox
 const PLUG_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>'; // mcp
