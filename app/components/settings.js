@@ -2,7 +2,6 @@ import { $ } from '../dom.js';
 import { createPicker } from './picker.js';
 import { listThemes, applyTheme, warmFonts } from '../theme.js';
 import { defaultNote, defaultNoteFor } from './default-note.js';
-import { configDefault } from '../storage.js';
 
 // The settings dialog: connection, system prompt, theme, and local data.
 export function createSettings({ getSettings, onSave, onTest, onForgetKey, onDeleteAll, onExport, onImport }) {
@@ -20,8 +19,6 @@ export function createSettings({ getSettings, onSave, onTest, onForgetKey, onDel
     onOpen: warmFonts,
     onSelect: setTheme,
   });
-  // The theme list names the one config.json gives as the default.
-  const themeList = () => listThemes().map((t) => (t.id === configDefault('theme') ? { ...t, name: `${t.name} (default)` } : t));
 
   // A note beside each setting config.json gives a default for; Reset saves the default at once.
   const notes = [
@@ -30,7 +27,7 @@ export function createSettings({ getSettings, onSave, onTest, onForgetKey, onDel
   ];
   fields.baseUrl.after(notes[0].node);
   fields.systemPrompt.after(notes[1].node);
-  const themeNote = defaultNote('theme', { value: () => getSettings().theme, reset: async (id) => { await setTheme(id); themes.set(themeList(), id); } });
+  const themeNote = defaultNote('theme', { value: () => getSettings().theme, reset: async (id) => { await setTheme(id); themes.set(listThemes(), id); } });
   $('theme-picker').after(themeNote.node);
 
   const read = () => ({
@@ -71,7 +68,7 @@ export function createSettings({ getSettings, onSave, onTest, onForgetKey, onDel
     open(message = '') {
       const s = getSettings();
       for (const [key, input] of Object.entries(fields)) input.value = s[key];
-      themes.set(themeList(), s.theme);
+      themes.set(listThemes(), s.theme);
       for (const note of [...notes, themeNote]) note.update();
       showStats.checked = s.showStats;
       setStatus(message);
