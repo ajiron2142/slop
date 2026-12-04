@@ -14,7 +14,7 @@
 //   50 at most), otherwise "get_" and the path's words; a name already taken gets _2, _3, ….
 // - Its inputs are the operation's path and query parameters only (headers, cookies and bodies aren't
 //   sent). An argument the operation doesn't list is refused; a missing path parameter too.
-// - "Send this browser's sign-in" makes every request carry the browser's own credentials (cookies, and
+// - "Use my browser sign-in" makes every request carry the browser's own credentials (cookies, and
 //   the Windows/Kerberos sign-in where the browser is set up for that site). slop never sees them. Off,
 //   requests carry none. There's no token: requests stay plain GETs, so the browser needs no CORS
 //   preflight. Either way the API has to allow this page's address (CORS); with sign-in on it has to
@@ -169,7 +169,7 @@ export function openapiClient(url, { signIn = false } = {}) {
 
   async function load(signal) {
     const { res, text, note } = await get(url, signIn, signal);
-    if (res.status === 401 || res.status === 403) throw new Error(`the API wants you to sign in (HTTP ${res.status})${signIn ? ', and the browser\'s sign-in didn\'t get through' : '. Add it again with "Send this browser\'s sign-in" on'}`);
+    if (res.status === 401 || res.status === 403) throw new Error(`the API wants you to sign in (HTTP ${res.status})${signIn ? ', and the browser\'s sign-in didn\'t get through' : '. Add it again with "Use my browser sign-in" on'}`);
     if (!res.ok) throw new Error(`the spec's address answered HTTP ${res.status}`);
     if (text == null) throw new Error(note);
     let spec;
@@ -193,7 +193,7 @@ export function openapiClient(url, { signIn = false } = {}) {
       let body = text ?? `(${note})`;
       if (text && type.includes('json')) { try { body = JSON.stringify(JSON.parse(text), null, 1); } catch {} }
       if (res.ok) return { content: [{ type: 'text', text: body }] };
-      const why = res.status === 401 || res.status === 403 ? ` (the API wants you to sign in${signIn ? '; the browser\'s sign-in didn\'t get through' : '; add it again with "Send this browser\'s sign-in" on'})` : '';
+      const why = res.status === 401 || res.status === 403 ? ` (the API wants you to sign in${signIn ? '; the browser\'s sign-in didn\'t get through' : '; add it again with "Use my browser sign-in" on'})` : '';
       return { isError: true, content: [{ type: 'text', text: `the API answered HTTP ${res.status}${why}${text ? `:\n${body}` : ''}` }] };
     },
     close() { loaded = null; },
@@ -211,7 +211,7 @@ export function specForm(add) {
   const signIn = el('input');
   Object.assign(signIn, { id: 'openapi-signin', type: 'checkbox' });
   const signInLabel = el('label', 'check');
-  signInLabel.append(signIn, 'Send this browser\'s sign-in', el('span', '', 'For APIs behind Windows (Kerberos) sign-in or cookies. The browser adds them; slop never sees them.'));
+  signInLabel.append(signIn, 'Use my browser sign-in (Kerberos, cookies)', el('span', '', 'The browser adds whatever sign-in it has for the API\'s site; slop never sees it.'));
   const go = el('button', 'btn', 'Add API');
   go.type = 'button';
   go.disabled = true;

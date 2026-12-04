@@ -106,7 +106,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#settings-btn');
   check('Settings has an OpenAPI part under the MCP servers', (await p.textContent('#mcp-settings .openapi-form')).includes('OpenAPI specs'));
   check('Add waits for an address', await p.isDisabled('#mcp-settings button:text-is("Add API")'));
-  check('the browser\'s sign-in is off until you tick it', !(await p.isChecked('#openapi-signin')));
+  check('the browser\'s sign-in is off until you tick it', !(await p.isChecked('#openapi-signin')) && (await p.textContent('.openapi-form label.check')).startsWith('Use my browser sign-in (Kerberos, cookies)'));
 
   await add(`${api.url}/open/spec.yaml`);
   check('a YAML spec is refused, pointing to the JSON one', (await note()).includes('slop reads JSON specs only'));
@@ -115,7 +115,7 @@ export default async function ({ browser, site, mock, check }) {
   await add(`${api.url}/nocors/spec.json`);
   check('an API that doesn\'t allow slop\'s address says it\'s probably CORS', (await note()).includes(`doesn't allow requests from ${site} (CORS)`));
   await add(`${api.url}/auth/spec.json`);
-  check('an API that wants sign-in says to add it with the browser\'s sign-in on', (await note()).includes('wants you to sign in (HTTP 401). Add it again with "Send this browser\'s sign-in" on'));
+  check('an API that wants sign-in says to add it with the browser\'s sign-in on', (await note()).includes('wants you to sign in (HTTP 401). Add it again with "Use my browser sign-in" on'));
   check('and without sign-in on, the browser\'s cookie wasn\'t sent', !api.requests.find((r) => r.path === '/auth/spec.json').cookie);
   check('nothing failed is kept', !(await p.$('#mcp-settings .mcp-server')));
   expected = errors.length;
