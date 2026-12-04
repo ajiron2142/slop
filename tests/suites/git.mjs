@@ -141,6 +141,7 @@ export default async function ({ browser, site, mock, check }) {
   check('a file too big for one answer shows its start, cut off with a note', work.includes('+++ b/work/zz/big.txt\n') && work.includes('+big line 1 with some words\n') && work.includes("… (cut off: this file's diff is") && !work.includes('big line 2000 '));
   check('the list of files not shown is capped', work.includes('Not shown:\nwork/zz/s-01.txt (+1 −0, not shown: ask with path)') && work.endsWith('\n…and 10 more') && work.split('\n').filter((l) => l.startsWith('work/zz/s-')).length === 50);
   check('asked for alone, the too-big file shows its start', (await tool('git_diff', { path: 'work/zz/big.txt' })).result.includes('+big line 1 with some words\n'));
+  check('asked for alone, an ignored file stays out', (await tool('git_diff', { path: 'work/debug.log' })).result.startsWith('No uncommitted changes'));
   check('ignored files are left out', !work.includes('out.js') && !work.includes('debug.log'));
   check('a path narrows the diff', (await tool('git_diff', { path: 'work/README.md' })).result.startsWith('1 file changed, +2 −0'));
   check('short ids, ~ and ^ work', (await tool('git_diff', { from: repo.git('rev-parse', '--short=5', 'HEAD^') })).result.includes('Local change one'));

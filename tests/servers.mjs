@@ -273,7 +273,7 @@ export async function startMock() {
       const broken = body.messages.flatMap((m) => m.tool_calls ?? []).find((c) => { try { JSON.parse(c.function.arguments); return false; } catch { return true; } });
       if (broken) { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'Unterminated string starting at: line 1' } })); }
       // "pastefail …": the second request fails, after a first round that searched the paste.
-      if (body.tools && text.startsWith('pastefail') && body.messages.some((m) => m.role === 'tool')) {
+      if (body.tools && text.startsWith('pastefail') && body.messages.slice(body.messages.findLastIndex((m) => m.role === 'user')).some((m) => m.role === 'tool')) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({ error: { message: 'Bad request' } }));
       }
@@ -282,7 +282,7 @@ export async function startMock() {
       // "pasteloop …" searches the paste again every round until it's asked to answer (tool_choice none);
       // "pastefail …" searches once (and its next request fails, above).
       if (body.tools && /^paste(loop|fail)/.test(text)) {
-        const results = body.messages.filter((m) => m.role === 'tool');
+        const results = body.messages.slice(body.messages.findLastIndex((m) => m.role === 'user')).filter((m) => m.role === 'tool'); // this reply's
         const id = JSON.stringify(body.messages).match(/pasted id=\\"(\w+)\\"/)?.[1];
         const answer = body.tool_choice === 'none';
         if (answer) sse(res, { choices: [{ delta: { content: `ANSWERED after ${results.length} results` } }] });

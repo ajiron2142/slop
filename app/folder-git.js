@@ -289,13 +289,19 @@ async function workingChanges(repo, tree, path) {
   }
   // New files git doesn't track yet, minus ignored ones (.gitignore files and .git/info/exclude).
   const start = path ? await dirAt(repo.root, path) : repo.root;
+  const exclude = parseIgnore((await readText(repo.git, 'info/exclude')) ?? '');
+  const untracked = async (p, file) => out.push({ path: p, before: null, after: { bytes: file.size > MAX_BLOB ? new Uint8Array([0]) : new Uint8Array(await file.arrayBuffer()) } });
   if (start) {
-    const exclude = parseIgnore((await readText(repo.git, 'info/exclude')) ?? '');
     for (const [p, handle] of await walkFiles(start, path, await ignoreRulesFor(repo.root, path, exclude))) {
-      if (tracked.has(p)) continue;
-      const file = await handle.getFile();
-      out.push({ path: p, before: null, after: { bytes: file.size > MAX_BLOB ? new Uint8Array([0]) : new Uint8Array(await file.arrayBuffer()) } });
+      if (!tracked.has(p)) await untracked(p, await handle.getFile());
     }
+  }
+  // A path that names one new file (not a folder): that file, unless it or a folder above it is ignored.
+  const lone = path && !start && !tracked.has(path) ? await fileAt(repo.root, path) : null;
+  if (lone) {
+    const parts = path.split('/');
+    const rules = await ignoreRulesFor(repo.root, parts.slice(0, -1).join('/'), exclude);
+    if (!parts.some((_, i) => isIgnored(rules, parts.slice(0, i + 1).join('/'), i < parts.length - 1))) await untracked(path, lone);
   }
   return out;
 }

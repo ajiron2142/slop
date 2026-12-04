@@ -121,8 +121,9 @@ export default async function ({ browser, site, mock, check }) {
   const [pipeline, job, file, found, listed, refused, outside, encoded, project, stats, longJob] = reply.split(/\s*\|\|\s*/); // shown as rendered text, so line breaks are folded
   check('gitlab_api reads the project\'s API, JSON indented, with GitLab\'s links', pipeline.includes('"status": "failed"') && pipeline.includes('"web_url": "https://gitlab.example/platform/route-service/-/pipelines/99"'));
   check('any part of a long answer can be read, without colour codes', job.startsWith('240\tstep 240') && job.includes('250\tFAIL handler.test.js: expected 30000, got 120000') && job.endsWith('(lines 240–250 of 250)') && !job.includes('\x1b'));
+  if (!longJob?.trimEnd().endsWith('of 3000)')) console.log('     longJob', JSON.stringify(longJob?.slice(0, 300)), JSON.stringify(longJob?.slice(-300)));
   check('a long job log comes back as its start and its end', longJob.startsWith('1\tlong step 1') && longJob.includes('100\tlong step 100') && !longJob.includes('long step 101\n') && longJob.includes('(lines 101–2600 left out; read them with start_line 101)')
-    && longJob.includes('2601\tlong step 2601') && longJob.includes('3000\tFAIL at the end') && longJob.endsWith('(lines 1–100 and 2601–3000 of 3000)'));
+    && longJob.includes('2601\tlong step 2601') && longJob.includes('3000\tFAIL at the end') && longJob.trimEnd().endsWith('(lines 1–100 and 2601–3000 of 3000)'));
   check('an empty gitlab_api path reads the project itself, and a bare query adds to it', project.includes('"created_at": "2024-03-01T09:00:00Z"') && !project.includes('commit_count') && stats.includes('"commit_count": 412'));
   check('a gitlab_api path can\'t leave the project', outside.startsWith('Error: give the path after /projects/:id/') && encoded.startsWith('Error: give the path after'));
   check('files can be read', file.includes('const timeout = 30_000;'));
