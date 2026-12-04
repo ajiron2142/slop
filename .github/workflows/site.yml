@@ -24,14 +24,29 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Collect the app's files
         run: mkdir _site && cp -r index.html app styles fonts vendor sandbox _site/
+      # The name changes on each re-run, so a re-run never finds an earlier attempt's copy as well.
       - uses: actions/upload-pages-artifact@v3
+        with:
+          name: github-pages-${{ github.run_attempt }}
+      # GitHub sometimes can't see a just-uploaded copy for a few seconds, or Pages answers "try again
+      # later", so a failed deploy waits and tries once more.
       - id: deploy
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy-again
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
   test:
     runs-on: ubuntu-latest
@@ -63,8 +78,16 @@ jobs:
       - if: steps.good.outputs.sha != ''
         uses: actions/upload-pages-artifact@v3
         with:
-          name: github-pages-previous
-      - if: steps.good.outputs.sha != ''
+          name: github-pages-previous-${{ github.run_attempt }}
+      - id: deploy
+        if: steps.good.outputs.sha != ''
+        continue-on-error: true # waits and tries once more, as in publish
         uses: actions/deploy-pages@v4
         with:
-          artifact_name: github-pages-previous
+          artifact_name: github-pages-previous-${{ github.run_attempt }}
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-previous-${{ github.run_attempt }}
