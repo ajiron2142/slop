@@ -1,6 +1,6 @@
-// Microsoft 365 (optional add-on), mail and Teams chats: the setup in Settings (the two IDs and their
+// Microsoft 365 (optional add-on), mail, Teams chats, calendar and files: the setup in Settings (the two IDs and their
 // rules), connecting through Entra ID, also under the page's real security policy on a plain-http
-// local address, the per-chat switch in the + menu, the two read-only tools and how they clean what
+// local address, the per-chat switch in the + menu, the three read-only tools and how they clean what
 // they read, Microsoft's errors, and refusing a token that could do more than read. Runs against a
 // fake Microsoft 365 answered inside the browser (fakeMicrosoft).
 import { fakeMicrosoft } from '../servers.mjs';
@@ -10,7 +10,7 @@ const TENANT = 'contoso.onmicrosoft.com';
 const CLIENT = '1b2c3d4e-0000-4a5b-8c9d-0123456789ab';
 
 export default async function ({ browser, site, mock, check }) {
-  const { page: p, context, errors } = await openApp({ browser, site, mock });
+  const { page: p, context, errors } = await openApp({ browser, site, mock }, { timezoneId: 'America/Denver' }); // calendar times in the user's own zone
   const ms = await fakeMicrosoft(context);
   const box = () => p.textContent('#m365-settings');
   const row = '#attach-menu [data-action="m365"]';
@@ -37,9 +37,9 @@ export default async function ({ browser, site, mock, check }) {
   // Connecting.
   await p.click(connect);
   await p.waitForFunction(() => document.querySelector('#m365-settings')?.textContent.includes('Connected as'));
-  check('sign-in asks Microsoft only for the read permissions', ms.authorize[0]?.scope === 'openid profile offline_access Mail.Read Chat.Read' && ms.authorize[0]?.client_id === CLIENT);
+  check('sign-in asks Microsoft only for the read permissions', ms.authorize[0]?.scope === 'openid profile offline_access Mail.Read Chat.Read Calendars.Read Files.Read.All' && ms.authorize[0]?.client_id === CLIENT);
   await p.click('#settings-btn');
-  check('connecting comes back connected, with who, and says it only reads', (await box()).includes('Connected as rebel@contoso.com') && (await box()).includes('Read-only: mail and Teams chats'));
+  check('connecting comes back connected, with who, and says it only reads', (await box()).includes('Connected as rebel@contoso.com') && (await box()).includes('Read-only: mail, Teams chats, calendar and files'));
   await p.click('#close-settings');
 
   // The switch for this chat.
@@ -52,33 +52,71 @@ export default async function ({ browser, site, mock, check }) {
   // Both tools, with every kind of item.
   await send(p, 'm365 tools');
   const sent = mock.requests.at(-1);
-  check('the chat gets the two tools and a line about the account', ['m365_search', 'm365_read'].every((t) => sent.toolNames.includes(t)) && sent.system.includes('Microsoft 365 account (rebel@contoso.com)'));
-  const [found, mail, mailFull, plain, chat, badId, fileId, badKinds, ranged] = results();
-  check('search lists mail and chats with ids, who, when and a clean snippet', found.includes('Mail: 1–2, more with from')
-    && found.includes('[mail/AAMk%2Fabc%2B1%3D] 2026-12-01 14:03 UTC · Dana Wu <dana@contoso.com> · Q4 budget · has attachments\n  The Q4 budget is $1.2M …')
-    && found.includes('Teams chats: 1–2') && found.includes('[chat/19%3Aabc%40thread.v2/1700000000002] 2026-12-02 10:00 UTC · Sam Lee <sam@contoso.com>')
-    && !found.includes('<c0>') && !found.includes('Files'));
-  check('a channel message that turns up has no id, and says it can\'t be read', found.includes('[in a Teams channel, can\'t be read here] 2026-12-02 11:00 UTC · Ana Ruiz') && !found.includes('channel/'));
+  check('the chat gets the three tools and a line about the account', ['m365_search', 'm365_calendar', 'm365_read'].every((t) => sent.toolNames.includes(t)) && sent.system.includes('Microsoft 365 account (rebel@contoso.com)'));
+  const [found, mail, mailFull, plain, chat, badId, noEventId, badKinds, ranged, fromDana, paged, noWords] = results();
+  check('search lists mail with ids, who, when and a clean snippet', found.includes('Mail: 1–2, more with from')
+    && found.includes('[mail/AAMk%2Fabc%2B1%3D] 2026-12-01 14:03 UTC · Dana Wu <dana@contoso.com> · Q4 budget · has attachments\n  The Q4 budget is $1.2M …') && !found.includes('<c0>'));
+  check('chats are looked for in the recent chats, newest first, with the chat\'s name, never through Microsoft Search', found.includes('Teams chats: 1–2 (looked through your 3 most recent chats, 50 latest messages each; 1 couldn\'t be read)')
+    && found.includes('[chat/19%3Aplan%40thread.v2/p3] 2026-12-02 12:00 UTC · Ana Ruiz · Q4 planning\n  Who owns the budget review?')
+    && found.indexOf('/p3]') < found.indexOf('/1700000000001]') && !found.includes('systemEvent') && !found.includes('/p2]')
+    && !ms.searches.some((t) => t === 'chatMessage'));
+  check('every plain word must match, a KQL property counting as its value, the sender\'s name included', fromDana.startsWith('Teams chats: 1–1') && fromDana.includes('/1700000000001] 2026-12-02 09:58 UTC · Dana Wu\n  Budget draft is up'));
+  check('chat results page with size and from', paged.startsWith('Teams chats: 2–2 (') && paged.includes('/1700000000001]') && !paged.includes('/p3]'));
+  check('a chat search with no plain words says so', noWords === 'chats: Error: give some plain words to look for in chats');
   check('an email comes back as its own new text: no HTML, quoted replies or signature', mail.includes('Subject: Q4 budget\nFrom: Dana Wu <dana@contoso.com>') && mail.includes('Hi team,\nThe Q4 budget is $1.2M, see the sheet (https://contoso.sharepoint.com/budget.xlsx).')
     && !mail.includes('QUOTED-OLD') && !mail.includes('Finance Lead') && !mail.includes('color: red') && !/<\/?[a-z]+[ >]/i.test(mail.split('\n\n').slice(1).join('\n\n')) && mail.includes('read with full: true'));
   check('with full, the whole email, quoted part included', mailFull.includes('QUOTED-OLD') && mailFull.includes('Finance Lead') && !mailFull.includes('read with full: true'));
   check('a plain-text email loses its "> " lines and "-- " signature', plain.includes('Budget looks fine to me.') && !plain.includes('old quoted line') && !plain.includes('Sam Lee, Platform'));
   check('a chat message comes with the ones before it, oldest first, without system messages', chat.includes('[2026-12-02 09:58 UTC] Dana Wu: Budget draft is up\n▶ [2026-12-02 10:00 UTC] Sam Lee: Can we push the Dana review?') && !chat.includes('systemEvent'));
   check('a made-up id is refused with the form', badId.startsWith('Error: give an id exactly as m365_search showed it'));
-  check('files aren\'t read', fileId.startsWith('Error: give an id exactly as m365_search showed it'));
-  check('only mail and chats can be searched', badKinds === 'Error: kinds is a list of "mail", "chats"');
+  check('an id with a part missing is refused', noEventId.startsWith('Error: give an id exactly as m365_search showed it'));
+  check('mail, chats and files can be searched, nothing else', badKinds === 'Error: kinds is a list of "mail", "chats", "files"');
+  check('a search with no kinds given looks in files too', found.includes('Files: 1–1'));
   check('any lines of an email can be read', ranged.includes('3\tSam') && /\(lines 2–3 of \d+/.test(ranged));
   check('the reply shows what was read', (await stepsLine(p)).startsWith('Searched Microsoft 365 for "budget" · Read email "Q4 budget"'));
   check('every Graph request was a read; only the search query is a POST', ms.requests.length >= 7 && ms.requests.every((r) => r.startsWith('GET ') || r === 'POST /search/query'));
 
   // Microsoft's trouble, said plainly.
   await send(p, 'm365 trouble');
-  const [nothing, throttled, slow, forbidden, syntax] = results();
+  const [nothing, throttled, slow, forbidden, syntax, noCalendar] = results();
   check('no results says none', nothing === 'Mail: none');
-  check('a short "slow down" is waited out once', throttled.startsWith('Teams chats: 1–2'));
+  check('a short "slow down" is waited out once', throttled.startsWith('Mail: 1–2'));
   check('a long one is an error saying when to try', slow === 'mail: Error: Microsoft 365 is busy (HTTP 429). Try again in 60 seconds.');
-  check('a 403 names the permissions, and the other kind still answers', forbidden.includes('chats: Error: Microsoft 365 refused this (HTTP 403: Missing scope Chat.Read)') && forbidden.includes('missing a permission: Mail.Read, Chat.Read') && forbidden.includes('Mail: 1–2'));
+  check('a 403 names the permissions, and the other kind still answers', forbidden.includes('mail: Error: Microsoft 365 refused this (HTTP 403: Access is denied). It needs the delegated permission Mail.Read, granted to the app registration with consent.') && forbidden.includes('Teams chats: none')
+    && forbidden.includes('files: Error: Microsoft 365 refused this (HTTP 403: Access is denied). It needs the delegated permission Files.Read.All'));
+  check('a calendar 403 names Calendars.Read', noCalendar === 'Error: Microsoft 365 refused this (HTTP 403: Access is denied. Check credentials and try again.). It needs the delegated permission Calendars.Read, granted to the app registration with consent.');
   check('a bad query gives Microsoft\'s reason', syntax === 'mail: Error: Microsoft 365 answered HTTP 400: Syntax error in the query');
+
+  // The calendar, in the user's time zone, and files.
+  const calls = ms.calendar.length; // calendar requests before this message
+  await send(p, 'm365 more');
+  const cal = ms.calendar.slice(calls);
+  const [week, withSam, today, backwards, tooLong, tooMany, event, files, doc, xls, ppt, pdf, folder, long, notes] = results();
+  check('the calendar lists the days asked for, in the user\'s time zone, oldest first', week.startsWith('Calendar, Mon 2026-12-07 to Tue 2026-12-08 (America/Denver, UTC-07:00): 3 events\n')
+    && cal[0]?.start === '2026-12-07T07:00:00.000Z' && cal[0]?.end === '2026-12-09T07:00:00.000Z'
+    && week.includes('[event/ev3] Mon 2026-12-07 08:00–08:15 · Standup · by Sam Lee · Teams meeting · cancelled · you said maybe\n[event/ev1] Mon 2026-12-07 09:00–10:00 · Q4 budget review · Room 4 · by Dana Wu · Teams meeting\n'));
+  check('an all-day event shows its day, and an unanswered invite says so', week.endsWith('[event/ev2] Tue 2026-12-08, all day · Team offsite · by Ana Ruiz · you haven\'t answered'));
+  check('words keep only the events that have them, attendees included', withSam.includes('2 events with "sam"') && withSam.includes('[event/ev1]') && withSam.includes('[event/ev3]') && !withSam.includes('[event/ev2]'));
+  const span = cal[2] && (Date.parse(cal[2].end) - Date.parse(cal[2].start)) / 864e5;
+  const denver = (iso, o) => new Date(iso).toLocaleString('en-CA', { timeZone: 'America/Denver', ...o });
+  const startsToday = cal[2] && denver(cal[2].start, { dateStyle: 'short' }) === denver(Date.now(), { dateStyle: 'short' }) && denver(cal[2].start, { timeStyle: 'short', hourCycle: 'h23' }) === '00:00';
+  check('with no days given, it\'s the 7 days from the user\'s midnight today', today.startsWith('Calendar, ') && today.includes(': none') && Math.abs(span - 7) <= 1 / 24 && startsToday);
+  check('days the wrong way round, or too many, are refused', backwards === 'Error: end is before start' && tooLong === 'Error: at most 62 days at a time');
+  check('more events than one answer holds says to ask for fewer days', tooMany.includes('there are more than 100, so ask for fewer days'));
+  check('an event reads with its attendees and description, without the Teams joining details', event.startsWith('Event: Q4 budget review\nWhen: Mon 2026-12-07 09:00–10:00 (America/Denver)\nWhere: Room 4\nOrganizer: Dana Wu <dana@contoso.com>\nYour answer: accepted\n'
+    + 'Attendees (2): Sam Lee <sam@contoso.com> (accepted); Ana Ruiz <ana@contoso.com>, optional (maybe)\nTeams meeting: yes\nLink: https://outlook.office365.com/owa/?itemid=ev1\n\nAgenda: numbers for Q4\nBring the sheet.')
+    && event.endsWith('(The Teams joining details were left out.)') && !event.includes('Meeting ID') && !event.includes('meetup-join'));
+  check('files are found with Microsoft Search, with who changed them and a link', files.startsWith('Files: 1–1\n[file/b!drive/doc1] 2026-11-28 16:20 UTC · Budget.docx · last changed by Dana Wu · https://contoso.sharepoint.com/sites/fin/Budget.docx\n  Q4 budget plan')
+    && ms.searches.includes('driveItem'));
+  check('a Word file is read as text', doc.includes('File: Budget.docx') && doc.includes('Q4 budget plan\nTotal: $1.2M\tapproved'));
+  check('an Excel file is read sheet by sheet, cells in their columns', xls.includes('Sheet: Summary\nTeam\tCost\nPlatform\t\t4200'));
+  check('a PowerPoint file is read slide by slide, in order (10 after 2)', ppt.endsWith('Slide 1\nKickoff\n\nSlide 2\nSecond slide\n\nSlide 3\nTenth slide'));
+  check('a text file is read as it is', notes.endsWith('# Notes\nShip it Friday.'));
+  check('a PDF is refused with its link', pdf.startsWith('Error: Report.pdf can\'t be read here') && pdf.includes('https://contoso.sharepoint.com/sites/fin/Report.pdf'));
+  check('a folder is refused', folder === 'Error: Finance is a folder, not a file');
+  check('a long file can be read from any line', long.includes('1500\tline 1500') && /\(lines 1500–\d+ of 2000\)/.test(long));
+  check('the reply shows the calendar and files read', (await stepsLine(p)).includes('Read the calendar, Mon 2026-12-07 to Tue 2026-12-08') && (await stepsLine(p)).includes('Read Budget.docx'));
+  check('still only reads: Graph GETs, the search POST, and file downloads', ms.requests.every((r) => r.startsWith('GET ') || r === 'POST /search/query'));
 
   // An expired token is renewed once, without asking.
   ms.rejectNext = true;
