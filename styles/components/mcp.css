@@ -23,3 +23,5 @@
   .attach-menu [data-action="mcp"], .attach-menu [data-action="mcp"] .icon { transition: none; }
 }
 .tray-chip.mcp .icon { width: 16px; height: 16px; color: var(--muted); }
+/* openapi: the "OpenAPI specs" part under the MCP servers (app/openapi.js) */
+.openapi-form { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
