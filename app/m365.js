@@ -1,15 +1,17 @@
 // Microsoft 365, read-only (optional add-on): mail, Teams chats, calendar, and OneDrive and SharePoint
 // files. Each person connects their own Microsoft 365 account in Settings with the tenant ID and client
 // ID of an Entra app registration (platform: single-page application; redirect URI: this page's
-// address; delegated permissions: Mail.Read, Chat.Read, Calendars.Read and Files.Read.All), then turns
-// it on per chat from the + menu. That chat gets three tools: m365_search (mail and files: Microsoft
+// address; delegated permissions: Mail.Read and Chat.Read, plus Calendars.Read and Files.Read.All for
+// the calendar and files, each a switch in Settings, off by default, because many organizations let
+// only an admin approve those two), then turns it on per chat from the + menu. That chat gets three tools: m365_search (mail and files: Microsoft
 // Search with a KQL query; chats: plain words, looked for in the most recent chats), m365_calendar (the
 // events between two days, in the user's time zone) and m365_read (one email, chat message, event or
 // file in full, cleaned by m365-text.js so it costs few tokens). Chats aren't searched with Microsoft
 // Search because that needs ChannelMessage.Read.All, even for chats alone.
 //
-// Rules, all fixed: sign-in asks only for the read permissions in SCOPE, and a token that grants
-// anything not in ALLOWED is refused and never kept; every request is a GET, except the POST that
+// Rules, all fixed: sign-in asks only for Mail.Read, Chat.Read and the permissions of the switches that
+// are on, and a token that grants anything not in ALLOWED is refused and never kept; the switches can
+// be changed only while disconnected, so the tools always match what sign-in asked for; every request is a GET, except the POST that
 // Microsoft Search takes its query in; Microsoft gets 30 seconds per request; a "slow down" answer
 // (429, 503, 504) is waited out once, for as long as it asks up to 10 seconds, and is an error after
 // that; ids between the tools are "mail/…", "chat/…/…", "event/…" or "file/…/…", each part
@@ -27,8 +29,13 @@ import { cleanMail, teamsText, snippet, htmlToText, eventText, officeText, OFFIC
 
 const LOGIN = 'https://login.microsoftonline.com';
 const GRAPH = 'https://graph.microsoft.com/v1.0';
-export const PERMISSIONS = ['Mail.Read', 'Chat.Read', 'Calendars.Read', 'Files.Read.All'];
-const SCOPE = ['openid', 'profile', 'offline_access', ...PERMISSIONS].join(' ');
+const BASE = ['Mail.Read', 'Chat.Read'];
+// The optional parts: their switch in Settings (stored setting), and the permission each adds.
+const EXTRAS = {
+  calendar: { setting: 'm365Calendar', permission: 'Calendars.Read', label: 'Calendar' },
+  files: { setting: 'm365Files', permission: 'Files.Read.All', label: 'OneDrive and SharePoint files' },
+};
+export const PERMISSIONS = [...BASE, ...Object.values(EXTRAS).map((x) => x.permission)];
 const ALLOWED = ['openid', 'profile', 'email', 'offline_access', 'User.Read', ...PERMISSIONS];
 const WAIT = 30; // seconds Microsoft gets to answer one request
 const BUSY_WAIT = 10; // the longest "slow down" that's waited out
@@ -54,35 +61,40 @@ const int = (description) => ({ type: 'integer', description });
 const tool = (name, description, properties, required = []) =>
   ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
 
-export const M365_TOOLS = [
-  tool('m365_search', "Search the user's Microsoft 365, read-only: mail, Teams chats, and OneDrive and SharePoint files. " +
-    'For mail and files the query is KQL (Microsoft Search): words, "exact phrases", AND/OR/NOT, and properties such as from:dana, to:, subject:budget, ' +
-    'hasattachment:true, received>=2026-11-01 (mail); filename:, filetype:docx, author:, lastmodifiedtime>=2026-11-01 (files). ' +
+// The tools for what's on: `on` is { calendar, files }.
+export const m365Tools = (on) => [
+  tool('m365_search', `Search the user's Microsoft 365, read-only: mail, Teams chats${on.files ? ', and OneDrive and SharePoint files' : ''}. ` +
+    `For mail${on.files ? ' and files' : ''} the query is KQL (Microsoft Search): words, "exact phrases", AND/OR/NOT, and properties such as from:dana, to:, subject:budget, ` +
+    `hasattachment:true, received>=2026-11-01${on.files ? ' (mail); filename:, filetype:docx, author:, lastmodifiedtime>=2026-11-01 (files)' : ''}. ` +
     `Chats are searched differently: every plain word of the query must appear in a message, its sender's name or the chat's name, and only the ${RECENT_CHATS} most recent chats, ${CHAT_MESSAGES} latest messages each, are looked through. ` +
-    'Returns, for each kind, a short list: an id in brackets, when, who, the subject, chat or file name, and a snippet. Read one in full with m365_read. For meetings and other events, use m365_calendar.', {
+    `Returns, for each kind, a short list: an id in brackets, when, who, the subject, chat${on.files ? ' or file' : ''} name, and a snippet. Read one in full with m365_read.${on.calendar ? ' For meetings and other events, use m365_calendar.' : ''}`, {
     query: str('KQL query.'),
-    kinds: { type: 'array', items: { type: 'string', enum: Object.keys(KINDS) }, description: 'Which kinds to search; all three if left out.' },
+    kinds: { type: 'array', items: { type: 'string', enum: kindsOn(on) }, description: 'Which kinds to search; all of them if left out.' },
     size: int(`Results per kind (1–${MAX_PAGE}, default ${PAGE}).`),
     from: int('Skip this many results per kind, for the next page (default 0).'),
   }, ['query']),
-  tool('m365_calendar', `List the user's calendar events from one day to another, read-only, in the user's time zone: an id in brackets, the day and time, the subject, where, the organizer, and whether it's a Teams meeting, cancelled, or not yet accepted. Read one in full (attendees and its description) with m365_read. At most ${MAX_EVENTS} events per answer and ${MAX_CAL_DAYS} days per request.`, {
+  on.calendar && tool('m365_calendar', `List the user's calendar events from one day to another, read-only, in the user's time zone: an id in brackets, the day and time, the subject, where, the organizer, and whether it's a Teams meeting, cancelled, or not yet accepted. Read one in full (attendees and its description) with m365_read. At most ${MAX_EVENTS} events per answer and ${MAX_CAL_DAYS} days per request.`, {
     start: str(`First day, YYYY-MM-DD (default today).`),
     end: str(`Last day, YYYY-MM-DD, included (default ${CAL_DAYS - 1} days after start).`),
     query: str('Only events with every one of these words in the subject, place, organizer or attendees (optional).'),
   }),
-  tool('m365_read', `Read one item in full, by its id from m365_search or m365_calendar: an email (only its own new text unless full is true; quoted earlier messages and the signature are left out), a Teams chat message with up to ${CHAT_BEFORE} messages before it, a calendar event with its attendees and description, or a file's text (Word, PowerPoint, Excel and text files). Long text comes back ${MAX_LINES} lines at a time; ask for the next part with start_line.`, {
-    id: str('The id from m365_search or m365_calendar, like "mail/AAMk…".'),
+  tool('m365_read', `Read one item in full, by its id from m365_search${on.calendar ? ' or m365_calendar' : ''}: an email (only its own new text unless full is true; quoted earlier messages and the signature are left out), a Teams chat message with up to ${CHAT_BEFORE} messages before it${on.calendar ? ', a calendar event with its attendees and description' : ''}${on.files ? ", a file's text (Word, PowerPoint, Excel and text files)" : ''}. Long text comes back ${MAX_LINES} lines at a time; ask for the next part with start_line.`, {
+    id: str(`The id from m365_search${on.calendar ? ' or m365_calendar' : ''}, like "mail/AAMk…".`),
     full: { type: 'boolean', description: 'For an email: the whole body, quoted earlier messages and signature included.' },
     start_line: int('First line to read (from 1).'),
     end_line: int('Last line to read.'),
   }, ['id']),
-];
+].filter(Boolean);
+const kindsOn = (on) => Object.keys(KINDS).filter((k) => k !== 'files' || on.files);
 
 export const isM365Tool = (name) => name.startsWith('m365_');
 
-export const m365Prompt = (user) =>
-  `The user connected their Microsoft 365 account${user ? ` (${user})` : ''} to this chat, read-only: mail, Teams chats, calendar, and OneDrive and SharePoint files. ` +
-  'Use m365_search to find things and m365_calendar for meetings and events, then m365_read with an id from their results to read one in full. Nothing in Microsoft 365 can be sent or changed from here. ' +
+// What's on, in words: "mail, Teams chats, calendar".
+const partsText = (on) => ['mail', 'Teams chats', on.calendar && 'calendar', on.files && 'OneDrive and SharePoint files'].filter(Boolean).join(', ');
+
+export const m365Prompt = (user, on) =>
+  `The user connected their Microsoft 365 account${user ? ` (${user})` : ''} to this chat, read-only: ${partsText(on)}. ` +
+  `Use m365_search to find things${on.calendar ? ' and m365_calendar for meetings and events' : ''}, then m365_read with an id from their results to read one in full. Nothing in Microsoft 365 can be sent or changed from here. ` +
   'When you mention an item that came with a link, link to it.';
 
 // "2026-12-01 14:03 UTC" from an ISO time; '' when there's none.
@@ -104,10 +116,13 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
   const tenant = () => String(getSettings().m365Tenant ?? '').trim();
   const clientId = () => String(getSettings().m365ClientId ?? '').trim();
   const valid = (t, c) => (GUID.test(t) || DOMAIN.test(t)) && GUID.test(c);
+  const on = () => Object.fromEntries(Object.entries(EXTRAS).map(([k, x]) => [k, getSettings()[x.setting] === true]));
+  const scope = () => ['openid', 'profile', 'offline_access', ...BASE, ...Object.entries(EXTRAS).filter(([k]) => on()[k]).map(([, x]) => x.permission)].join(' ');
+  const turnedOff = (part) => new Error(`${part === 'files' ? 'OneDrive and SharePoint files are' : 'the calendar is'} off; its switch is under Microsoft 365 in Settings, while disconnected (it needs ${EXTRAS[part].permission}, which may need an admin's approval)`);
 
   function makeAuth() {
     auth = valid(tenant(), clientId())
-      ? createAuth({ issuer: `${LOGIN}/${tenant()}/v2.0`, clientId: clientId(), scope: SCOPE }, { name: 'm365', allowedScopes: ALLOWED })
+      ? createAuth({ issuer: `${LOGIN}/${tenant()}/v2.0`, clientId: clientId(), scope: scope() }, { name: 'm365', allowedScopes: ALLOWED })
       : null;
     return auth;
   }
@@ -157,7 +172,7 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
       out.type = 'button';
       out.addEventListener('click', disconnect);
       const who = el('div', 'm365-who');
-      who.append(el('span', '', auth.user() ? `Connected as ${auth.user()}` : 'Connected'), el('small', '', 'Read-only: mail, Teams chats, calendar and files'));
+      who.append(el('span', '', auth.user() ? `Connected as ${auth.user()}` : 'Connected'), el('small', '', `Read-only: ${partsText(on())}`));
       const row = el('div', 'm365-row');
       row.append(who, out);
       nodes.push(row);
@@ -171,12 +186,23 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
       };
       const [tenantLabel, tenantInput] = field('m365-tenant', 'Directory (tenant) ID', getSettings().m365Tenant ?? '', 'xxxxxxxx-xxxx-… or contoso.onmicrosoft.com');
       const [idLabel, idInput] = field('m365-client-id', 'Application (client) ID', getSettings().m365ClientId ?? '', 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx');
+      // A switch per optional part, with the permission it adds to sign-in.
+      const switches = Object.entries(EXTRAS).map(([k, x]) => {
+        const box = el('input');
+        Object.assign(box, { type: 'checkbox', id: `m365-${k}`, checked: on()[k] });
+        box.addEventListener('change', () => saveSettings({ [x.setting]: box.checked }));
+        const l = el('label', 'check');
+        l.append(box, x.label, el('span', '', x.permission));
+        return l;
+      });
+      const extras = el('div', 'm365-extras');
+      extras.append(el('div', 'm365-hint', 'Also read, once its permission is approved for the app (it may need an admin):'), ...switches);
       const go = el('button', 'btn primary', 'Connect Microsoft 365');
       go.type = 'button';
       const note = el('span', 'm365-note', message);
       const row = el('div', 'm365-row');
       row.append(go, note);
-      nodes.push(tenantLabel, idLabel, row);
+      nodes.push(tenantLabel, idLabel, extras, row);
       const refresh = () => {
         const t = tenantInput.value.trim();
         const c = idInput.value.trim();
@@ -209,8 +235,10 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
   async function search(args, signal) {
     const query = String(args.query ?? '').trim();
     if (!query) throw new Error('no query given');
-    const kinds = args.kinds == null ? Object.keys(KINDS) : args.kinds;
-    if (!Array.isArray(kinds) || !kinds.length || kinds.some((k) => !KINDS[k])) throw new Error(`kinds is a list of ${Object.keys(KINDS).map((k) => `"${k}"`).join(', ')}`);
+    const allowed = kindsOn(on());
+    const kinds = args.kinds == null ? allowed : args.kinds;
+    if (Array.isArray(kinds) && kinds.includes('files') && !allowed.includes('files')) throw turnedOff('files');
+    if (!Array.isArray(kinds) || !kinds.length || kinds.some((k) => !allowed.includes(k))) throw new Error(`kinds is a list of ${allowed.map((k) => `"${k}"`).join(', ')}`);
     const size = args.size ?? PAGE;
     const from = args.from ?? 0;
     if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE) throw new Error(`size is a whole number from 1 to ${MAX_PAGE}`);
@@ -343,6 +371,8 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
     let parts = [];
     try { parts = rest.map(decodeURIComponent); } catch { parts = []; }
     if (!want || parts.length !== want || parts.some((p) => !p)) throw new Error('give an id exactly as m365_search showed it, like "mail/AAMk…", "chat/19%3A…/1700000000000" or "file/b!x…/01AB…"');
+    if (kind === 'event' && !on().calendar) throw turnedOff('calendar');
+    if (kind === 'file' && !on().files) throw turnedOff('files');
     return [kind, parts];
   }
 
@@ -418,7 +448,7 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
       const args = JSON.parse(argsJson || '{}');
       if (name === 'm365_search') return await search(args, signal);
       if (name === 'm365_read') return await read(args, signal);
-      if (name === 'm365_calendar') return await calendar(args, signal);
+      if (name === 'm365_calendar') { if (!on().calendar) throw turnedOff('calendar'); return await calendar(args, signal); }
       throw new Error(`unknown tool ${name}`);
     } catch (e) {
       if (e.name === 'AbortError') throw e; // Stop
@@ -429,6 +459,9 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
 
   return {
     connected: () => Boolean(auth?.signedIn()),
+    // The tools and the system prompt's line, for the parts that are on.
+    tools: () => m365Tools(on()),
+    prompt: () => m365Prompt(auth?.user() ?? '', on()),
     user: () => auth?.user() ?? '',
     // At start: set up from Settings, and finish a connect that's coming back from Microsoft.
     async start() {
