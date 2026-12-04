@@ -70,7 +70,7 @@ export const m365Tools = (on) => [
     `Chats are searched differently: every plain word of the query must appear in a message, its sender's name or the chat's name, and only the ${RECENT_CHATS} most recent chats, ${CHAT_MESSAGES} latest messages each, are looked through. ` +
     `Returns, for each kind, a short list: an id in brackets, when, who, the subject, chat${on.files ? ' or file' : ''} name, and a snippet. Read one in full with m365_read.${on.calendar ? ' For meetings and other events, use m365_calendar.' : ''}`, {
     query: str('KQL query.'),
-    kinds: { type: 'array', items: { type: 'string', enum: kindsOn(on) }, description: 'Which kinds to search; all of them if left out.' },
+    kind: { type: 'string', enum: [...kindsOn(on), 'all'], description: 'What to search: one kind, or "all" (the default).' },
     size: int(`Results per kind (1–${MAX_PAGE}, default ${PAGE}).`),
     from: int('Skip this many results per kind, for the next page (default 0).'),
   }, ['query']),
@@ -237,9 +237,10 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
     const query = String(args.query ?? '').trim();
     if (!query) throw new Error('no query given');
     const allowed = kindsOn(on());
-    const kinds = args.kinds == null ? allowed : args.kinds;
-    if (Array.isArray(kinds) && kinds.includes('files') && !allowed.includes('files')) throw turnedOff('files');
-    if (!Array.isArray(kinds) || !kinds.length || kinds.some((k) => !allowed.includes(k))) throw new Error(`kinds is a list of ${allowed.map((k) => `"${k}"`).join(', ')}, like ["${allowed[0]}"]; it was ${JSON.stringify(kinds)}`);
+    const which = args.kind ?? 'all';
+    if (which === 'files' && !allowed.includes('files')) throw turnedOff('files');
+    if (which !== 'all' && !allowed.includes(which)) throw new Error(`kind is one of ${[...allowed, 'all'].map((k) => `"${k}"`).join(', ')}; it was ${JSON.stringify(which)}`);
+    const kinds = which === 'all' ? allowed : [which];
     const size = args.size ?? PAGE;
     const from = args.from ?? 0;
     if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE) throw new Error(`size is a whole number from 1 to ${MAX_PAGE}`);

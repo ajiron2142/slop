@@ -75,11 +75,11 @@ export default async function ({ browser, site, mock, check }) {
   check('a chat message comes with the ones before it, oldest first, without system messages', chat.includes('[2026-12-02 09:58 UTC] Dana Wu: Budget draft is up\n▶ [2026-12-02 10:00 UTC] Sam Lee: Can we push the Dana review?') && !chat.includes('systemEvent'));
   check('a made-up id is refused with the form', badId.startsWith('Error: give an id exactly as m365_search showed it'));
   check('an id with a part missing is refused', noEventId.startsWith('Error: give an id exactly as m365_search showed it'));
-  check('with files off, only mail and chats can be searched', badKinds === 'Error: kinds is a list of "mail", "chats", like ["mail"]; it was ["events"]' && !found.includes('Files'));
+  check('with files off, only mail and chats can be searched', badKinds === 'Error: kind is one of "mail", "chats", "all"; it was "events"' && !found.includes('Files'));
   check('any lines of an email can be read', ranged.includes('3\tSam') && /\(lines 2–3 of \d+/.test(ranged));
   check('the reply shows what was read', (await stepsLine(p)).startsWith('Searched Microsoft 365 for "budget" · Read email "Q4 budget"'));
-  await send(p, 'rogue m365_search {"query":"budget","kinds":"mail"}');
-  check('a kind given as one word, not a list, is refused with the right form and what was sent', (await p.textContent('.msg.assistant:last-of-type .body')).trim() === 'GOT[Error: kinds is a list of "mail", "chats", like ["mail"]; it was "mail"]');
+  await send(p, 'rogue m365_search {"query":"budget","kind":["mail"]}');
+  check('kind is one plain word: a list is refused with the right form and what was sent', (await p.textContent('.msg.assistant:last-of-type .body')).trim() === 'GOT[Error: kind is one of "mail", "chats", "all"; it was ["mail"]]');
   check('every Graph request was a read; only the search query is a POST', ms.requests.length >= 7 && ms.requests.every((r) => r.startsWith('GET ') || r === 'POST /search/query'));
 
   // Calendar and files while they're off: a clear refusal, and no request to Microsoft.
