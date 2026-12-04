@@ -79,7 +79,7 @@ export default async function ({ browser, site, mock, check }) {
   check('any lines of an email can be read', ranged.includes('3\tSam') && /\(lines 2–3 of \d+/.test(ranged));
   check('the reply shows what was read', (await stepsLine(p)).startsWith('Searched Microsoft 365 for "budget" · Read email "Q4 budget"'));
   await send(p, 'rogue m365_search {"query":"budget","kinds":"mail"}');
-  check('a kind given as one word, not a list, is refused with the right form and what was sent', (await p.textContent('.msg.assistant:last-of-type .body')) === 'GOT[Error: kinds is a list of "mail", "chats", like ["mail"]; it was "mail"]');
+  check('a kind given as one word, not a list, is refused with the right form and what was sent', (await p.textContent('.msg.assistant:last-of-type .body')).trim() === 'GOT[Error: kinds is a list of "mail", "chats", like ["mail"]; it was "mail"]');
   check('every Graph request was a read; only the search query is a POST', ms.requests.length >= 7 && ms.requests.every((r) => r.startsWith('GET ') || r === 'POST /search/query'));
 
   // Calendar and files while they're off: a clear refusal, and no request to Microsoft.
