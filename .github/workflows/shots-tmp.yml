@@ -4,9 +4,10 @@ on:
   push:
     branches: [mcp-shots]
 permissions:
-  contents: read
+  contents: write # to commit the pictures back to this temporary branch
 jobs:
   shots:
+    if: "!contains(github.event.head_commit.message, 'shots: pictures')"
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.56.1-noble
     steps:
@@ -14,8 +15,8 @@ jobs:
       - run: npm ci
       - run: node shots-tmp/shots.mjs
       - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: shots
-          path: shots-tmp/out
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name ci && git config user.email ci@example.invalid
+          git add -f shots-tmp/out && git commit -m "shots: pictures" && git push || true
       - run: npm test

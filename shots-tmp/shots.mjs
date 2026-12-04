@@ -20,14 +20,20 @@ async function run(tag, opts) {
   const { page: p, context } = await openApp({ browser, site: site.url, mock }, opts);
   const ms = await fakeMicrosoft(context);
   const shot = (name, o = {}) => p.screenshot({ path: join(out, `${tag}-${name}.png`), ...o });
-  await p.click('#settings-btn');
+  const openSettings = async () => {
+    if (await p.$('#settings[open]')) return;
+    if (await p.isVisible('.menu-btn')) { await p.click('.menu-btn'); await p.waitForTimeout(400); }
+    await p.click('#settings-btn');
+    await p.waitForSelector('#settings[open]');
+  };
+  await openSettings();
   // Microsoft 365 connected, so both show.
   await p.fill('#m365-tenant', 'contoso.onmicrosoft.com');
   await p.fill('#m365-client-id', '1b2c3d4e-0000-4a5b-8c9d-0123456789ab');
   await p.click('#m365-settings button:text-is("Connect Microsoft 365")');
   await p.waitForFunction(() => document.querySelector('#m365-settings')?.textContent.includes('Connected as'));
-  await p.click('#settings-btn').catch(() => {});
-  await p.waitForSelector('#settings[open]');
+  await p.waitForTimeout(500);
+  await openSettings();
   // MCP: one that fails, then one that connects.
   await p.fill('#mcp-url', `${mcp.url}/nocors/mcp`);
   await p.click('#mcp-settings button:text-is("Connect server")');
