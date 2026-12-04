@@ -7,6 +7,7 @@ const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|yaml|yml|toml|ini|xml|ht
 
 const DOC_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>'; // smart paste
 const GITLAB_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21l-9-7 3-10 3 7h6l3-7 3 10z"/></svg>'; // gitlab
+const M365_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>'; // m365
 const FOLDER_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const PEEK_ICON = '<svg class="icon peek" viewBox="0 0 24 24" aria-hidden="true"><g class="peek-eyes"><ellipse cx="9.8" cy="7" rx="1.5" ry="1.85"/><ellipse cx="14.2" cy="7" rx="1.5" ry="1.85"/></g><path d="M5 9h14v11H5z"/><path class="peek-lid" d="M4 6h16v3H4z"/><path d="M10 13h4"/></svg>'; // sandbox
 const PLUG_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>'; // mcp
@@ -24,12 +25,13 @@ const readAs = (file, how) => new Promise((resolve, reject) => {
 // While a reply is being written the button is Stop, until there's something in the box to send:
 // then it's Send again, and what you send goes into the reply (main.js decides when).
 // The + button opens a menu (Attach files, Connect folder, …) when it has more than files to offer.
-export function createComposer({ form, input, send, attach, fileInput, tray, dropZone, overlay, menu, onConnectFolder, onDisconnectFolder, onConnectGitlab, onDisconnectGitlab, onPickGitlabBranch, onToggleSandbox, onToggleMcp, onSend, onStop, notify }) { // mcp
+export function createComposer({ form, input, send, attach, fileInput, tray, dropZone, overlay, menu, onConnectFolder, onDisconnectFolder, onConnectGitlab, onDisconnectGitlab, onPickGitlabBranch, onToggleSandbox, onToggleM365, onToggleMcp, onSend, onStop, notify }) { // mcp
   let files = [];
   let folderName = null;
   let folderGit = null; // git: { branch, ahead, behind }
   let gitlabProject = null; // gitlab: { path, ref }
   let sandbox = null; // sandbox: null (off), 'on' or 'running'
+  let m365 = false; // m365: on for this chat
   let mcpServers = []; // mcp: [{ key, name, title }] on for this chat
   let busy = false;
 
@@ -60,8 +62,8 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
 
   function renderTray() {
     drawSend(); // attachments count as something to send
-    tray.hidden = !files.length && !folderName && !gitlabProject && !sandbox && !mcpServers.length; // mcp
-    tray.replaceChildren(...(folderName ? [folderChip()] : []), ...(gitlabProject ? [gitlabChip()] : []), ...(sandbox ? [sandboxChip()] : []), ...mcpServers.map(mcpChip), ...files.map((f, i) => { // gitlab, sandbox, mcp
+    tray.hidden = !files.length && !folderName && !gitlabProject && !sandbox && !m365 && !mcpServers.length; // m365, mcp
+    tray.replaceChildren(...(folderName ? [folderChip()] : []), ...(gitlabProject ? [gitlabChip()] : []), ...(m365 ? [m365Chip()] : []), ...(sandbox ? [sandboxChip()] : []), ...mcpServers.map(mcpChip), ...files.map((f, i) => { // gitlab, m365, sandbox, mcp
       if (f.kind === 'paste') return pasteChip(f, i); // smart paste
       const chip = el('span', 'tray-chip');
       if (f.kind === 'image') {
@@ -97,6 +99,15 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     branch.setAttribute('aria-label', `Branch ${gitlabProject.ref}, pick another`);
     branch.addEventListener('click', () => onPickGitlabBranch?.(chip));
     chip.append(el('span', 'tray-name', gitlabProject.path), el('span', 'git-sep', '·'), branch, removeButton(`Disconnect GitLab project ${gitlabProject.path}`, onDisconnectGitlab));
+    return chip;
+  }
+
+  // m365: "Microsoft 365", on for this chat: the model can search and read the user's mail, Teams and files.
+  function m365Chip() {
+    const chip = el('span', 'tray-chip m365');
+    chip.title = 'Microsoft 365 (read-only): the model can search and read your mail, Teams messages and files';
+    chip.innerHTML = M365_ICON;
+    chip.append(el('span', 'tray-name', 'Microsoft 365'), removeButton('Turn off Microsoft 365 for this chat', () => { onToggleM365(); input.focus(); }));
     return chip;
   }
 
@@ -231,6 +242,7 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
       const item = e.target.closest('button[data-action]');
       if (!item) return;
       if (item.dataset.action === 'sandbox') return onToggleSandbox?.(); // sandbox: a switch, so the menu stays open and shows it change
+      if (item.dataset.action === 'm365') return onToggleM365?.(); // m365: a switch too
       if (item.dataset.action === 'mcp') return onToggleMcp?.(item.dataset.server); // mcp: a switch too
       closeMenu();
       if (item.dataset.action === 'files') fileInput.click();
@@ -268,6 +280,12 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     setText(text) { input.value = text; autosize(); drawSend(); },
     fit: autosize, // after a theme change
     setGitlab(project) { gitlabProject = project || null; renderTray(); labelAttach(); }, // gitlab
+    setM365(on) { // m365
+      m365 = Boolean(on);
+      menu.querySelector('[data-action="m365"]')?.setAttribute('aria-checked', String(m365));
+      renderTray();
+      labelAttach();
+    },
     setSandbox(value) { // sandbox
       if (value === sandbox) return;
       sandbox = value || null;
