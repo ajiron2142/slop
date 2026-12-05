@@ -39,7 +39,7 @@ jobs:
       - name: Collect the app's files
         run: mkdir _site && cp -r index.html app styles fonts vendor _site/
       # The name changes on each re-run, so a re-run never finds an earlier attempt's copy as well.
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           name: github-pages-${{ github.run_attempt }}
       # GitHub sometimes can't see a just-uploaded copy for a few seconds, or Pages answers "try again
