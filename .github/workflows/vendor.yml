@@ -25,6 +25,8 @@ jobs:
       - run: npm test
       - name: Add the copied files to the pull request
         run: |
+          # The checkout step trusts this folder only for itself; the container's user doesn't own it.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add vendor
