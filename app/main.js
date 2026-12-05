@@ -256,6 +256,8 @@ async function refreshModels() {
     }
     if (run !== refreshing) return;
     state.models = models;
+    // Only when none was ever chosen (a first visit): a chosen model that's gone stays, and sending says so.
+    if (models.length && !s.model) s.model = models[0];
     showModels();
     render();
     await store.saveSettings(s);
