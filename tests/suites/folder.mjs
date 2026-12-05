@@ -1,6 +1,6 @@
 // Connecting a folder to a chat (read-only): the menu, the tools loop, safety, memory per chat,
 // models without tool support, and browsers without folder access.
-import { openApp, send, stepsLine } from '../helpers.mjs';
+import { openApp, send, stepsLine, until } from '../helpers.mjs';
 
 // The browser's real folder picker can't be clicked by a test, so it is replaced with a real
 // folder handle from the browser's private storage, filled with a small sample project.
@@ -43,19 +43,17 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#new-chat');
   await p.click('#attach-btn');
   check('+ opens the menu', await p.isVisible('#attach-menu'));
-  await p.waitForTimeout(200);
-  check('and turns into an × while it\'s open', await p.$eval('#attach-btn .icon', (i) => getComputedStyle(i).transform === 'matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)'));
+  const rotated = 'matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)';
+  check('and turns into an × while it\'s open', await until(async () => await p.$eval('#attach-btn .icon', (i, r) => getComputedStyle(i).transform === r, rotated)));
   await p.keyboard.press('Escape');
   check('Escape closes the menu', !(await p.isVisible('#attach-menu')));
-  await p.waitForTimeout(200);
-  check('and the × turns back into a +', await p.$eval('#attach-btn .icon', (i) => getComputedStyle(i).transform === 'none'));
+  check('and the × turns back into a +', await until(async () => await p.$eval('#attach-btn .icon', (i) => getComputedStyle(i).transform === 'none')));
   await p.click('#attach-btn');
   await p.mouse.click(700, 300);
   check('clicking elsewhere closes the menu', !(await p.isVisible('#attach-menu')));
   await p.click('#attach-btn');
   await p.click('#attach-menu [data-action="folder"]');
-  await p.waitForTimeout(300);
-  check('connected folder shows as a chip', (await p.textContent('#tray')).includes('project'));
+  check('connected folder shows as a chip', await until(async () => (await p.textContent('#tray')).includes('project')));
 
   await send(p, 'folder: what is in here?');
   const reply = await p.textContent('.msg.assistant:last-of-type .body');
@@ -98,30 +96,31 @@ export default async function ({ browser, site, mock, check }) {
   await p.waitForSelector('#chat-list li[data-id]', { state: 'attached' });
   check('a new chat after reload has no folder', await p.isHidden('#tray'));
   await p.click('#chat-list li:first-child .chat-open');
-  await p.waitForTimeout(300);
-  check('the folder is remembered for its chat', (await p.textContent('#tray')).includes('project'));
+  // The chat's messages and folder are drawn together, so the next check is ready once this one passes.
+  check('the folder is remembered for its chat', await until(async () => (await p.textContent('#tray')).includes('project')));
   check('the "what was read" line is saved', (await p.$$('.tool-log')).length === 1);
   await send(p, 'folder: again');
   check('it works again after a reload', (await p.textContent('.msg.assistant:last-of-type .body')).includes('APP[console.log("hi")]'));
 
   await p.click('.tray-chip.folder .tray-remove');
-  await p.waitForTimeout(200);
-  check('× disconnects the folder', await p.isHidden('#tray'));
+  check('× disconnects the folder', await until(() => p.isHidden('#tray')));
   await send(p, 'echo hello again');
   check('after disconnecting, no tools are sent', lastRequest().hasTools === false);
   await p.reload();
   await p.waitForSelector('#chat-list li[data-id]', { state: 'attached' });
   await p.click('#chat-list li:first-child .chat-open');
+  // Kept: the tray starts hidden, so this proves the folder does NOT come back once the chat has loaded.
   await p.waitForTimeout(300);
   check('disconnecting is remembered', await p.isHidden('#tray'));
   await p.click('#chat-list li:last-child .chat-open');
+  // Kept: proves the folder does NOT appear, so it has to give the chat time to load.
   await p.waitForTimeout(300);
   check('other chats never get the folder', await p.isHidden('#tray'));
 
   await p.click('#new-chat');
   await p.click('#attach-btn');
   await p.click('#attach-menu [data-action="folder"]');
-  await p.waitForTimeout(300);
+  await p.waitForSelector('#tray .tray-chip.folder');
   const before = mock.requests.length;
   await send(p, 'cuttool please');
   check('a reply cut off mid tool call stops there, and says so', mock.requests.length === before + 1 && (await p.textContent('.msg.assistant:last-of-type .reply-note')).startsWith('Cut off') && !(await p.$('.msg.error')));
@@ -132,11 +131,10 @@ export default async function ({ browser, site, mock, check }) {
   const id = await p.evaluate(() => document.querySelector('#chat-list li.active').dataset.id);
   p.once('dialog', (d) => d.accept());
   await p.click('#chat-list li.active .chat-delete');
-  await p.waitForTimeout(300);
-  check('deleting a chat forgets its folder', await p.evaluate((id) => new Promise((res) => {
+  check('deleting a chat forgets its folder', await until(async () => await p.evaluate((id) => new Promise((res) => {
     const r = indexedDB.open('keyval-store');
     r.onsuccess = () => { const q = r.result.transaction('keyval').objectStore('keyval').get(`folder:${id}`); q.onsuccess = () => res(q.result === undefined); };
-  }), id));
+  }), id)));
   check('no errors in the browser console', errors.length === 0);
   if (errors.length) console.log('    ', errors.join('\n     '));
   await context.close();
