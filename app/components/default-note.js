@@ -7,17 +7,28 @@ import { configDefault } from '../storage.js';
 // `reset(value)` sets and saves it.
 export function defaultNote(key, { value, reset }) {
   const node = el('span', 'default-note');
+  // Named: it runs now, after a Reset, and whenever the caller asks.
   const update = () => {
     const def = configDefault(key);
     node.hidden = def === undefined;
     if (node.hidden) return;
     const changed = value() !== def;
     node.classList.toggle('changed', changed);
-    node.title = def ? `Default: ${def}` : 'Default: empty';
-    if (!changed) { node.replaceChildren('Default'); return; }
+    if (def) {
+      node.title = `Default: ${def}`;
+    } else {
+      node.title = 'Default: empty';
+    }
+    if (!changed) {
+      node.replaceChildren('Default');
+      return;
+    }
     const button = el('button', 'default-reset', 'Reset to default');
     button.type = 'button';
-    button.addEventListener('click', async () => { await reset(def); update(); });
+    button.addEventListener('click', async () => {
+      await reset(def);
+      update();
+    });
     node.replaceChildren(button);
   };
   update();
@@ -27,13 +38,20 @@ export function defaultNote(key, { value, reset }) {
 // The note for a text box: it follows what's typed, and Reset puts the default in the box and saves
 // it the way the box saves itself (as if typed, then left), unless `save` is given.
 export function defaultNoteFor(input, key, { trim = true, save } = {}) {
-  const read = () => (trim ? input.value.trim() : input.value);
   const note = defaultNote(key, {
-    value: read,
+    value: () => {
+      if (trim) {
+        return input.value.trim();
+      }
+      return input.value;
+    },
     reset: async (def) => {
       input.value = def;
-      if (save) await save(def);
-      else for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, { bubbles: true }));
+      if (save) {
+        await save(def);
+      } else {
+        for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, { bubbles: true }));
+      }
     },
   });
   input.addEventListener('input', note.update);
