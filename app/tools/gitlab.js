@@ -1,6 +1,6 @@
 // GitLab, read-only. Each person connects their own GitLab in Settings with their own GitLab
 // application (openid and read_api, not confidential, redirect URI this page's address), then
-// connects one project to a chat from the + menu, typed as "group/project" or "group/project@branch".
+// connects one project to a chat from the + menu: picked from a list, or typed as "group/project@branch".
 // That chat gets gitlab_list, gitlab_search, gitlab_read, and gitlab_api for the rest of the project's
 // API (pipelines, jobs and their logs, merge requests…). Every request is a GET.
 import { el } from '../dom.js';
@@ -86,6 +86,56 @@ export function createGitlab(ctx) {
     const ref = branch || p.default_branch;
     if (!ref) throw new Error(`${p.path_with_namespace} has no branches yet`);
     return { id: p.id, path: p.path_with_namespace, ref };
+  }
+
+  // ---- picking a project ----
+
+  // Your projects, most recently active first; typing narrows them. A click connects one on its
+  // default branch. Enter connects what's typed, so "group/project@branch" still picks a branch.
+  function pickProject(chat) {
+    const dialog = el('dialog', 'gitlab-pick');
+    dialog.innerHTML = '<form method="dialog"><button class="icon close" aria-label="Close">×</button></form>';
+    const box = el('input');
+    box.type = 'search';
+    box.placeholder = 'Search, or type group/project@branch';
+    box.setAttribute('aria-label', 'GitLab project');
+    const list = el('div', 'menu');
+    dialog.append(el('h2', '', 'GitLab project'), box, list);
+    const connect = async (typed) => {
+      dialog.close();
+      try {
+        chat.meta.gitlab = await findProject(typed);
+        ctx.changed(chat);
+      } catch (e) {
+        ctx.notify(`Couldn't connect that project: ${e.message}`);
+      }
+    };
+    // Named: on opening and on every keystroke. Only the newest search's answer is shown.
+    let asked = 0;
+    const load = async () => {
+      const run = ++asked;
+      const query = box.value.trim().split('@')[0];
+      let search = '';
+      if (query) search = `&search=${encodeURIComponent(query)}`;
+      const projects = await getJson(`/projects?membership=true&simple=true&order_by=last_activity_at&per_page=20${search}`)
+        .catch(() => []);
+      if (run !== asked) return;
+      list.replaceChildren(...projects.map((p) => {
+        const row = el('button', 'item', p.path_with_namespace);
+        row.type = 'button';
+        row.addEventListener('click', () => connect(p.path_with_namespace));
+        return row;
+      }));
+      if (!projects.length) list.append(el('p', 'note', 'No projects match.'));
+    };
+    box.addEventListener('input', load);
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && box.value.trim()) connect(box.value);
+    });
+    dialog.addEventListener('close', () => dialog.remove());
+    document.body.append(dialog);
+    dialog.showModal();
+    load();
   }
 
   // ---- the tools ----
@@ -238,17 +288,7 @@ export function createGitlab(ctx) {
       if (!connected()) return [];
       return [{
         label: 'GitLab project…',
-        async run() {
-          const typed = prompt('GitLab project, as group/project (add @branch for another branch):',
-            chat.meta.gitlab?.path ?? '');
-          if (!typed?.trim()) return;
-          try {
-            chat.meta.gitlab = await findProject(typed);
-            ctx.changed(chat);
-          } catch (e) {
-            ctx.notify(`Couldn't connect that project: ${e.message}`);
-          }
-        },
+        run: () => pickProject(chat),
       }];
     },
 

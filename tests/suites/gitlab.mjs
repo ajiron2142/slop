@@ -1,12 +1,11 @@
-// GitLab: connecting in Settings (sign-in with a token that may only read), a project per chat from
-// the + menu, the four read-only tools, paths kept inside the project, and long job logs.
+// GitLab: connecting in Settings (sign-in with a token that may only read), a project per chat picked
+// from a list (or typed with its branch), the four read-only tools, paths kept inside the project, and long job logs.
 import { startGitlab } from '../servers.mjs';
-import { openApp, send, stepsLine, until } from '../helpers.mjs';
+import { openApp, send, shot, stepsLine, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const gitlab = await startGitlab();
   const { page: p, context, errors } = await openApp({ browser, site, mock });
-  p.on('dialog', (d) => d.accept('platform/route-service'));
 
   await p.click('#attach-btn');
   check('no GitLab item in the + menu until connected', !(await p.isVisible('#attach-menu button:has-text("GitLab")')));
@@ -25,7 +24,15 @@ export default async function ({ browser, site, mock, check }) {
 
   await p.click('#attach-btn');
   await p.click('#attach-menu button:has-text("GitLab project")');
-  check('a typed project connects on its default branch', await until(async () => (await p.textContent('#tray')).includes('platform/route-service · main')));
+  const rows = () => p.$$eval('.gitlab-pick .item', (bs) => bs.map((b) => b.textContent));
+  check('the + menu lists your projects, most recently active first', await until(async () => (await rows())[0] === 'platform/route-service' && (await rows()).length === 4));
+  await shot(p, '8-gitlab-pick');
+  await p.fill('.gitlab-pick input', 'alice');
+  check('typing narrows the list', await until(async () => (await rows()).join('|') === 'alice/notes|alice/empty'));
+  await p.fill('.gitlab-pick input', '');
+  await until(async () => (await rows()).length === 4);
+  await p.click('.gitlab-pick .item:text-is("platform/route-service")');
+  check('a picked project connects on its default branch', await until(async () => (await p.textContent('#tray')).includes('platform/route-service · main')));
 
   await send(p, 'gitlab: what failed?');
   const reply = await p.textContent('.msg.assistant:last-of-type .text');
@@ -47,6 +54,12 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#tray .remove');
   await send(p, 'echo gitlab gone');
   check('taking the chip off takes the tools away', mock.requests.at(-1).hasTools === false);
+
+  await p.click('#attach-btn');
+  await p.click('#attach-menu button:has-text("GitLab project")');
+  await p.fill('.gitlab-pick input', 'platform/route-service@release/2.4');
+  await p.press('.gitlab-pick input', 'Enter');
+  check('a typed project@branch connects on that branch', await until(async () => (await p.textContent('#tray')).includes('platform/route-service · release/2.4')));
 
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors);

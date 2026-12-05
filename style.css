@@ -332,5 +332,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .server > div { flex: 1; min-width: 0; }
 .server small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .server .problem { color: var(--del); }
+.gitlab-pick { width: 480px; }
+.gitlab-pick h2 { margin-top: 0; font-family: var(--font-title); font-weight: 500; }
+.gitlab-pick .menu { position: static; margin-top: 10px; box-shadow: none; border: 0; padding: 0; }
 .viewer { max-width: 95vw; padding: 8px; }
 .viewer img { display: block; max-width: 90vw; max-height: 85vh; }
