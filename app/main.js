@@ -637,7 +637,7 @@ async function complete(chat, carried = null) {
         if (refused) {
           run = refused;
         } else if (isPasteTool(name)) { // paste
-          run = runPasteTool(name, call.function.arguments, chat.messages); // paste
+          run = await runPasteTool(name, call.function.arguments, chat.messages); // paste
         } else if (isSandboxTool(name)) { // sandbox
           run = await runCode(chat, call.function.arguments, reads); // sandbox
         } else if (isGitTool(name)) { // git

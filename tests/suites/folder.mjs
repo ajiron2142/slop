@@ -79,9 +79,20 @@ export default async function ({ browser, site, mock, check }) {
   check('search finds matches with line numbers, grouped by file, and skips ignored files', found.startsWith('2 matching lines in 2 files') && found.includes('project/deploy/route.yaml\n  3: timeout: 30s') && found.includes('project/deploy/notes.txt\n  1: Timeout raised'));
   check('search skips lockfiles, binaries and node_modules', !found.includes('package-lock') && !found.includes('logo.png') && !found.includes('junk'));
   check('search with capitals is case-sensitive', (await tool('search_files', { query: 'Timeout' })).result.startsWith('1 matching lines in 1 files'));
-  check('search can use a regular expression and a pattern', (await tool('search_files', { query: 'host:\\s+\\S+example', regex: true, pattern: '*.yaml' })).result.includes('4: host: chat.example.com'));
-  check('a bad regular expression is explained', (await tool('search_files', { query: '(', regex: true })).result.startsWith('Error: bad regular expression'));
-  check('no matches says how many files were searched', (await tool('search_files', { query: 'nothing-here' })).result.startsWith('No matches for "nothing-here" in'));
+  check('search takes a regular expression and a pattern', (await tool('search_files', { query: 'host:\\s+\\S+example', pattern: '*.yaml' })).result.includes('4: host: chat.example.com'));
+  check('a bad regular expression is explained', (await tool('search_files', { query: '(' })).result.startsWith('Error: bad regular expression'));
+  check('no matches says how many files were searched', (await tool('search_files', { query: 'nothing-here' })).result.startsWith('No matches for /nothing-here/ in'));
+  // A pattern that never finishes is stopped after 5 seconds, and the page keeps working meanwhile.
+  const stuck = await p.evaluate(async () => {
+    const { searchTexts } = await import('./app/lines.js');
+    const started = performance.now();
+    let ticked = 0;
+    const tick = setInterval(() => ticked++, 100);
+    const error = await searchTexts([`${'a'.repeat(40)}!`], /(a+)+$/, 5).catch((e) => e.message);
+    clearInterval(tick);
+    return { error, secs: (performance.now() - started) / 1000, ticked };
+  });
+  check('a search that never finishes is stopped with a note, and the page keeps working', stuck.error === 'the search took over 5 seconds; try a simpler pattern' && stuck.secs < 7 && stuck.ticked > 20);
   check('list can filter by pattern', (await tool('list_files', { pattern: '*.yaml' })).result === 'project/deploy/route.yaml');
   const part = await tool('read_file', { path: 'project/deploy/route.yaml', start_line: 3, end_line: 4 });
   check('read can return just some lines, numbered', part.result === '3\t  timeout: 30s\n4\t  host: chat.example.com\n(lines 3–4 of 4)' && part.label === 'Read project/deploy/route.yaml:3–4');

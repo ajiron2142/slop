@@ -7,8 +7,8 @@ import {
   MAX_LINES,
   MAX_CHARS,
   queryRegex,
+  searchTexts,
   splitLines,
-  excerpt,
   numberedRange,
 } from './lines.js';
 import {
@@ -85,10 +85,9 @@ export const FOLDER_TOOLS = [
       'Case-insensitive unless the query has capitals. Leaves out what the .gitignore files list, ' +
       'and lockfiles, minified and binary files (read_file still opens them).',
     {
-      query: str('Text to find, or a regular expression when regex is true.'),
+      query: str('A JavaScript regular expression; escape characters like ( and . to find them as text.'),
       path: str('Subfolder to search, starting with the folder\'s name. Empty for the whole folder.'),
       pattern: str('Only files matching this glob, e.g. "*.py".'),
-      regex: { type: 'boolean', description: 'Treat query as a JavaScript regular expression.' },
     },
     ['query'],
   ),
@@ -214,8 +213,8 @@ async function readText(root, path, handle) {
   return text;
 }
 
-async function search(root, path, { query, pattern, regex }) {
-  const re = queryRegex(query, regex);
+async function search(root, path, { query, pattern }) {
+  const re = queryRegex(query);
 
   const test = globTest(pattern);
   const dir = await resolve(root, path, 'dir');
@@ -228,29 +227,17 @@ async function search(root, path, { query, pattern, regex }) {
   // Read 64 files at a time; results stay in path order.
   for (let i = 0; i < files.length && total < MAX_MATCHES; i += 64) {
     const texts = await Promise.all(files.slice(i, i + 64).map(([p, handle]) => readText(root, p, handle)));
-    texts.forEach((text, j) => {
-      if (text == null || total >= MAX_MATCHES || !re.test(text)) return;
-      const lines = text.split('\n');
-      const hits = [];
-      for (let n = 0; n < lines.length && hits.length < PER_FILE + 1; n++) {
-        if (re.test(lines[n])) hits.push(n);
-      }
-      const shown = hits.slice(0, Math.min(PER_FILE, MAX_MATCHES - total));
-      out.push(forModel(root, files[i + j][0]), ...shown.map((n) => `  ${n + 1}: ${excerpt(lines[n], re)}`));
-      if (hits.length > shown.length) out.push('  …more in this file');
+    const found = await searchTexts(texts, re, PER_FILE);
+    found.forEach((match, j) => {
+      if (!match?.count || total >= MAX_MATCHES) return;
+      const shown = match.hits.slice(0, MAX_MATCHES - total);
+      out.push(forModel(root, files[i + j][0]), ...shown.map(({ n, line }) => `  ${n + 1}: ${line}`));
+      if (match.count > shown.length) out.push('  …more in this file');
       total += shown.length;
       hitFiles++;
     });
   }
-  if (!out.length) {
-    let asked;
-    if (regex) {
-      asked = `/${query}/`;
-    } else {
-      asked = `"${query}"`;
-    }
-    return `No matches for ${asked} in ${files.length} files.`;
-  }
+  if (!out.length) return `No matches for /${query}/ in ${files.length} files.`;
   let capped = '';
   if (total >= MAX_MATCHES) capped = ` (stopped at ${MAX_MATCHES}; narrow it with path or pattern)`;
   return `${total} matching lines in ${hitFiles} files${capped}\n${out.join('\n')}`;

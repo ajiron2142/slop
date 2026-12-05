@@ -5,8 +5,11 @@ export const MAX_LINES = 1000;
 // Characters per read, for minified files with huge lines.
 export const MAX_CHARS = 100_000;
 
-// Case-insensitive unless the query has capitals; literal unless `regex` is set.
-export function queryRegex(query, regex) {
+// How long one search may take, in ms, before it's stopped.
+const SEARCH_LIMIT = 5000;
+
+// A regular expression, case-insensitive unless the query has capitals.
+export function queryRegex(query) {
   if (!query) throw new Error('no query given');
   let flags;
   if (/[A-Z]/.test(query)) {
@@ -15,13 +18,7 @@ export function queryRegex(query, regex) {
     flags = 'i';
   }
   try {
-    let source;
-    if (regex) {
-      source = query;
-    } else {
-      source = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    }
-    return new RegExp(source, flags);
+    return new RegExp(query, flags);
   } catch (e) {
     throw new Error(`bad regular expression: ${e.message}`);
   }
@@ -32,6 +29,39 @@ export function splitLines(text) {
   const lines = text.split('\n');
   if (lines.length > 1 && lines.at(-1) === '') lines.pop();
   return lines;
+}
+
+// Up to `keep` of a text's matching lines, as { hits: [{ n, line }], count }: n counts from 0, line
+// is cut with excerpt, and count is how many lines matched in all. Run in grep.js, off the page.
+export function matchLines(text, re, keep) {
+  const hits = [];
+  let count = 0;
+  if (!re.test(text)) return { hits, count };
+  const lines = text.split('\n');
+  for (let n = 0; n < lines.length; n++) {
+    if (!re.test(lines[n])) continue;
+    if (hits.length < keep) hits.push({ n, line: excerpt(lines[n], re) });
+    count++;
+  }
+  return { hits, count };
+}
+
+// matchLines for each text (false for a null one), run in a Worker so a pattern that never finishes
+// is stopped after SEARCH_LIMIT ms instead of freezing the page.
+export function searchTexts(texts, re, keep) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./grep.js', import.meta.url), { type: 'module' });
+    const stop = (fn, value) => {
+      clearTimeout(timer);
+      worker.terminate();
+      fn(value);
+    };
+    const tooLong = new Error(`the search took over ${SEARCH_LIMIT / 1000} seconds; try a simpler pattern`);
+    const timer = setTimeout(() => stop(reject, tooLong), SEARCH_LIMIT);
+    worker.onmessage = ({ data }) => stop(resolve, data);
+    worker.onerror = (e) => stop(reject, new Error(e.message));
+    worker.postMessage({ source: re.source, flags: re.flags, texts, keep });
+  });
 }
 
 // One matching line: trimmed, and cut to ~160 characters around the match.

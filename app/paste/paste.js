@@ -6,7 +6,7 @@
 // To remove it: delete app/paste/ and tests/suites/paste.mjs, and every line tagged "paste" (main.js, api.js,
 // components/composer.js, styles/components/composer.css, index.html, tests/run.mjs).
 
-import { queryRegex, splitLines, excerpt, numberedRange } from '../lines.js';
+import { queryRegex, splitLines, searchTexts, numberedRange } from '../lines.js';
 
 const BIG_LINES = 500;
 // ~10k tokens; also catches huge single-line pastes.
@@ -91,8 +91,7 @@ export const PASTE_TOOLS = [
         type: 'object',
         properties: {
           id: str('The paste id.'),
-          query: str('Text to find, or a regular expression when regex is true.'),
-          regex: { type: 'boolean', description: 'Treat query as a JavaScript regular expression.' },
+          query: str('A JavaScript regular expression; escape characters like ( and . to find them as text.'),
         },
         required: ['id', 'query'],
       },
@@ -119,7 +118,7 @@ export const PASTE_TOOLS = [
 export const isPasteTool = (name) => name === 'search_paste' || name === 'read_paste';
 
 // messages: the chat's own; a paste is read only by the chat it was attached to.
-export function runPasteTool(name, argsJson, messages) {
+export async function runPasteTool(name, argsJson, messages) {
   try {
     const args = JSON.parse(argsJson || '{}');
     const mine = messages.some((m) =>
@@ -130,14 +129,9 @@ export function runPasteTool(name, argsJson, messages) {
       const { from, last, text } = numberedRange(lines, args.start_line, args.end_line);
       return { label: `Read paste lines ${from}–${last}`, result: text };
     }
-    const re = queryRegex(args.query, args.regex);
-    const out = [];
-    let total = 0;
-    for (let n = 0; n < lines.length; n++) {
-      if (!re.test(lines[n])) continue;
-      if (out.length < MAX_MATCHES) out.push(`${n + 1}: ${excerpt(lines[n], re)}`);
-      total++;
-    }
+    const re = queryRegex(args.query);
+    const [{ hits, count: total }] = await searchTexts([lines.join('\n')], re, MAX_MATCHES);
+    const out = hits.map(({ n, line }) => `${n + 1}: ${line}`);
     const label = `Searched paste for "${args.query}"`;
     if (!total) return { label, result: `No matches in ${lines.length} lines.` };
     let more = '';
