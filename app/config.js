@@ -12,14 +12,28 @@
 import { listThemes } from './theme.js';
 
 // The settings config.json may set, each a string. Anything else is refused with a message.
-export const DEFAULTABLE = ['baseUrl', 'model', 'systemPrompt', 'theme', 'gitlabUrl', 'gitlabClientId', 'm365Tenant', 'm365ClientId'];
+export const DEFAULTABLE = [
+  'baseUrl',
+  'model',
+  'systemPrompt',
+  'theme',
+  'gitlabUrl',
+  'gitlabClientId',
+  'm365Tenant',
+  'm365ClientId',
+];
 const OTHER_KEYS = ['oidc']; // sign-in
 
 // The deployment's config.json, or null when there is none. Fetched fresh so a changed file applies on reload.
 export async function loadConfig() {
   let res;
-  try { res = await fetch('config.json', { cache: 'no-store' }); } catch { return null; }
-  if (!res.ok || res.status === 204) return null; // 204: the web server's way of saying there's none
+  try {
+    res = await fetch('config.json', { cache: 'no-store' });
+  } catch {
+    return null;
+  }
+  // 204: the web server's way of saying there's none.
+  if (!res.ok || res.status === 204) return null;
   try {
     return await res.json();
   } catch {
@@ -33,15 +47,26 @@ export function defaultsFrom(config) {
   const defaults = {};
   const problems = [];
   if (!config) return { defaults, problems: '' };
-  if (typeof config !== 'object' || Array.isArray(config)) return { defaults, problems: 'config.json must be one object, like { "baseUrl": "https://…" }.' };
+  if (typeof config !== 'object' || Array.isArray(config)) {
+    return { defaults, problems: 'config.json must be one object, like { "baseUrl": "https://…" }.' };
+  }
   const themes = listThemes().map((t) => t.id);
   for (const [key, value] of Object.entries(config)) {
     if (OTHER_KEYS.includes(key)) continue;
-    if (key === 'apiKey') problems.push('"apiKey" isn\'t allowed: anyone who loads the page can read config.json.');
-    else if (!DEFAULTABLE.includes(key)) problems.push(`"${key}" isn't a setting config.json can set (it can set ${DEFAULTABLE.join(', ')}).`);
-    else if (typeof value !== 'string') problems.push(`"${key}" must be text, in quotes.`);
-    else if (key === 'theme' && !themes.includes(value)) problems.push(`"theme" must be one of ${themes.map((t) => `"${t}"`).join(', ')}.`);
-    else defaults[key] = value;
+    if (key === 'apiKey') {
+      problems.push('"apiKey" isn\'t allowed: anyone who loads the page can read config.json.');
+    } else if (!DEFAULTABLE.includes(key)) {
+      problems.push(`"${key}" isn't a setting config.json can set (it can set ${DEFAULTABLE.join(', ')}).`);
+    } else if (typeof value !== 'string') {
+      problems.push(`"${key}" must be text, in quotes.`);
+    } else if (key === 'theme' && !themes.includes(value)) {
+      problems.push(`"theme" must be one of ${themes.map((t) => `"${t}"`).join(', ')}.`);
+    } else {
+      defaults[key] = value;
+    }
   }
-  return { defaults, problems: problems.length ? `config.json: ${problems.join(' ')} The rest of it applies.` : '' };
+  if (problems.length) {
+    return { defaults, problems: `config.json: ${problems.join(' ')} The rest of it applies.` };
+  }
+  return { defaults, problems: '' };
 }
