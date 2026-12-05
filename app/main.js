@@ -30,7 +30,7 @@ import { createFlow } from './flow/flow.js'; // flow
 import { patchPrompt, patchBlock } from './patch.js'; // patch
 import { GIT_TOOLS, gitPrompt, isGitTool, runGitTool, isRepo, refreshGit, gitStatusOf } from './folder-git.js'; // git
 import { SANDBOX_TOOLS, isSandboxTool, runSandboxTool, picturesNode, replyMarkdown } from './sandbox.js'; // sandbox
-import { editNode } from './edit.js'; // edit
+import { editNode } from './edit/edit.js'; // edit
 
 const state = {
   settings: null,

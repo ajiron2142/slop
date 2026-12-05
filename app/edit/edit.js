@@ -1,12 +1,12 @@
-import { el } from './dom.js';
+import { el } from '../dom.js';
 
 // Edit (optional add-on): an Edit button under each of your messages. It turns the message into a
 // box; Save sends it again in its place, and everything after it goes: the model answers the new
 // wording. Saving it unchanged asks again for a fresh answer. Attachments stay as they were.
 // Hidden while a reply is being written. Enter saves, Shift+Enter is a new line, Esc cancels.
 //
-// To remove it: delete this file, styles/components/edit.css and tests/suites/edit.mjs, their lines
-// in index.html and tests/run.mjs, and the lines marked "edit" in main.js and components/messages.js.
+// To remove it: delete app/edit/ and tests/suites/edit.mjs, and every line tagged "edit" (main.js,
+// components/messages.js, index.html, tests/run.mjs).
 
 const EDIT_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>';
 
