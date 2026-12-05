@@ -25,7 +25,7 @@ import { autoTitle } from './autotitle.js'; // chat titles
 import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab.js'; // gitlab
 import { createM365, isM365Tool } from './m365.js'; // m365
 import { createMcp } from './mcp.js'; // mcp
-import { createActivity } from './activity.js'; // activity
+import { createActivity } from './activity/activity.js'; // activity
 import { createFlow } from './flow.js'; // flow
 import { patchPrompt, patchBlock } from './patch.js'; // patch
 import { GIT_TOOLS, gitPrompt, isGitTool, runGitTool, isRepo, refreshGit, gitStatusOf } from './folder-git.js'; // git

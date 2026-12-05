@@ -1,4 +1,4 @@
-import { el } from './dom.js';
+import { el } from '../dom.js';
 
 // What a reply did (optional add-on): a folded line under "Model" that says what is happening
 // right now ("Waiting for claude-haiku", "Thinking", "Running gitlab_read") with the reply's time so
@@ -15,9 +15,9 @@ import { el } from './dom.js';
 // back (under a second it's shown in milliseconds); an opened step is at most 200px tall and scrolls, nothing in it is cut; click in it and
 // Ctrl+A selects just that step.
 //
-// To remove it: delete this file and styles/components/activity.css, their lines in index.html and
-// tests/run.mjs, tests/suites/activity.mjs, and the lines marked "activity" in main.js, api.js and
-// components/messages.js. The reply's tree (flow.js) builds on this one; remove it first.
+// To remove it: delete app/activity/ and tests/suites/activity.mjs, and every line tagged "activity"
+// (main.js, api.js, components/messages.js, index.html, tests/run.mjs). The reply's tree (app/flow/)
+// builds on this one; remove it first.
 
 const MAX_BOX = 200; // px, an opened step's most height
 
