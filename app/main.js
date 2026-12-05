@@ -321,7 +321,6 @@ function unreadable(call) {
 // titles: once per chat, after its first finished reply; the first-message title stays if it fails.
 async function nameChat(chat) {
   chat.meta.titled = true;
-  const before = chat.meta.title;
   const { model } = state.settings;
   const { title, usage, missed } = await autoTitle(state.settings, withoutErrors(chat.messages));
   if (chat.deleted || deletedIds.has(chat.meta.id)) return;
@@ -336,8 +335,7 @@ async function nameChat(chat) {
     };
   }
   if (missed) chat.meta.missed = (chat.meta.missed ?? 0) + 1;
-  // Not if it was renamed meanwhile.
-  if (title && chat.meta.title === before) chat.meta.title = title;
+  if (title) chat.meta.title = title;
   await store.saveMeta(chat.meta);
   await reloadChatList();
   render();
@@ -851,22 +849,8 @@ async function openChat(id) {
   }
   render({ toBottom: true });
   showDraft();
-  // A double-click opens the chat, then renames it: keep the name box focused.
-  if (!sidebar.renaming()) composer.focus();
+  composer.focus();
   if (state.active.folder) refreshGit(state.active.folder).then(() => render()); // git
-}
-
-// A name you give a chat is kept, and the chat is never titled automatically after that.
-async function renameChat(id, title) {
-  const metas = [
-    state.active?.meta,
-    state.streaming?.chat.meta,
-    state.chats.find((c) => c.id === id),
-  ].filter((m) => m?.id === id);
-  if (!metas.length) return;
-  for (const meta of metas) Object.assign(meta, { title, titled: true });
-  await store.saveMeta(metas[0]);
-  await reloadChatList();
 }
 
 async function removeChat(id) {
@@ -967,7 +951,6 @@ const sidebar = createSidebar({
   collapseButton: $('collapse-btn'),
   scrim: $('scrim'),
   onOpen: openChat,
-  onRename: renameChat,
   onDelete: removeChat,
   onSearch: reloadChatList,
   onCollapse: (collapsed) => {

@@ -1,6 +1,6 @@
 import { el } from '../dom.js';
 
-// The chat list: open, rename (double-click), delete, search, collapse to a rail, and the slide-over
+// The chat list: open, delete, search, collapse to a rail, and the slide-over
 // menu on narrow screens.
 export function createSidebar({
   app,
@@ -10,7 +10,6 @@ export function createSidebar({
   collapseButton,
   scrim,
   onOpen,
-  onRename,
   onDelete,
   onSearch,
   onCollapse,
@@ -18,8 +17,6 @@ export function createSidebar({
   let timer = 0;
   // What the list last showed (active chat, search, ids and titles), to skip identical re-renders.
   let shown = null;
-  // While a name is being edited, a newer list waits here until it's done.
-  let editing = null;
   // Same width as the CSS: below it the sidebar slides over the chat instead of collapsing to a rail.
   const narrow = window.matchMedia('(max-width: 760px)');
 
@@ -36,7 +33,7 @@ export function createSidebar({
   // Named: the scrim, Esc, the collapse button, opening a chat and the caller all close it.
   function close() { app.classList.remove('sidebar-open'); }
 
-  // ---- open, delete and rename ----
+  // ---- open and delete ----
 
   list.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-action]');
@@ -49,48 +46,6 @@ export function createSidebar({
       onDelete(id);
     }
   });
-  // Double-click a title to rename it: Enter or clicking away saves, Esc cancels. An empty name isn't saved.
-  list.addEventListener('dblclick', (e) => {
-    const open = e.target.closest('.chat-open');
-    const id = open?.closest('li')?.dataset.id;
-    if (!id) return;
-    const input = el('input', 'chat-rename');
-    Object.assign(input, {
-      value: open.title,
-      spellcheck: false,
-      autocomplete: 'off',
-      placeholder: 'A name is needed',
-    });
-    input.setAttribute('aria-label', 'Chat name');
-    editing = { waiting: null };
-    const finish = (save) => {
-      if (!editing) return;
-      const title = input.value.trim();
-      // Refused: keep editing until there's a name or Esc.
-      if (save && !title) return input.focus();
-      const { waiting } = editing;
-      editing = null;
-      input.replaceWith(open);
-      if (waiting) api.render(...waiting);
-      if (save && title !== open.title) onRename(id, title);
-    };
-    input.addEventListener('keydown', (k) => {
-      if (k.key === 'Enter') {
-        k.preventDefault();
-        finish(true);
-      }
-      if (k.key === 'Escape') {
-        k.preventDefault();
-        k.stopPropagation();
-        finish(false);
-      }
-    });
-    input.addEventListener('blur', () => finish(Boolean(input.value.trim())));
-    open.replaceWith(input);
-    input.focus();
-    input.select();
-  });
-
   // ---- search, menu and collapse ----
 
   search.addEventListener('input', () => {
@@ -139,14 +94,9 @@ export function createSidebar({
 
   const api = {
     close,
-    renaming: () => Boolean(editing),
     setCollapsed,
     query: () => search.value.trim(),
     render(chats, activeId) {
-      if (editing) {
-        editing.waiting = [chats, activeId];
-        return;
-      }
       // The list comes back as a new array after every reply, so it's compared by what it shows.
       const key = `${activeId}\n${search.value.trim()}\n${chats.map((m) => `${m.id}\t${m.title}`).join('\n')}`;
       if (shown === key) return;
