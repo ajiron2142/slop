@@ -4,7 +4,7 @@
 // calls answered as JSON or as events, long results cut, errors, a session the server forgot, Stop, the
 // time limit, and Disconnect. Runs against a fake MCP server (startMcp, below) that knows nothing of slop.
 import http from 'node:http';
-import { openApp, send, idle, stepsLine } from '../helpers.mjs';
+import { openApp, send, idle, stepsLine, until } from '../helpers.mjs';
 
 // The fake server's tools: five marked read-only, and four that must stay hidden.
 const TOOLS = [
@@ -189,7 +189,7 @@ export default async function ({ browser, site, mock, check }) {
   // Stop, then the time limit.
   await p.fill('#input', 'rogue mcp1_slow_query {}');
   await p.press('#input', 'Enter');
-  for (let i = 0; i < 100 && !mcp.slow; i++) await p.waitForTimeout(50);
+  await until(() => mcp.slow, 5000); // until the server has the call
   const stopped = Date.now();
   await p.click('#send-btn');
   await idle(p);
@@ -216,7 +216,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.waitForSelector('#chat-list li[data-id]', { state: 'attached' });
   await p.click('#chat-list li:first-child .chat-open');
   await p.waitForSelector('.tray-chip.mcp');
-  for (let i = 0; i < 100 && mcp.inits === before; i++) await p.waitForTimeout(50);
+  await until(() => mcp.inits !== before, 5000);
   check('after a reload the chat still has the server on', (await p.textContent('.tray-chip.mcp')).startsWith('Demo Things'));
   check('and the server is asked for its tools again', mcp.inits === before + 1);
 
@@ -225,7 +225,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#mcp-settings .mcp-server button:text-is("Disconnect")');
   await p.waitForFunction(() => !document.querySelector('#mcp-settings .mcp-server'), null, { timeout: 3000 }).catch(() => {});
   check('Disconnect removes the server from Settings and the + menu', !(await p.$('#mcp-settings .mcp-server')) && !(await p.$(item)));
-  for (let i = 0; i < 40 && !mcp.deletes; i++) await p.waitForTimeout(50);
+  await until(() => mcp.deletes, 2000);
   check('and tells the server the session is over', mcp.deletes >= 1);
   check('and the chat that had it on loses its chip', !(await p.$('.tray-chip.mcp')));
   await connect(`${mcp.url}/mcp`, 'tok-1');
