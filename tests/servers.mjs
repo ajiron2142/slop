@@ -311,8 +311,7 @@ export async function startMock() {
       if (text.startsWith('busy')) { // the provider is overloaded: 529, before anything streams
         const tries = requests.filter((r) => r.text === text).length;
         if (text.startsWith('busyforever') || tries <= 1) {
-          if (text.startsWith('busyforever')) res.setHeader('Retry-After', '0');
-          return res.writeHead(529, { 'Content-Type': 'application/json', 'Access-Control-Expose-Headers': 'Retry-After' }).end(JSON.stringify({ error: { message: 'Overloaded' } }));
+          return res.writeHead(529, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: 'Overloaded' } }));
         }
       }
 

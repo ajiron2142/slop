@@ -1,26 +1,23 @@
 import { pasteNote } from './paste/paste.js'; // paste
 
 export class ApiError extends Error {
-  constructor(message, kind, status, retryAfter = null) {
+  constructor(message, kind, status) {
     super(message);
     // 'cors' | 'auth' | 'http'
     this.kind = kind;
     this.status = status;
-    // Seconds, when the server said how long to wait.
-    this.retryAfter = retryAfter;
   }
 }
 
 // ---- requests ----
 
 // A reply the provider turns down for being busy or rate-limited, before anything has streamed, is asked
-// for again: at most twice, after 2 s and then 5 s, or after the wait the server gives (Retry-After, up to
-// 30 s). Nothing else is retried. Returns the wait in ms, or null for "don't".
+// for again: at most twice, after 2 s and then 5 s. Nothing
+// else is retried. Returns the wait in ms, or null for "don't".
 const BUSY = new Set([429, 500, 502, 503, 504, 529]);
 const WAITS = [2000, 5000];
 function retryWait(e, attempt) {
   if (e.kind !== 'http' || !BUSY.has(e.status) || attempt >= WAITS.length) return null;
-  if (e.retryAfter != null) return Math.min(e.retryAfter, 30) * 1000;
   return WAITS[attempt];
 }
 const pause = (ms, signal) => new Promise((resolve, reject) => {
@@ -81,11 +78,7 @@ async function request(settings, path, init = {}, retried = false) {
     } catch {}
     let kind = 'http';
     if (res.status === 401 || res.status === 403) kind = 'auth';
-    // Seconds; readable when the proxy exposes it (CORS).
-    const after = res.headers.get('Retry-After');
-    let retryAfter = null;
-    if (/^\d+$/.test(after ?? '')) retryAfter = Number(after);
-    throw new ApiError(`HTTP ${res.status}: ${msg}`, kind, res.status, retryAfter);
+    throw new ApiError(`HTTP ${res.status}: ${msg}`, kind, res.status);
   }
   return res;
 }
