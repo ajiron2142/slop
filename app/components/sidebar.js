@@ -15,8 +15,6 @@ export function createSidebar({
   onCollapse,
 }) {
   let timer = 0;
-  // What the list last showed (active chat, search, ids and titles), to skip identical re-renders.
-  let shown = null;
   // Same width as the CSS: below it the sidebar slides over the chat instead of collapsing to a rail.
   const narrow = window.matchMedia('(max-width: 760px)');
 
@@ -68,10 +66,6 @@ export function createSidebar({
     setCollapsed,
     query: () => search.value.trim(),
     render(chats, activeId) {
-      // The list comes back as a new array after every reply, so it's compared by what it shows.
-      const key = `${activeId}\n${search.value.trim()}\n${chats.map((m) => `${m.id}\t${m.title}`).join('\n')}`;
-      if (shown === key) return;
-      shown = key;
       if (!chats.length) {
         let empty = 'No chats yet';
         if (search.value.trim()) {
