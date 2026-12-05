@@ -32,6 +32,8 @@ export async function send(page, text) {
   await page.fill('#input', text);
   await page.press('#input', 'Enter');
   await idle(page);
+  // Kept: once the reply ends the app still saves the chat and redraws the chat list, and nothing on the
+  // page marks that done (the form can stop being busy before the save).
   await page.waitForTimeout(100);
 }
 
@@ -39,7 +41,8 @@ export async function pickModel(page, query) {
   await page.click('#model-picker .model');
   await page.keyboard.type(query);
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(150);
+  // Picking closes the list and redraws the page in the same step, so a closed list means the pick is in.
+  await until(() => page.isHidden('#model-picker .picker-pop'));
 }
 
 // Asks `test` again and again until it answers true or `ms` runs out, and returns its last answer.
