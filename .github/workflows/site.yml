@@ -1,7 +1,7 @@
-# On every push to main: publish the site to GitHub Pages straight away, and run the tests alongside.
-# If the tests fail, the site goes back to the last version whose tests passed; the code on main is
-# left as it is, and GitHub emails you about the failed run. Only the app's own files are published,
-# the same set the Docker image copies (no tests, docs or README).
+# On every push to main: run the linter and the tests, and publish the site to GitHub Pages only once
+# they all pass. If any fails, nothing is published, the site stays as it was, and GitHub emails you
+# about the failed run. Only the app's own files are published, the same set the Docker image copies
+# (no tests, docs or README).
 name: Site
 
 on:
@@ -13,14 +13,23 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  actions: read # to find the last run that passed
 
 concurrency: # one at a time, in push order
   group: site
   cancel-in-progress: false
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble # the browser the tests expect, already installed
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npx eslint .
+      - run: npm test
+
   publish:
+    needs: test
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -47,50 +56,3 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
-
-  test:
-    runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.56.1-noble # the browser the tests expect, already installed
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm ci
-      - run: npm test
-
-  roll-back:
-    needs: [publish, test]
-    if: failure() && needs.publish.result == 'success'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-    steps:
-      - name: Find the last version whose tests passed
-        id: good
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: echo "sha=$(gh run list -R '${{ github.repository }}' --workflow site.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // ""')" >> "$GITHUB_OUTPUT"
-      - if: steps.good.outputs.sha != ''
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.good.outputs.sha }}
-      # Versions from before the sandbox moved into app/ kept it in its own folder at the top.
-      - if: steps.good.outputs.sha != ''
-        name: Collect that version's files
-        run: |
-          mkdir _site && cp -r index.html app styles fonts vendor _site/
-          if [ -d sandbox ]; then cp -r sandbox _site/; fi
-      - if: steps.good.outputs.sha != ''
-        uses: actions/upload-pages-artifact@v3
-        with:
-          name: github-pages-previous-${{ github.run_attempt }}
-      - id: deploy
-        if: steps.good.outputs.sha != ''
-        continue-on-error: true # waits and tries once more, as in publish
-        uses: actions/deploy-pages@v4
-        with:
-          artifact_name: github-pages-previous-${{ github.run_attempt }}
-      - if: steps.deploy.outcome == 'failure'
-        run: sleep 30
-      - if: steps.deploy.outcome == 'failure'
-        uses: actions/deploy-pages@v4
-        with:
-          artifact_name: github-pages-previous-${{ github.run_attempt }}
