@@ -2,14 +2,24 @@
 // its class on every .themed element (sidebar, chat, settings).
 export function listThemes() {
   const links = [...document.querySelectorAll('link[data-theme]')];
-  return [{ id: '', name: 'Default' }, ...links.map((l) => ({ id: l.dataset.theme, name: l.dataset.name }))];
+  return [
+    { id: '', name: 'Default' },
+    ...links.map((l) => ({ id: l.dataset.theme, name: l.dataset.name })),
+  ];
 }
 
 export function applyTheme(id) {
-  if (id && !document.querySelector(`link[data-theme="${id}"]`)) id = ''; // a theme that's since been removed
+  // A theme that's since been removed falls back to the default.
+  if (id && !document.querySelector(`link[data-theme="${id}"]`)) id = '';
 
   // Only the chosen theme's stylesheet is switched on; the rest stay downloaded but idle.
-  for (const link of document.querySelectorAll('link[data-theme]')) link.media = link.dataset.theme === id ? 'all' : 'not all';
+  for (const link of document.querySelectorAll('link[data-theme]')) {
+    if (link.dataset.theme === id) {
+      link.media = 'all';
+    } else {
+      link.media = 'not all';
+    }
+  }
   for (const node of document.querySelectorAll('.themed')) {
     node.className = node.className.replace(/\btheme-\S+/g, '').trim();
     if (id) node.classList.add(`theme-${id}`);
@@ -32,5 +42,9 @@ export function warmFonts() {
   if (warmed) return;
   warmed = true;
   const warm = () => document.fonts.forEach((f) => f.load().catch(() => {}));
-  'requestIdleCallback' in window ? requestIdleCallback(warm) : setTimeout(warm, 300);
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(warm);
+  } else {
+    setTimeout(warm, 300);
+  }
 }
