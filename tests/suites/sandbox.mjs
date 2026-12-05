@@ -3,7 +3,7 @@
 // security policy on: the policy is what's tested. Then the app: the + menu's Sandbox row, the chip,
 // run_js offered only while it's on, pictures in the reply, Copy SVG and Copy reply.
 import http from 'node:http';
-import { openApp, idle, stepsLine } from '../helpers.mjs';
+import { openApp, idle, stepsLine, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   // A server the code tries to reach. Nothing should ever arrive here.
@@ -37,6 +37,7 @@ export default async function ({ browser, site, mock, check }) {
   // An endless loop is stopped at 5 s, and the page keeps responding meanwhile.
   const started = Date.now();
   const looping = run('console.log("before");\nwhile (true) {}');
+  // Kept: the page is timed a second into the loop, while it is surely still running.
   await p.waitForTimeout(1000);
   const t = Date.now();
   await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
@@ -55,6 +56,7 @@ export default async function ({ browser, site, mock, check }) {
   check('importScripts fails', /^NetworkError: .*importScripts/.test(r.error));
   await run(`new WebSocket('ws://127.0.0.1:${spy.address().port}/ws'); new EventSource('${spyUrl}/events');\n` +
     `new Worker(URL.createObjectURL(new Blob(["fetch('${spyUrl}/nested').catch(() => {})"])));\nnew Promise((resolve) => setTimeout(resolve, 300))`);
+  // Kept: the check is that nothing arrives, so it gives a late request time to show up.
   await p.waitForTimeout(300);
   check('no request of any kind leaves the sandbox', hits.length === 0);
 
@@ -121,8 +123,8 @@ export default async function ({ browser, site, mock, check }) {
   // A reply posted from anywhere but the iframe is ignored, even with the right id.
   await frame.evaluate(() => addEventListener('message', (e) => { window.lastJob = e.data.id; }));
   const slow = run('const end = Date.now() + 800;\nwhile (Date.now() < end) {}\n"real"');
-  await p.waitForTimeout(200);
-  const id = await frame.evaluate(() => window.lastJob);
+  // The iframe has the job once its listener has seen the id; the run takes 800 ms, so it is still going.
+  const id = await until(() => frame.evaluate(() => window.lastJob));
   await p.evaluate((id) => {
     window.postMessage({ id, out: 'forged', pictures: [], error: '' }, '*');
     const other = document.createElement('iframe');
@@ -143,7 +145,8 @@ export default async function ({ browser, site, mock, check }) {
   });
   await b.goto(site);
   const pending = b.evaluate(async () => (await import('./app/sandbox/sandbox.js')).runJs('1'));
-  await b.waitForTimeout(300); // let the page start the run
+  // The run has started once the iframe is in the page: its 10 s timer is set just before the iframe is added.
+  await until(() => b.$('iframe[title="Sandbox"]'));
   await b.clock.runFor(10_000);
   r = await pending;
   check('if the sandbox can\'t load, a run fails after 10 s', r.error === "Error: the sandbox didn't answer within 10 s.");
@@ -179,7 +182,7 @@ async function inTheApp({ browser, site, mock, check }) {
   });
   await p.click('#attach-btn');
   check('the + menu lists Sandbox, with an icon, switched off', await p.isVisible(row) && (await p.getAttribute(row, 'aria-checked')) === 'false' && Boolean(await p.$(`${row} svg.icon`)));
-  let seen = await look();
+  const seen = await look();
   check('off, its word and box are grey, its row plain', seen.word === seen.grey && seen.box === seen.grey && seen.row === 'rgba(0, 0, 0, 0)' && seen.weight === '400');
   check('every item in the menu has an icon', await p.$$eval('#attach-menu button:not([hidden])', (bs) => bs.every((b) => b.querySelector('svg.icon'))));
   await p.keyboard.press('Escape');
@@ -194,9 +197,12 @@ async function inTheApp({ browser, site, mock, check }) {
   await p.click(row);
   check('tapping Sandbox switches it on, and the menu stays open to show it', await p.isVisible('#attach-menu') && (await p.getAttribute(row, 'aria-checked')) === 'true');
   await p.mouse.move(5, 5); // off the row, so its look isn't the hover's
-  await p.waitForTimeout(500);
-  seen = await look();
-  check('on, its word and box turn ink, and it\'s marked like any choice: a tinted row, semibold', seen.word === seen.ink && seen.box === seen.ink && seen.row !== 'rgba(0, 0, 0, 0)' && seen.weight === '600');
+  // Grey turns to ink over a short transition, so the look is asked until it ends.
+  const turnedOn = async () => {
+    const now = await look();
+    return now.word === now.ink && now.box === now.ink && now.row !== 'rgba(0, 0, 0, 0)' && now.weight === '600';
+  };
+  check('on, its word and box turn ink, and it\'s marked like any choice: a tinted row, semibold', await until(turnedOn));
   await p.keyboard.press('Escape');
   check('a Sandbox chip shows it\'s on', (await p.textContent(chip)) === 'Sandbox×' && Boolean(await p.$(`${chip} svg.peek`)));
   check('the chip is still while nothing runs', !(await p.$eval(chip, (c) => c.classList.contains('running'))));
@@ -223,7 +229,8 @@ async function inTheApp({ browser, site, mock, check }) {
   await p.click(`${reply} .picture-copy`);
   check('on the SVG tab, Copy copies the SVG text', (await p.evaluate(() => navigator.clipboard.readText())) === SVG && (await p.textContent(`${reply} .picture-copy`)) === 'Copied');
   await p.click(`${reply} .copy-reply`);
-  await p.waitForTimeout(200);
+  // The button says Copied (or Copy failed) once the clipboard has been written.
+  await until(async () => /Cop(ied|y failed)/.test(await p.textContent(`${reply} .copy-reply`)));
   const copied = await p.evaluate(async () => {
     const [item] = await navigator.clipboard.read();
     return { text: await (await item.getType('text/plain')).text(), html: await (await item.getType('text/html')).text() };
