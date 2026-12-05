@@ -95,11 +95,11 @@ export default async function ({ browser, site, mock, check }) {
   // A paste is kept only until the page reloads.
   await p.reload();
   await p.click('#chat-list li .open');
+  await p.waitForSelector('.msg.user');
   await send(p, 'echo after reload');
   const afterReload = mock.requests.at(-1);
   check('after a reload, the paste tools are gone', !afterReload.toolNames.includes('read_paste'));
   check('and the model is told why', afterReload.sent.includes('No longer available'));
-  if (!afterReload.sent.includes('No longer available')) console.log(afterReload.sent.slice(0, 600));
 
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors);

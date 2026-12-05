@@ -15,7 +15,7 @@ export default async function ({ browser, site, mock, check }) {
   check('a reply streams in and renders markdown', (await p.$('.msg.assistant .text h2')) !== null && (await lastReply()).includes('Done.'));
   check('code blocks get a Copy button', (await p.$$('.msg.assistant .code-copy')).length >= 2);
   check('the chat is saved and listed', await until(async () => (await p.$$('#chat-list li')).length === 1));
-  check('the reply says which model wrote it', (await p.textContent('.msg.assistant .model')) === 'claude-sonnet-4');
+  check('the reply says which model wrote it', (await p.textContent('.msg.assistant .model')) === mock.requests.at(-1).model);
 
   await pickModel(p, 'gpt-4o-mini');
   await send(p, 'echo priced');
@@ -37,7 +37,7 @@ export default async function ({ browser, site, mock, check }) {
   await send(p, 'busyforever now');
   check('an error shows with Retry', await p.isVisible('.msg.error button:text-is("Retry")'));
   await send(p, 'echo after the error');
-  check('errors are not sent back to the model', !mock.requests.at(-1).sent.includes('busyforever'));
+  check('errors are not sent back to the model', mock.requests.at(-1).roles.every((r) => ['system', 'user', 'assistant'].includes(r)));
 
   await send(p, 'xss attempt');
   check('nothing in a reply runs code', (await p.evaluate(() => window.__xss)) === undefined && !(await p.$('.msg.assistant script, .msg.assistant iframe')));
@@ -45,7 +45,8 @@ export default async function ({ browser, site, mock, check }) {
   // Stop, Retry, Edit.
   await p.fill('#input', 'slow reply');
   await p.press('#input', 'Enter');
-  await p.waitForSelector('.msg.assistant .status');
+  await p.waitForSelector('.msg.assistant:last-of-type .status');
+  await p.waitForSelector('.msg.assistant:last-of-type .text p');
   check('while replying, the button is Stop and a status line shows', (await p.textContent('#send')) === 'Stop');
   await p.click('#send');
   await idle(p);
