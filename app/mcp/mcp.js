@@ -351,18 +351,6 @@ function mcpClient(url, token) {
       return { name, tools };
     },
     call: (name, args, signal) => request('tools/call', { name, arguments: args }, signal),
-    // Tells the server the session is over; nothing waits for its answer.
-    close() {
-      if (session?.id) {
-        const headers = {
-          'Mcp-Session-Id': session.id,
-          ...(token && { Authorization: `Bearer ${token}` }),
-        };
-        fetch(url, { method: 'DELETE', headers }).catch(() => {});
-      }
-      session = null;
-      opening = null;
-    },
   };
 }
 
@@ -393,7 +381,6 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
   function clientOf(server) {
     const known = clients.get(server.key);
     if (known && known.url === server.url && known.token === server.token) return known.client;
-    known?.client.close();
     let client;
     if (server.kind === 'openapi') { // openapi
       client = openapiClient(server.url, server); // openapi
@@ -470,7 +457,6 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
   }
 
   async function disconnect(key) {
-    clients.get(key)?.client.close();
     clients.delete(key);
     problems.delete(key);
     // Settings change at once; storing them can take a moment.

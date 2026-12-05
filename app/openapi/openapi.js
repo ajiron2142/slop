@@ -290,7 +290,7 @@ async function get(url, signIn, signal) {
   return { res, type, text };
 }
 
-// One spec: the same shape as the MCP add-on's client (connect, call, close), so it rides on that
+// One spec: the same shape as the MCP add-on's client (connect, call), so it rides on that
 // add-on's list, switches and tool calls. `connect` loads the spec again; `call` loads it first if needed.
 export function openapiClient(url, { signIn = false } = {}) {
   // { base, ops }
@@ -355,9 +355,6 @@ export function openapiClient(url, { signIn = false } = {}) {
         shown = `:\n${body}`;
       }
       return { isError: true, content: [{ type: 'text', text: `the API answered HTTP ${res.status}${why}${shown}` }] };
-    },
-    close() {
-      loaded = null;
     },
   };
 }
