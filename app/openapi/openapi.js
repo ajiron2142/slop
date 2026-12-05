@@ -24,9 +24,9 @@
 //
 // To remove it: delete app/openapi/ and tests/suites/openapi.mjs, and every line tagged "openapi"
 // (components/composer.js, app/mcp/mcp.css, index.html, tests/run.mjs). In app/mcp/mcp.js, delete the import
-// and the specs line (and "specs" from the line after it), and keep only the MCP half of each "kind ===
-// 'openapi'" choice. The rest (what, more, hiddenNote's write) can stay: with no OpenAPI servers it changes
-// nothing.
+// and the addSpec, specs and box.append(specs) lines, and keep only the MCP half of each
+// "kind === 'openapi'" choice (mcpRows then lists every server). The rest (what, more, hiddenNote's
+// write) can stay: with no OpenAPI servers it changes nothing.
 
 import { el } from '../dom.js';
 

@@ -603,10 +603,16 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
 
     // ---- the parts, in order ----
     const api = (s) => s.kind === 'openapi'; // openapi: APIs are listed in their own part
-    // The OpenAPI add-on's note says to delete "the specs line" and "specs" from the line after it,
-    // so these two stay one line each.
-    const specs = specForm((url, signIn) => connect(url, '', { kind: 'openapi', signIn }).then(() => { draw(); onChange(); }), servers().filter(api).map(serverRow)); // openapi
-    box.replaceChildren(head, ...servers().filter((s) => !api(s)).map(serverRow), urlLabel, tokenForm, row, hint, specs); // openapi: specs, and only MCP servers here
+    const mcpRows = servers().filter((s) => !api(s)).map(serverRow); // openapi: only MCP servers here
+    box.replaceChildren(head, ...mcpRows, urlLabel, tokenForm, row, hint);
+    // openapi: APIs are added from their own form, under the MCP part.
+    const addSpec = async (url, signIn) => { // openapi
+      await connect(url, '', { kind: 'openapi', signIn }); // openapi
+      draw(); // openapi
+      onChange(); // openapi
+    }; // openapi
+    const specs = specForm(addSpec, servers().filter(api).map(serverRow)); // openapi
+    box.append(specs); // openapi
   }
 
   // One switch per server in the + menu. Whether it's on is set by the composer, per chat; a redraw keeps it.
