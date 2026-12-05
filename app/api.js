@@ -1,4 +1,4 @@
-import { pasteNote } from './paste.js'; // smart paste
+import { pasteNote } from './paste/paste.js'; // paste
 
 export class ApiError extends Error {
   constructor(message, kind, status, retryAfter = null) {
@@ -71,7 +71,7 @@ export function toApiContent(msg) {
   let text = msg.content;
   for (const f of files) {
     if (f.kind === 'text') text += `\n\n<file name="${f.name.replace(/"/g, '')}">\n${f.text}\n</file>`;
-    if (f.kind === 'paste') text += `\n\n${pasteNote(f)}`; // smart paste
+    if (f.kind === 'paste') text += `\n\n${pasteNote(f)}`; // paste
   }
   const images = files.filter((f) => f.kind === 'image');
   if (!images.length) return text;

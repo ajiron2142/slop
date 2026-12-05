@@ -3,10 +3,10 @@
 // search and read the rest, so a big log costs a few hundred tokens instead of the whole thing
 // on every message. Nothing is saved, so there's nothing to clean up: a reload forgets it.
 //
-// To remove it: delete this file and the lines marked "smart paste" in composer.js, api.js,
-// main.js and composer.css, and tests/suites/paste.mjs.
+// To remove it: delete app/paste/ and tests/suites/paste.mjs, and every line tagged "paste" (main.js, api.js,
+// components/composer.js, styles/components/composer.css, index.html, tests/run.mjs).
 
-import { queryRegex, splitLines, excerpt, numberedRange } from './lines.js';
+import { queryRegex, splitLines, excerpt, numberedRange } from '../lines.js';
 
 const BIG_LINES = 500;
 const BIG_CHARS = 40_000; // ~10k tokens; also catches huge single-line pastes

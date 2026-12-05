@@ -111,4 +111,4 @@
 .chat .send.stop { font-size: 0; }
 .chat .send.stop::before { content: "■"; font-size: 13px; letter-spacing: 0; }
 
-.tray-chip.paste .icon { width: 15px; height: 15px; color: var(--muted); } /* smart paste */
+.tray-chip.paste .icon { width: 15px; height: 15px; color: var(--muted); } /* paste */

@@ -1,11 +1,11 @@
 import { el, onClickOutside, onWidthChange } from '../dom.js';
-import { isBigPaste, createPaste } from '../paste.js'; // smart paste
+import { isBigPaste, createPaste } from '../paste/paste.js'; // paste
 
 const MAX_IMAGE = 10 * 1024 * 1024;
 const MAX_TEXT = 512 * 1024;
 const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|yaml|yml|toml|ini|xml|html|css|js|mjs|ts|jsx|tsx|py|rb|go|rs|java|kt|c|h|cpp|hpp|cs|php|sh|ps1|sql|log|env|conf)$/i;
 
-const DOC_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>'; // smart paste
+const DOC_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>'; // paste
 const GITLAB_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21l-9-7 3-10 3 7h6l3-7 3 10z"/></svg>'; // gitlab
 const M365_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v8H3zM3 5l6 4.5L15 5M13 15h8v5h-3l-2 2v-2h-3z"/></svg>'; // m365
 const FOLDER_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
@@ -64,7 +64,7 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     drawSend(); // attachments count as something to send
     tray.hidden = !files.length && !folderName && !gitlabProject && !sandbox && !m365 && !mcpServers.length; // m365, mcp
     tray.replaceChildren(...(folderName ? [folderChip()] : []), ...(gitlabProject ? [gitlabChip()] : []), ...(m365 ? [m365Chip()] : []), ...(sandbox ? [sandboxChip()] : []), ...mcpServers.map(mcpChip), ...files.map((f, i) => { // gitlab, m365, sandbox, mcp
-      if (f.kind === 'paste') return pasteChip(f, i); // smart paste
+      if (f.kind === 'paste') return pasteChip(f, i); // paste
       const chip = el('span', 'tray-chip');
       if (f.kind === 'image') {
         const img = el('img');
@@ -129,7 +129,7 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     return chip;
   }
 
-  // smart paste: a big paste shows as a chip; the model searches and reads it as needed.
+  // paste: a big paste shows as a chip; the model searches and reads it as needed.
   function pasteChip(f, i) {
     const chip = el('span', 'tray-chip paste');
     chip.title = `Pasted text, ${f.lines.toLocaleString('en-US')} lines. Kept in this tab only; the model searches and reads it as needed.`;
@@ -187,7 +187,7 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
   input.addEventListener('paste', (e) => {
     const pasted = [...(e.clipboardData?.files ?? [])];
     if (!pasted.length) {
-      // smart paste
+      // paste
       const text = e.clipboardData?.getData('text/plain') ?? '';
       if (!isBigPaste(text)) return;
       e.preventDefault();

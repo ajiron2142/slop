@@ -17,7 +17,7 @@ import { createSettings } from './components/settings.js';
 import { loadConfig, defaultsFrom } from './config.js';
 import { createMeter } from './components/meter.js';
 import { createPanel } from './components/panel.js';
-import { PASTE_TOOLS, hasPastes, isPasteTool, runPasteTool, pasteText } from './paste.js'; // smart paste
+import { PASTE_TOOLS, hasPastes, isPasteTool, runPasteTool, pasteText } from './paste/paste.js'; // paste
 import { miniSupported, createMini } from './mini/mini.js'; // mini
 import { createViewer } from './viewer/viewer.js'; // viewer
 import { createAuth, renderSignIn } from './oidc.js'; // sign-in
@@ -465,10 +465,10 @@ async function complete(chat, carried = null) {
     const microsoft = m365.connected() && Boolean(chat.meta.m365); // m365
     const servers = mcp.keys(chat.meta.mcp); // mcp: the chat's servers that are still connected
     // Tools only for what this chat has: a folder, a git repo, a GitLab project, Microsoft 365, a paste still in memory, the sandbox, MCP servers.
-    const offered = [...(folder ? FOLDER_TOOLS : []), ...(repo ? GIT_TOOLS : []), ...(project ? GITLAB_TOOLS : []), ...(microsoft ? m365.tools() : []), ...(hasPastes(chat.messages) ? PASTE_TOOLS : []), ...(sandbox ? SANDBOX_TOOLS : []), ...mcp.tools(servers)]; // git, gitlab, m365, smart paste, sandbox, mcp
+    const offered = [...(folder ? FOLDER_TOOLS : []), ...(repo ? GIT_TOOLS : []), ...(project ? GITLAB_TOOLS : []), ...(microsoft ? m365.tools() : []), ...(hasPastes(chat.messages) ? PASTE_TOOLS : []), ...(sandbox ? SANDBOX_TOOLS : []), ...mcp.tools(servers)]; // git, gitlab, m365, paste, sandbox, mcp
     tools = offered.length ? offered : undefined;
     const names = (list) => list.map((t) => t.function.name); // flow: which place each tool reaches
-    act.places([folder && { id: 'folder', kind: 'Folder', name: folder.name, tools: names([...FOLDER_TOOLS, ...(repo ? GIT_TOOLS : [])]) }, project && { id: 'gitlab', kind: 'GitLab project', name: project.path, sub: `branch ${project.ref}`, tools: names(GITLAB_TOOLS) }, microsoft && { id: 'm365', kind: 'Microsoft 365', name: m365.user() || 'Mail and Teams', tools: names(m365.tools()) }, hasPastes(chat.messages) && { id: 'paste', kind: 'Pasted text', name: 'Pastes in this chat', tools: names(PASTE_TOOLS) }, sandbox && { id: 'sandbox', kind: 'Sandbox', name: 'JavaScript, offline', tools: names(SANDBOX_TOOLS) }, ...mcp.places(servers)].filter(Boolean)); // flow, git, gitlab, m365, smart paste, sandbox, mcp
+    act.places([folder && { id: 'folder', kind: 'Folder', name: folder.name, tools: names([...FOLDER_TOOLS, ...(repo ? GIT_TOOLS : [])]) }, project && { id: 'gitlab', kind: 'GitLab project', name: project.path, sub: `branch ${project.ref}`, tools: names(GITLAB_TOOLS) }, microsoft && { id: 'm365', kind: 'Microsoft 365', name: m365.user() || 'Mail and Teams', tools: names(m365.tools()) }, hasPastes(chat.messages) && { id: 'paste', kind: 'Pasted text', name: 'Pastes in this chat', tools: names(PASTE_TOOLS) }, sandbox && { id: 'sandbox', kind: 'Sandbox', name: 'JavaScript, offline', tools: names(SANDBOX_TOOLS) }, ...mcp.places(servers)].filter(Boolean)); // flow, git, gitlab, m365, paste, sandbox, mcp
     const system = [today(), s.systemPrompt.trim(), folder && folderPrompt(folder), repo && gitPrompt, project && gitlabPrompt(project), microsoft && m365.prompt(), (folder || project) && patchPrompt([folder?.name, project?.path].filter(Boolean)), mcp.prompt(servers)].filter(Boolean).join('\n\n'); // git, gitlab, m365, patch, mcp
     history.unshift({ role: 'system', content: system });
     const reads = []; // sandbox: what the other tools returned in this reply, for the code to use as is
@@ -537,7 +537,7 @@ async function complete(chat, carried = null) {
       const done = await Promise.all(toolCalls.map(async (call, i) => {
         const name = call.function.name;
         const stepDone = act.tool(call, starts[i]); // activity
-        const run = notOffered(call, tools) ?? unreadable(call) ?? (isPasteTool(name) ? runPasteTool(name, call.function.arguments, chat.messages) // smart paste
+        const run = notOffered(call, tools) ?? unreadable(call) ?? (isPasteTool(name) ? runPasteTool(name, call.function.arguments, chat.messages) // paste
           : isSandboxTool(name) ? await runCode(chat, call.function.arguments, reads) // sandbox
           : isGitTool(name) ? await runGitTool(folder, name, call.function.arguments) // git
           : isGitlabTool(name) ? await gitlab.run(project, name, call.function.arguments, controller.signal) // gitlab
@@ -653,7 +653,7 @@ async function runCode(chat, args, reads) {
 // A paste is named "paste <id>", the id the model sees; one gone after a reload is left out.
 const attachedTexts = (messages) => messages.flatMap((m) => m.files ?? []).flatMap((f) => {
   if (f.kind === 'text') return [{ name: f.name, text: f.text }];
-  if (f.kind === 'paste' && pasteText(f.id) != null) return [{ name: `paste ${f.id}`, text: pasteText(f.id) }]; // smart paste
+  if (f.kind === 'paste' && pasteText(f.id) != null) return [{ name: `paste ${f.id}`, text: pasteText(f.id) }]; // paste
   return [];
 });
 
