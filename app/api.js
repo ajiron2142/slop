@@ -291,10 +291,10 @@ export async function streamChat({
       const delta = chunk.choices?.[0]?.delta;
       if (delta?.content) onDelta(delta.content);
       const thought = delta?.reasoning_content || delta?.reasoning;
-      if (typeof thought === 'string' && thought) { // activity: shown there
-        reasoning += thought; // activity
-        onReasoning?.(thought); // activity
-      } // activity
+      if (typeof thought === 'string' && thought) {
+        reasoning += thought;
+        onReasoning?.(thought); // activity: shown there
+      }
       // Tool calls arrive in pieces; join them up by index.
       for (const part of delta?.tool_calls ?? []) {
         const index = part.index ?? 0;
