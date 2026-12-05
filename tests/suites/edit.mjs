@@ -1,6 +1,6 @@
 // Edit (optional add-on): your message, reworded, replaces everything after it and is answered again;
 // unchanged it asks again; attachments stay; it can't be emptied; hidden while a reply is written.
-import { openApp, idle, send } from '../helpers.mjs';
+import { openApp, idle, send, pickModel } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
@@ -16,6 +16,11 @@ export default async function ({ browser, site, mock, check }) {
 
   await edit(0);
   check('Edit opens your words in a box', (await p.inputValue('.msg.user .edit-box')) === 'echo first');
+  await p.fill('.edit-box', 'half typed');
+  await pickModel(p, 'llama');
+  check('an open edit, words and all, outlasts a redraw (here, picking a model)',
+    (await p.inputValue('.msg.user .edit-box')) === 'half typed');
+  await p.focus('.edit-box');
   await p.keyboard.press('Escape');
   check('Esc closes it and nothing changes', !(await p.$('.edit-box')) && (await users()).join('|') === 'echo first|echo second');
 

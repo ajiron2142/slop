@@ -359,6 +359,10 @@ export function createMessages(pane, {
       pane.classList.toggle('replying', Boolean(streamingMsg));
       // Swapping the children briefly empties the pane, which resets its scroll; keep your place.
       const top = pane.scrollTop;
+      // An open Edit box survives a redraw (a model picked, another chat's reply ending): your message
+      // doesn't change, so its old node, box and words included, goes back in place of the new one.
+      const editing = pane.querySelector('.msg.editing');
+      const focused = document.activeElement;
       let nodes;
       if (messages.length) {
         nodes = messages.map((m) => nodeFor(m, m === streamingMsg, showStats));
@@ -366,6 +370,9 @@ export function createMessages(pane, {
         nodes = [el('div', 'empty', 'Start a conversation.')];
       }
       pane.replaceChildren(...nodes);
+      const fresh = editing && pane.querySelector(`.msg[data-ts="${editing.dataset.ts}"]`);
+      if (fresh) fresh.replaceWith(editing);
+      if (fresh && editing.contains(focused)) focused.focus();
       if (!stick) pane.scrollTop = top;
       follow();
     },
