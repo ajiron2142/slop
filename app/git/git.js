@@ -810,6 +810,19 @@ async function describe(repo, changes, what) {
   if (notes.length) tail = `\n\nNot compared:\n${notes.sort().join('\n')}`;
   changes = changes.filter((c) => !c.note);
   if (!changes.length) return `No ${what}.${tail}`;
+  // An exact move: a deleted file and a new one with the same content show as one rename.
+  const gone = new Map(changes.filter((c) => c.before && !c.after).map((c) => [c.before, c]));
+  for (const c of changes) {
+    if (!gone.size || c.before || !c.after) continue;
+    let id = c.after;
+    if (c.after.bytes) id = await hashBlob(c.after.bytes);
+    const old = gone.get(id);
+    if (!old) continue;
+    gone.delete(id);
+    c.from = old.path;
+    old.moved = true;
+  }
+  changes = changes.filter((c) => !c.moved);
   const parts = [];
   const listed = [];
   let size = 0;
@@ -822,6 +835,17 @@ async function describe(repo, changes, what) {
   for (const c of changes) {
     // With the folder's name, like every path the model sees.
     const shown = forModel(repo.root, c.path);
+    if (c.from) {
+      const was = forModel(repo.root, c.from);
+      const text = `--- a/${was}\n+++ b/${shown}\n(renamed, no changes)`;
+      if (size + text.length <= MAX_OUT) {
+        size += text.length;
+        parts.push(text);
+      } else {
+        listed.push(`${was} → ${shown} (renamed, no changes)`);
+      }
+      continue;
+    }
     const before = await content(repo, c.before);
     const after = await content(repo, c.after);
     if (before === undefined || after === undefined) {
@@ -942,6 +966,13 @@ async function diff(repo, { from, to, path }) {
     return { label: `Diffed uncommitted changes${where}`, result };
   }
   if (!from) throw new Error('give from as well as to');
+  if (from.includes('...')) throw new Error('three-dot ranges aren\'t supported: give from and to');
+  // "a..b", as git_log takes it: from a to b (either side empty is HEAD).
+  if (!to && from.includes('..')) {
+    [from, to] = from.split('..');
+    from ||= 'HEAD';
+    to ||= 'HEAD';
+  }
 
   // ---- one commit ----
   const a = await readCommit(repo, await revision(repo, from));
@@ -954,9 +985,12 @@ async function diff(repo, { from, to, path }) {
       .map((l) => `    ${l}`)
       .join('\n');
     const head = `commit ${a.sha}\nAuthor: ${a.author}\nDate:   ${date(a, true)}\n\n${message}\n\n`;
+    // A merge is shown against its first parent only, so it's said: the other side brought in more.
+    let what = `changes in this commit${where}`;
+    if (a.parents.length > 1) what = `changes in this merge against its first parent (${parent.sha.slice(0, 7)})${where}`;
     return {
       label: `Diffed ${from}${where}`,
-      result: head + await describe(repo, changes, `changes in this commit${where}`),
+      result: head + await describe(repo, changes, what),
     };
   }
 

@@ -63,6 +63,10 @@ function makeRepo() {
   run(work, 'add', '.');
   run(work, 'commit', '-m', 'Local change two');
   put(work, 'art/logo.bin', 'real art\n');
+  // A merge commit on a branch of its own, so main's history stays as it is.
+  run(work, 'branch', 'merged', run(work, 'commit-tree', 'main^{tree}', '-p', 'main', '-p', 'origin/main', '-m', 'Merge upstream').trim());
+  // A file moved without changes.
+  run(work, 'mv', 'src/app.js', 'src/main.js');
   // A submodule (a commit of another repository, here added straight to the index) with a file inside.
   run(work, 'update-index', '--add', '--cacheinfo', `160000,${run(work, 'rev-parse', 'HEAD').trim()},lib`);
   put(work, 'lib/inner.txt', 'inside the submodule\n');
@@ -170,6 +174,9 @@ export default async function ({ browser, site, mock, check }) {
   check('uncommitted changes include edits, deletions, staged and new files', work.includes('+More words.') && work.includes('--- a/work/deploy/route.yaml\n+++ /dev/null') && work.includes('+++ b/work/staged.txt') && work.includes('+++ b/work/new.txt'));
   check('a file too big for one answer shows its start, cut off with a note', work.includes('+++ b/work/zz/big.txt\n') && work.includes('+big line 1 with some words\n') && work.includes("… (cut off: this file's diff is") && !work.includes('big line 2000 '));
   check('the list of files not shown is capped', work.includes('Not shown:\nwork/zz/s-01.txt (+1 −0, not shown: ask with path)') && work.includes('\n…and 10 more\n\nNot compared:\n') && work.split('\n').filter((l) => l.startsWith('work/zz/s-')).length === 50);
+  check('a moved file shows as one rename', work.includes('--- a/work/src/app.js\n+++ b/work/src/main.js\n(renamed, no changes)') && !work.includes('+console.log'));
+  check('git_diff takes a range like git_log', (await tool('git_diff', { from: 'v1.0..main' })).result === (await tool('git_diff', { from: 'v1.0', to: 'main' })).result);
+  check('a merge says it is shown against its first parent', (await tool('git_diff', { from: 'merged' })).result.includes('No changes in this merge against its first parent ('));
   check('a Git LFS file and a submodule are named as not compared', work.endsWith('Not compared:\nwork/art/logo.bin (a Git LFS file: slop sees only its pointer, so it isn\'t compared)\nwork/lib (a submodule; slop doesn\'t look inside)'));
   check("a submodule's files aren't listed as new", !work.includes('inner.txt'));
   check('a file outside a sparse checkout is not shown as deleted', !work.includes('notes.txt'));
