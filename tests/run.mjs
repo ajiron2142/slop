@@ -17,7 +17,6 @@ import paste from './suites/paste.mjs'; // paste
 import patch from './suites/patch.mjs'; // patch
 import activity from './suites/activity.mjs'; // activity
 import flow from './suites/flow.mjs'; // flow
-import sandbox from './suites/sandbox.mjs'; // sandbox
 import viewer from './suites/viewer.mjs'; // viewer
 import signin from './suites/signin.mjs'; // sign-in
 import titles from './suites/titles.mjs'; // titles
@@ -36,7 +35,6 @@ const SUITES = {
   patch, // patch
   activity, // activity
   flow, // flow
-  sandbox, // sandbox
   viewer, // viewer
   config,
   signin, // sign-in

@@ -8,8 +8,7 @@ import { copyReply, copySelection } from '../copy.js';
 // and handles the Copy (code and whole reply), Retry and Stats buttons. `activity(msg)` gives a reply's
 // activity line, shown in place of its "Read …" summary. `codeBlock(lang, text, n, msg)` (the n-th block in that
 // language, in the reply msg) lets an add-on show a
-// finished reply's code block its own way: { node } replaces it, { note } goes under it. `extra(msg)`
-// gives a node to show under a reply's text, and `copyText(msg)` what its Copy button copies.
+// finished reply's code block its own way: { node } replaces it, { note } goes under it.
 // `mine(msg)` gives a node to show under one of your messages. While a reply is being written the pane
 // has the class "replying".
 
@@ -39,8 +38,6 @@ const MIN_PHASE = 72;
 
 let blockHook = () => null; // patch
 let mineHook = () => null; // edit
-let extraHook = () => null; // sandbox
-let copyHook = (m) => m.content; // sandbox
 
 // One section of the card, under a thin line: its name on the left, a summary on the right, then what it shows.
 function statsSection(name, summary, ...body) {
@@ -267,9 +264,6 @@ function messageNode(msg, streaming, openStats, act) {
   const body = el('div', 'body');
   fillBody(body, msg, streaming);
   node.append(body);
-  let more = null; // sandbox
-  if (msg.role === 'assistant') more = extraHook(msg); // sandbox
-  if (more) node.append(more);
   let own = null; // edit
   if (msg.role === 'user') own = mineHook(msg); // edit
   if (own) node.append(own);
@@ -314,16 +308,14 @@ function messageNode(msg, streaming, openStats, act) {
   // ---- reply actions ----
   // Under a finished reply, on the right so they don't read as part of it: Stats (when detailed
   // stats are on), then Copy (when there's something to copy). The Stats card opens above them.
-  let copyText = ''; // sandbox
-  if (msg.role === 'assistant' && !streaming) copyText = copyHook(msg); // sandbox
-  if (msg.role === 'assistant' && !streaming && (copyText || msg.stats)) {
+  if (msg.role === 'assistant' && !streaming && (msg.content || msg.stats)) {
     const actions = el('div', 'reply-actions');
     let stats = [];
     if (openStats && msg.stats) {
       stats = statsNodes(msg.stats, openStats.has(String(msg.ts)));
     }
     if (stats.length) actions.append(stats[0]);
-    if (copyText) actions.append(copyButton(copyText));
+    if (msg.content) actions.append(copyButton(msg.content));
     node.append(...stats.slice(1), actions);
   }
   if (msg.role === 'error') {
@@ -338,14 +330,10 @@ export function createMessages(pane, {
   onRetry,
   activity = () => null, // activity
   codeBlock = () => null, // patch
-  extra = () => null, // sandbox
-  copyText = (m) => m.content, // sandbox
   mine = () => null, // edit
 }) {
   blockHook = codeBlock; // patch
   mineHook = mine; // edit
-  extraHook = extra; // sandbox
-  copyHook = copyText; // sandbox
   let stick = true;
   // Replies whose Stats card is open, by timestamp.
   const openStats = new Set();
@@ -361,7 +349,6 @@ export function createMessages(pane, {
       Boolean(m.waiting),
       m.content.length,
       m.tools?.length ?? 0,
-      m.pictures?.length ?? 0, // sandbox: pictures
       Boolean(m.stats),
       showStats,
       Boolean(act),

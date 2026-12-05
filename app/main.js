@@ -23,7 +23,7 @@ import { createPicker } from './components/picker.js';
 import { createSettings } from './components/settings.js';
 import { loadConfig, defaultsFrom } from './config.js';
 import { createMeter } from './components/meter.js';
-import { PASTE_TOOLS, hasPastes, isPasteTool, runPasteTool, pasteText } from './paste/paste.js'; // paste
+import { PASTE_TOOLS, hasPastes, isPasteTool, runPasteTool } from './paste/paste.js'; // paste
 import { createViewer } from './viewer/viewer.js'; // viewer
 import { createAuth, renderSignIn } from './oidc.js'; // sign-in
 import { autoTitle } from './titles/titles.js'; // titles
@@ -42,13 +42,6 @@ import { // git
   refreshGit, // git
   gitStatusOf, // git
 } from './git/git.js'; // git
-import { // sandbox
-  SANDBOX_TOOLS, // sandbox
-  isSandboxTool, // sandbox
-  runSandboxTool, // sandbox
-  picturesNode, // sandbox
-  replyMarkdown, // sandbox
-} from './sandbox/sandbox.js'; // sandbox
 import { editNode } from './edit/edit.js'; // edit
 
 const state = {
@@ -69,10 +62,8 @@ const state = {
   // Folder connected before a new chat's first message.
   draftFolder: null,
   draftGitlab: null, // gitlab: project connected before a new chat's first message
-  draftSandbox: false, // sandbox: turned on before a new chat's first message
   draftM365: false, // m365: turned on before a new chat's first message
   draftMcp: [], // mcp: servers turned on before a new chat's first message
-  sandboxRunning: null, // sandbox: the chat whose code is running now
   // { chat, msg, controller, toolsRunning, notes }
   streaming: null,
   auth: null, // sign-in, when config.json sets it up
@@ -167,25 +158,6 @@ const showDraft = () => composer.setText(drafts[draftKey()] ?? '');
 
 // ---- what's on for this chat ----
 
-// sandbox: on per chat (or for the next new one), saved with the chat.
-const sandboxOn = () => {
-  if (state.active) {
-    return Boolean(state.active.meta.sandbox);
-  }
-  return Boolean(state.draftSandbox);
-};
-const drawSandbox = () => {
-  let look = false;
-  if (sandboxOn()) {
-    if (state.sandboxRunning && state.sandboxRunning === state.active) {
-      look = 'running';
-    } else {
-      look = 'on';
-    }
-  }
-  composer.setSandbox(look);
-};
-
 // m365: on per chat (or for the next new one), saved with the chat.
 const m365On = () => {
   if (state.active) {
@@ -244,7 +216,6 @@ function render(options) {
     } // gitlab
   } // gitlab
   composer.setGitlab(gitlabProject); // gitlab
-  drawSandbox(); // sandbox
   composer.setM365(m365.connected() && m365On()); // m365
   composer.setMcp(mcp.chips(mcpKeys())); // mcp
 }
@@ -356,32 +327,6 @@ function unreadable(call) {
   }
 }
 
-// sandbox: the text files and pastes attached in this chat, oldest first, for the code to use as is.
-// A paste is named "paste <id>", the id the model sees; one gone after a reload is left out.
-const attachedTexts = (messages) => messages
-  .flatMap((m) => m.files ?? [])
-  .flatMap((f) => {
-    if (f.kind === 'text') return [{ name: f.name, text: f.text }];
-    if (f.kind === 'paste' && pasteText(f.id) != null) { // paste
-      return [{ name: `paste ${f.id}`, text: pasteText(f.id) }]; // paste
-    } // paste
-    return [];
-  });
-
-// sandbox: runs the model's code; the chip's box peeks out meanwhile.
-async function runCode(chat, args) {
-  state.sandboxRunning = chat;
-  // Runs in one round go at once; it's still until the last ends.
-  state.sandboxRuns = (state.sandboxRuns ?? 0) + 1;
-  drawSandbox();
-  try {
-    return await runSandboxTool(args, { files: attachedTexts(chat.messages) });
-  } finally {
-    if (--state.sandboxRuns === 0) state.sandboxRunning = null;
-    drawSandbox();
-  }
-}
-
 // ---- chat titles ----
 
 // titles: once per chat, after its first finished reply; the first-message title stays if it fails.
@@ -469,18 +414,16 @@ async function complete(chat, carried = null) {
     if (gitlab.connected()) { // gitlab
       project = chat.meta.gitlab; // gitlab
     } // gitlab
-    const sandbox = Boolean(chat.meta.sandbox); // sandbox
     const microsoft = m365.connected() && Boolean(chat.meta.m365); // m365
     const servers = mcp.keys(chat.meta.mcp); // mcp: the chat's servers that are still connected
     // Tools only for what this chat has: a folder, a git repo, a GitLab project, Microsoft 365, a paste still
-    // in memory, the sandbox, MCP servers.
+    // in memory, MCP servers.
     const offered = [];
     if (folder) offered.push(...FOLDER_TOOLS);
     if (repo) offered.push(...GIT_TOOLS); // git
     if (project) offered.push(...GITLAB_TOOLS); // gitlab
     if (microsoft) offered.push(...m365.tools()); // m365
     if (hasPastes(chat.messages)) offered.push(...PASTE_TOOLS); // paste
-    if (sandbox) offered.push(...SANDBOX_TOOLS); // sandbox
     offered.push(...mcp.tools(servers)); // mcp
     if (offered.length) tools = offered;
     const names = (list) => list.map((t) => t.function.name); // flow: which place each tool reaches
@@ -507,12 +450,6 @@ async function complete(chat, carried = null) {
         name: 'Pastes in this chat', // flow, paste
         tools: names(PASTE_TOOLS), // flow, paste
       }, // flow, paste
-      sandbox && { // flow, sandbox
-        id: 'sandbox', // flow, sandbox
-        kind: 'Sandbox', // flow, sandbox
-        name: 'JavaScript, offline', // flow, sandbox
-        tools: names(SANDBOX_TOOLS), // flow, sandbox
-      }, // flow, sandbox
       ...mcp.places(servers), // flow, mcp
     ].filter(Boolean)); // flow
 
@@ -637,8 +574,6 @@ async function complete(chat, carried = null) {
           run = refused;
         } else if (isPasteTool(name)) { // paste
           run = await runPasteTool(name, call.function.arguments, chat.messages); // paste
-        } else if (isSandboxTool(name)) { // sandbox
-          run = await runCode(chat, call.function.arguments); // sandbox
         } else if (isGitTool(name)) { // git
           run = await runGitTool(folder, name, call.function.arguments); // git
         } else if (isGitlabTool(name)) { // gitlab
@@ -655,8 +590,7 @@ async function complete(chat, carried = null) {
       }));
       state.streaming.toolsRunning = false;
       toolCalls.forEach((call, i) => {
-        const { label, result, pictures } = done[i];
-        if (pictures?.length) (msg.pictures ??= []).push(...pictures); // sandbox
+        const { label, result } = done[i];
         (msg.tools ??= []).push(label);
         history.push({ role: 'tool', tool_call_id: call.id, content: result });
       });
@@ -822,7 +756,6 @@ function send({ text, files }) {
         created: now,
         updated: now,
         ...(state.draftGitlab && { gitlab: state.draftGitlab }), // gitlab
-        ...(state.draftSandbox && { sandbox: true }), // sandbox
         ...(state.draftM365 && { m365: true }), // m365
         ...(state.draftMcp.length && { mcp: state.draftMcp }), // mcp
       },
@@ -835,7 +768,6 @@ function send({ text, files }) {
     }
     state.draftFolder = null;
     state.draftGitlab = null; // gitlab
-    state.draftSandbox = false; // sandbox
     state.draftM365 = false; // m365
     state.draftMcp = []; // mcp
   }
@@ -994,15 +926,6 @@ async function setGitlabProject(project) {
   composer.focus();
 }
 
-// sandbox: on per chat (or for the next new one), saved with the chat.
-async function setSandbox(on) {
-  if (!state.active) state.draftSandbox = on;
-  else if (on) state.active.meta.sandbox = true;
-  else delete state.active.meta.sandbox;
-  drawSandbox();
-  if (state.active) await store.saveMeta(state.active.meta);
-}
-
 // m365: on per chat (or for the next new one), saved with the chat.
 async function setM365(on) {
   if (!state.active) state.draftM365 = on;
@@ -1091,8 +1014,6 @@ const messages = createMessages($('messages'), {
   onRetry: retry,
   activity: (m) => activity.node(state.active?.meta.id, m), // activity
   codeBlock: (lang, text) => patchBlock(lang, text), // patch
-  extra: picturesNode, // sandbox
-  copyText: replyMarkdown, // sandbox
   mine: (m) => editNode(m, editMessage), // edit
 });
 
@@ -1131,7 +1052,6 @@ const composer = createComposer({
     const project = current && await gitlab.pickBranch(current, chipEl); // gitlab
     if (project) setGitlabProject(project); // gitlab
   }, // gitlab
-  onToggleSandbox: () => setSandbox(!sandboxOn()), // sandbox
   onToggleM365: () => setM365(!m365On()), // m365
   onToggleMcp: (key) => toggleMcp(key), // mcp
   onSend: send,
@@ -1195,7 +1115,6 @@ const settings = createSettings({
     mcp.draw(); // mcp: no servers left
     state.active = null;
     state.draftFolder = null;
-    state.draftSandbox = false; // sandbox
     state.draftM365 = false; // m365
     state.draftMcp = []; // mcp
     applyTheme('');
@@ -1238,7 +1157,6 @@ $('new-chat').addEventListener('click', () => {
   state.active = null;
   state.draftFolder = null;
   state.draftGitlab = null; // gitlab
-  state.draftSandbox = false; // sandbox
   state.draftM365 = false; // m365
   state.draftMcp = []; // mcp
   sidebar.close();

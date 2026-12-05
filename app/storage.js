@@ -131,9 +131,9 @@ const isMessage = (m) =>
   m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string';
 
 // What Import restores, and nothing else. Chat: id, title, created, updated, titled. Message: role,
-// content, ts, files (images, text files, paste chips) and pictures. Each is optional, anything not
+// content, ts, files (images, text files, paste chips). Each is optional, anything not
 // listed is left out, and a field in the wrong form is left out on its own. Not restored: stats, tool
-// summaries, a chat's sandbox switch or GitLab project; a paste's text is never in an export.
+// summaries, a chat's GitLab project; a paste's text is never in an export.
 const isFile = (f) =>
   f && typeof f.name === 'string' &&
   ((f.kind === 'image' && typeof f.dataUrl === 'string' && f.dataUrl.startsWith('data:image/')) ||
@@ -146,13 +146,6 @@ const cleanFiles = (files) =>
     if (kind === 'paste') return { kind, id, lines, name };
     return { kind, name, text };
   });
-
-// The same size limit the sandbox puts on a picture.
-const MAX_PICTURE = 200 * 1024;
-const isPicture = (x) =>
-  typeof x === 'string' &&
-  /^\s*<svg[\s>]/.test(x) &&
-  new TextEncoder().encode(x).length <= MAX_PICTURE;
 
 export async function importData(data) {
   if (data?.version !== 1 || !Array.isArray(data.chats)) {
@@ -167,12 +160,11 @@ export async function importData(data) {
       skipped++;
       continue;
     }
-    const messages = chat.messages.filter(isMessage).map(({ role, content, ts, files, pictures }) => ({
+    const messages = chat.messages.filter(isMessage).map(({ role, content, ts, files }) => ({
       role,
       content,
       ts: Number(ts) || 0,
       ...(Array.isArray(files) && { files: cleanFiles(files) }),
-      ...(Array.isArray(pictures) && pictures.some(isPicture) && { pictures: pictures.filter(isPicture) }),
     }));
     const meta = {
       id: m.id,

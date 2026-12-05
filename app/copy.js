@@ -1,10 +1,8 @@
 import { renderMarkdown } from './markdown.js';
-import { drawOnWhite } from './picture.js';
 
 // Copies a reply in two formats at once: formatted HTML, which Teams, Outlook and Word paste,
 // and the markdown as plain text for everything else. The HTML gets plain inline styles (the
-// kind Outlook understands), so it pastes in neutral colours whatever theme is on screen. SVG images
-// become PNG in the HTML, since Outlook blocks SVG ones; the markdown keeps them as SVG.
+// kind Outlook understands), so it pastes in neutral colours whatever theme is on screen.
 const MONO = 'font-family:Consolas,Menlo,monospace';
 const STYLES = {
   code: `${MONO};font-size:90%;background:#f2f2f2;padding:1px 4px;border-radius:3px`,
@@ -53,18 +51,8 @@ function styledHtml(root) {
   return out.join('');
 }
 
-// Swaps an SVG image for a PNG of it, shown at its own size. One that can't be drawn stays as it is.
-async function asPng(img) {
-  const drawn = await drawOnWhite(img.getAttribute('src'));
-  if (!drawn) return;
-  img.setAttribute('src', drawn.canvas.toDataURL('image/png'));
-  img.setAttribute('width', String(drawn.w));
-  img.setAttribute('height', String(drawn.h));
-}
-
-export async function replyHtml(markdown) {
+export function replyHtml(markdown) {
   const doc = new DOMParser().parseFromString(renderMarkdown(markdown), 'text/html');
-  for (const img of doc.body.querySelectorAll('img[src^="data:image/svg+xml"]')) await asPng(img);
   return styledHtml(doc.body);
 }
 
@@ -77,7 +65,7 @@ export function copySelection(e) {
   // In a document of its own that is never shown.
   const box = new DOMParser().parseFromString('<div></div>', 'text/html').body.firstChild;
   for (let i = 0; i < sel.rangeCount; i++) box.append(sel.getRangeAt(i).cloneContents());
-  for (const node of box.querySelectorAll('button, [hidden], .code-head, .picture-head')) node.remove();
+  for (const node of box.querySelectorAll('button, [hidden], .code-head')) node.remove();
   for (const node of box.querySelectorAll('*')) {
     node.removeAttribute('class');
     node.removeAttribute('style');
@@ -90,9 +78,8 @@ export function copySelection(e) {
 export async function copyReply(markdown) {
   const { clipboard } = navigator;
   try {
-    // The HTML is given as a promise, so the copy still counts as part of the click while pictures are drawn.
     await clipboard.write([new ClipboardItem({
-      'text/html': replyHtml(markdown).then((html) => new Blob([html], { type: 'text/html' })),
+      'text/html': new Blob([replyHtml(markdown)], { type: 'text/html' }),
       'text/plain': new Blob([markdown], { type: 'text/plain' }),
     })]);
   } catch {

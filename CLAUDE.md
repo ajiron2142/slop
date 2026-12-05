@@ -15,9 +15,6 @@ A lean, static chat UI for a LiteLLM proxy. These are the musts. Read them befor
 ## Why it's like this
 
 - Tools go to the model only in chats that turn something on, so plain chats work with models that can't use tools.
-- The sandbox runs code in its own page, in a sandboxed frame with no same-origin access, so nothing it runs can reach slop, the network or storage.
-- Pictures are drawn for white in every theme, so a shared picture looks the same everywhere.
-- Copy reply keeps pictures as markdown image references to data URLs: raw SVG pasted into markdown breaks in common renderers.
 
 ## How code is written
 
@@ -62,5 +59,5 @@ A small linter checks three of these by machine: no ternaries, lines under 120 c
 - **Tests stay on Node and Playwright.** New checks come only from real flows and real bugs.
 - **Speed claims use numbers:** `npm run bench` before and after.
 - **Tests are Legos too.** Each feature's checks live in its own suite, `tests/suites/<feature>.mjs`, named like its folder and never inside `app/`, so tests never ship. It is removed along with the feature; a core suite never touches an add-on, while an add-on's suite may rely on the core.
-- **Check rules, not looks.** A check earns its place when it guards a rule or behaviour we'd hate to lose (paths outside the folder are refused, pictures never go back to the model). Avoid pinning details that may change on purpose; keep timing limits generous so they don't flake. Extra checks in an existing scenario are nearly free; a new scenario (reload, connect, wait for a reply) costs seconds per run.
+- **Check rules, not looks.** A check earns its place when it guards a rule or behaviour we'd hate to lose (paths outside the folder are refused, a paste's text never goes into an export). Avoid pinning details that may change on purpose; keep timing limits generous so they don't flake. Extra checks in an existing scenario are nearly free; a new scenario (reload, connect, wait for a reply) costs seconds per run.
 - Look at the real UI (screenshots at desktop size) after visual changes, in more than one theme.

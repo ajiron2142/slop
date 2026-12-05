@@ -1,7 +1,7 @@
 // MCP servers, read-only (optional add-on). Each person connects any web MCP server (one that speaks
 // MCP's "Streamable HTTP": JSON-RPC over plain HTTP POST, answered as JSON or as server-sent events)
 // in Settings, with its address and, if it needs one, a token. Nothing in here knows about any
-// particular server. Then each server has its own switch in the + menu, per chat, like the sandbox,
+// particular server. Then each server has its own switch in the + menu, per chat, like Microsoft 365,
 // and a chat with it on gets that server's read-only tools.
 //
 // Rules, all fixed:

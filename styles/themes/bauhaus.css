@@ -85,9 +85,6 @@
 .theme-bauhaus .stats-time .stats-part .stats-seg, .theme-bauhaus .stats-card .stats-tokens span, .theme-bauhaus .stats-legend span::before { border-radius: 0; }
 .theme-bauhaus .stats-sec { border-top: 2px solid var(--ink); }
 
-/* Pictures' paper (picture.css): its own page colour. */
-.theme-bauhaus { --paper: var(--bg); }
-
 /* The × on an attached file and on a chat stays a plain black mark, with nothing drawn behind it. */
 .theme-bauhaus .tray-remove:hover,
 .theme-bauhaus .chat-delete:hover { color: var(--ink); background: none; }

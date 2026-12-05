@@ -29,7 +29,6 @@
   --code-comment: #6e7781;
   --add: #2e9a4f; /* added and removed lines, new and deleted files */
   --del: #c4302b;
-  --paper: #ffffff; /* under pictures: always light, since they're drawn for white */
   --time-wait: #d4d4d8; /* the Stats card's time breakdown */
   --time-think: #a1a1aa;
   --time-tools: #c08a3e;
@@ -118,7 +117,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 
 /* Chosen or on, one look everywhere: the row is tinted, like the chat you're in, and the name semibold.
-   The chosen model and theme, the GitLab branch in use, the Sandbox while it's on. Wrap the name in
+   The chosen model and theme, the GitLab branch in use, Microsoft 365 while it's on. Wrap the name in
    .mark; it's marked when its parent is [aria-selected="true"], [aria-checked="true"] or .chosen. */
 :root {
   --ink-time: 0.2s; /* grey to ink, where something turns on */

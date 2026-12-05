@@ -27,7 +27,7 @@ export default [
   },
   {
     // Plain scripts, not modules: their top-level names are shared with other scripts on the page.
-    files: ['app/boot.js', 'app/sandbox/helpers.js', 'app/sandbox/runner.js'],
+    files: ['app/boot.js'],
     languageOptions: {
       sourceType: 'script',
     },

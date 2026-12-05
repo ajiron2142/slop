@@ -1,5 +1,5 @@
 /* MCP servers (optional add-on): their part of Settings, a switch per server in the + menu, and the chip.
-   A switch looks like the sandbox's: off, the row's word and icon are grey; on, they turn ink, and the
+   A switch looks like Microsoft 365's: off, the row's word and icon are grey; on, they turn ink, and the
    word is marked like any choice (.mark, base.css). */
 .mcp-settings { display: grid; gap: 10px; margin: 6px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .mcp-settings:empty { display: none; }
