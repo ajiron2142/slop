@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.56.1-noble # the browser the tests expect, already installed
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.head_ref }} # the pull request's own branch, so the copy can be pushed to it
       - run: npm ci --ignore-scripts # copying files needs no install scripts, so a new package's never run
