@@ -12,7 +12,6 @@ export const miniSupported = 'documentPictureInPicture' in window;
 
 export function createMini({ button, chat, panel, sidebar }) {
   let win = null;
-  const observer = new MutationObserver(() => syncTheme());
 
   // What the tab shows while the chat is away.
   const home = el('div', 'mini-home themed');
@@ -22,6 +21,7 @@ export function createMini({ button, chat, panel, sidebar }) {
   home.append(el('p', '', 'The chat is in the floating window.'), back);
 
   // The chat keeps the tab's theme, including changes made in Settings while it's away.
+  // Called when the window opens and whenever the tab's theme changes.
   function syncTheme() {
     const theme = [...sidebar.classList].find((c) => c.startsWith('theme-'));
     for (const node of [chat, panel, home]) {
@@ -32,30 +32,33 @@ export function createMini({ button, chat, panel, sidebar }) {
       link.media = document.querySelector(`link[data-theme="${link.dataset.theme}"]`)?.media ?? 'not all';
     }
   }
+  const observer = new MutationObserver(() => syncTheme());
 
   async function open() {
     win = await documentPictureInPicture.requestWindow({ width: 420, height: 640 });
-    for (const link of document.querySelectorAll('link[rel="stylesheet"]')) win.document.head.append(link.cloneNode());
+    for (const link of document.querySelectorAll('link[rel="stylesheet"]')) {
+      win.document.head.append(link.cloneNode());
+    }
     win.document.title = document.title;
     win.document.body.className = 'mini';
     chat.before(home);
     win.document.body.append(chat, panel);
     syncTheme();
     observer.observe(sidebar, { attributes: true, attributeFilter: ['class'] });
-    win.addEventListener('pagehide', comeBack, { once: true });
+    win.addEventListener('pagehide', () => {
+      observer.disconnect();
+      home.replaceWith(chat);
+      chat.after(panel);
+      win = null;
+    }, { once: true });
     chat.querySelector('textarea')?.focus();
-  }
-
-  function comeBack() {
-    observer.disconnect();
-    home.replaceWith(chat);
-    chat.after(panel);
-    win = null;
   }
 
   // In the floating window the browser's own "back to tab" button takes you back, so ours is hidden there.
   button.setAttribute('aria-label', 'Pop out into a floating window');
   button.title = 'Pop out into a floating window';
   button.hidden = false;
-  button.addEventListener('click', () => { if (!win) open().catch(() => { win = null; }); });
+  button.addEventListener('click', () => {
+    if (!win) open().catch(() => { win = null; });
+  });
 }
