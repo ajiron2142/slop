@@ -1,6 +1,6 @@
 // Image viewer (optional add-on): clicking an image in the chat or above the message box shows it
 // large; Esc or a click anywhere closes it.
-import { openApp, send } from '../helpers.mjs';
+import { openApp, send, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
@@ -12,8 +12,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('.tray-chip img');
   check('an image waiting above the message box opens large', await open());
   await p.keyboard.press('Escape');
-  await p.waitForTimeout(100);
-  check('Esc closes it', !(await open()) && !(await p.$('dialog.viewer')));
+  check('Esc closes it', await until(async () => !(await open()) && !(await p.$('dialog.viewer'))));
 
   await send(p, 'echo look');
   await p.click('.msg.user .file-thumb');
