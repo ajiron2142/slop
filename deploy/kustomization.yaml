@@ -1,0 +1,7 @@
+# slop on OpenShift, deployed by hand: see "OpenShift" in the README.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml
+  - route.yaml

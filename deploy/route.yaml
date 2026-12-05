@@ -1,0 +1,16 @@
+# The public address. OpenShift picks the host name and its certificate; plain http redirects to https.
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: slop
+  labels:
+    app: slop
+spec:
+  to:
+    kind: Service
+    name: slop
+  port:
+    targetPort: 8080
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

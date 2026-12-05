@@ -1,0 +1,7 @@
+# Once a week, Dependabot opens a pull request when a newer nginx image is out for deploy/.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule:
+      interval: weekly

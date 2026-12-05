@@ -1,0 +1,69 @@
+# One nginx pod serving slop's files at a pinned commit. No image is built: a first container
+# downloads that commit from GitHub, and nginx serves it. OpenShift picks the user ID (nginx-unprivileged
+# runs as any user), so no securityContext is needed.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: slop
+  labels:
+    app: slop
+spec:
+  selector:
+    matchLabels:
+      app: slop
+  template:
+    metadata:
+      labels:
+        app: slop
+    spec:
+      initContainers:
+        - name: download
+          image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+          env:
+            # The slop version to serve: a full commit ID from main. Changing it rolls out new pods.
+            - name: SLOP_COMMIT
+              value: bda5ce9c5bf9a5633795b4ff2c0a1893f4daef58
+          # Only the app's own files are copied, the same set as the Dockerfile. codeload.github.com is
+          # where GitHub's download links lead, so it's the one host the pod needs to reach.
+          command:
+            - sh
+            - -c
+            - |
+              set -euo pipefail
+              cd /tmp
+              wget -qO- "https://codeload.github.com/ajiron2142/slop/tar.gz/$SLOP_COMMIT" | tar xz
+              cd slop-*
+              cp -r index.html app styles fonts vendor /html/
+              cp nginx.conf /conf/default.conf
+          volumeMounts:
+            - name: html
+              mountPath: /html
+            - name: conf
+              mountPath: /conf
+      containers:
+        - name: nginx
+          # Keep the same image as the download container (Dependabot updates both).
+          image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html
+            - name: conf
+              mountPath: /etc/nginx/conf.d
+            - name: config
+              mountPath: /usr/share/nginx/html/config.json
+              subPath: config.json
+      volumes:
+        - name: html
+          emptyDir: {}
+        - name: conf
+          emptyDir: {}
+        # Made by hand from your own config.json (see the README), so it never goes into the repo.
+        - name: config
+          configMap:
+            name: slop-config
