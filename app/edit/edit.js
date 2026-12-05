@@ -17,38 +17,56 @@ export function editNode(msg, onSave) {
   button.type = 'button';
   button.innerHTML = EDIT_ICON;
   button.append('Edit');
-  button.addEventListener('click', () => open(button.closest('.msg'), msg, onSave));
+  button.addEventListener('click', () => {
+    const node = button.closest('.msg');
+    const body = node.querySelector('.body');
+    const box = el('textarea', 'edit-box');
+    box.value = msg.content;
+    box.setAttribute('aria-label', 'Edit your message');
+    const cancel = el('button', 'btn', 'Cancel');
+    const save = el('button', 'btn primary', 'Save');
+    cancel.type = 'button';
+    save.type = 'button';
+    const editor = el('div', 'editor');
+    const buttons = el('div', 'edit-buttons');
+    buttons.append(cancel, save);
+    editor.append(box, buttons);
+    // A message needs words or an attachment, like any message.
+    const empty = () => !box.value.trim() && !msg.files?.length;
+    // Named: on every input, and once when the box opens.
+    const fit = () => {
+      box.style.height = 'auto';
+      box.style.height = `${Math.min(box.scrollHeight + box.offsetHeight - box.clientHeight, 300)}px`;
+      save.disabled = empty();
+    };
+    // Named: Cancel, Esc, and a save that went through.
+    const close = () => {
+      editor.replaceWith(body);
+      node.classList.remove('editing');
+    };
+    // Named: Save and Enter.
+    const done = () => {
+      if (!empty() && onSave(msg, box.value.trim()) !== false) close();
+    };
+    cancel.addEventListener('click', close);
+    save.addEventListener('click', done);
+    box.addEventListener('input', fit);
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        done();
+      }
+    });
+    body.replaceWith(editor);
+    node.classList.add('editing');
+    fit();
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  });
   row.append(button);
   return row;
-}
-
-function open(node, msg, onSave) {
-  const body = node.querySelector('.body');
-  const box = el('textarea', 'edit-box');
-  box.value = msg.content;
-  box.setAttribute('aria-label', 'Edit your message');
-  const cancel = el('button', 'btn', 'Cancel');
-  const save = el('button', 'btn primary', 'Save');
-  cancel.type = save.type = 'button';
-  const editor = el('div', 'editor');
-  const buttons = el('div', 'edit-buttons');
-  buttons.append(cancel, save);
-  editor.append(box, buttons);
-  // A message needs words or an attachment, like any message.
-  const empty = () => !box.value.trim() && !msg.files?.length;
-  const fit = () => { box.style.height = 'auto'; box.style.height = `${Math.min(box.scrollHeight + box.offsetHeight - box.clientHeight, 300)}px`; save.disabled = empty(); };
-  const close = () => { editor.replaceWith(body); node.classList.remove('editing'); };
-  const done = () => { if (!empty() && onSave(msg, box.value.trim()) !== false) close(); };
-  cancel.addEventListener('click', close);
-  save.addEventListener('click', done);
-  box.addEventListener('input', fit);
-  box.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { e.preventDefault(); close(); }
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); done(); }
-  });
-  body.replaceWith(editor);
-  node.classList.add('editing');
-  fit();
-  box.focus();
-  box.setSelectionRange(box.value.length, box.value.length);
 }
