@@ -248,16 +248,6 @@ export function createActivity({ flow = null } = {}) { // flow
           s.open = !s.open;
         }
         draw(r);
-        // Opened: the chat scrolls just enough to show all of it, the tree too (its top first if it's taller).
-        if (row === head && r.open) {
-          let behavior;
-          if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            behavior = 'auto';
-          } else {
-            behavior = 'smooth';
-          }
-          node.scrollIntoView({ block: 'nearest', behavior });
-        }
       });
       replies.set(`${chatId}:${msg.ts}`, r);
       // One timer for all running replies, so their times count up; it stops once none is running.
