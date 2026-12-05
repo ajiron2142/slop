@@ -29,7 +29,7 @@
 
 import { el } from '../dom.js';
 import { MAX_LINES, MAX_CHARS, splitLines } from '../lines.js';
-import { openapiClient, specForm, ICON as API_ICON } from '../openapi.js'; // openapi
+import { openapiClient, specForm, ICON as API_ICON } from '../openapi/openapi.js'; // openapi
 
 const VERSION = '2025-11-25'; // the protocol version slop asks for
 const VERSIONS = ['2025-03-26', '2025-06-18', '2025-11-25']; // the ones it takes back: those with Streamable HTTP

@@ -22,12 +22,13 @@
 // - A result is the answer's text (JSON indented); the MCP add-on cuts it to one read. Answers over
 //   MAX_BYTES, and ones that aren't text, aren't shown.
 //
-// To remove it: delete this file and tests/suites/openapi.mjs, its lines in index.html, tests/run.mjs and
-// app/mcp/mcp.css, and in app/mcp/mcp.js the lines marked "openapi": delete the import and the
-// specs line (and "specs" from the line after it), and keep only the MCP half of each "kind === 'openapi'"
-// choice. The rest (what, `more`, hiddenNote's `write`) can stay: with no OpenAPI servers it changes nothing.
+// To remove it: delete app/openapi/ and tests/suites/openapi.mjs, and every line tagged "openapi"
+// (components/composer.js, app/mcp/mcp.css, index.html, tests/run.mjs). In app/mcp/mcp.js, delete the import
+// and the specs line (and "specs" from the line after it), and keep only the MCP half of each "kind ===
+// 'openapi'" choice. The rest (what, more, hiddenNote's write) can stay: with no OpenAPI servers it changes
+// nothing.
 
-import { el } from './dom.js';
+import { el } from '../dom.js';
 
 const WAIT = 30; // seconds per request
 const MAX_BYTES = 4 * 1024 * 1024; // per answer, the spec included

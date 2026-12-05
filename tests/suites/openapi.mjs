@@ -83,7 +83,7 @@ export default async function ({ browser, site, mock, check }) {
 
   // The rules on their own, straight from the module.
   const unit = await p.evaluate(async (spec) => {
-    const { specTools, callUrl } = await import('/app/openapi.js');
+    const { specTools, callUrl } = await import('/app/openapi/openapi.js');
     const { tools, ops } = specTools(spec);
     const dup = specTools({ paths: { '/a': { get: { operationId: 'same' } }, '/b': { get: { operationId: 'same' } } } }).tools.map((t) => t.name);
     let refused = '';
@@ -138,7 +138,7 @@ export default async function ({ browser, site, mock, check }) {
   for (const key of ['mcp1', 'mcp2', 'mcp3']) await p.click(`#attach-menu [data-action="mcp"][data-server="${key}"]`);
   const sw = '#attach-menu [data-server="mcp1"]';
   check('each API gets its switch, named by its title alone', (await p.textContent(sw)) === 'Things API');
-  const ICON = await p.evaluate(() => import('/app/openapi.js').then((m) => new DOMParser().parseFromString(m.ICON, 'text/html').querySelector('path').getAttribute('d')));
+  const ICON = await p.evaluate(() => import('/app/openapi/openapi.js').then((m) => new DOMParser().parseFromString(m.ICON, 'text/html').querySelector('path').getAttribute('d')));
   check('with the OpenAPI icon, not the MCP one', (await p.$eval(`${sw} svg`, (e) => e.querySelector('path').getAttribute('d'))) === ICON);
   await p.keyboard.press('Escape');
 
