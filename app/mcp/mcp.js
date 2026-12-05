@@ -23,13 +23,13 @@
 // Servers (address, token, the tools last listed) are stored with the other settings, like the API key;
 // a server's session lasts while the tab is open.
 //
-// To remove it: delete this file, styles/components/mcp.css and tests/suites/mcp.mjs, their lines in
-// index.html and tests/run.mjs (including the Settings slot and the menu slot), and the lines marked
-// "mcp" in main.js and composer.js, and the OpenAPI add-on (app/openapi.js), which rides on this one.
+// To remove it: first remove the OpenAPI add-on (app/openapi/), which rides on this one. Then delete app/mcp/
+// and tests/suites/mcp.mjs, and every line tagged "mcp" (main.js, components/composer.js, index.html with its
+// Settings and menu slots, tests/run.mjs).
 
-import { el } from './dom.js';
-import { MAX_LINES, MAX_CHARS, splitLines } from './lines.js';
-import { openapiClient, specForm, ICON as API_ICON } from './openapi.js'; // openapi
+import { el } from '../dom.js';
+import { MAX_LINES, MAX_CHARS, splitLines } from '../lines.js';
+import { openapiClient, specForm, ICON as API_ICON } from '../openapi.js'; // openapi
 
 const VERSION = '2025-11-25'; // the protocol version slop asks for
 const VERSIONS = ['2025-03-26', '2025-06-18', '2025-11-25']; // the ones it takes back: those with Streamable HTTP

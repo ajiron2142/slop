@@ -23,7 +23,7 @@
 //   MAX_BYTES, and ones that aren't text, aren't shown.
 //
 // To remove it: delete this file and tests/suites/openapi.mjs, its lines in index.html, tests/run.mjs and
-// styles/components/mcp.css, and in app/mcp.js the lines marked "openapi": delete the import and the
+// app/mcp/mcp.css, and in app/mcp/mcp.js the lines marked "openapi": delete the import and the
 // specs line (and "specs" from the line after it), and keep only the MCP half of each "kind === 'openapi'"
 // choice. The rest (what, `more`, hiddenNote's `write`) can stay: with no OpenAPI servers it changes nothing.
 
