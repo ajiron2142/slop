@@ -256,14 +256,14 @@ export default async function ({ browser, site, mock, check }) {
   // Themes and persistence.
   await p.click('#settings-btn');
   await p.click('#theme-picker .model');
-  await p.keyboard.type('mono');
+  await p.keyboard.type('linen');
   await p.keyboard.press('Enter');
-  check('theme applies to sidebar, chat and settings', await until(() => p.evaluate(() => [...document.querySelectorAll('.themed')].every((n) => n.classList.contains('theme-monokai')))));
+  check('theme applies to sidebar, chat and settings', await until(() => p.evaluate(() => [...document.querySelectorAll('.themed')].every((n) => n.classList.contains('theme-linen')))));
   await p.click('#close-settings');
   await send(p, 'echo a second message');
 
   // Bauhaus shows the open chat's name in the header; the other themes don't.
-  for (const theme of ['bauhaus', 'mono']) {
+  for (const theme of ['bauhaus', 'linen']) {
     await p.click('#settings-btn');
     await p.click('#theme-picker .model');
     await p.keyboard.type(theme);
@@ -275,7 +275,7 @@ export default async function ({ browser, site, mock, check }) {
       const nameShown = name === active && await p.isVisible('#chat-name') && !(await p.isVisible('.chat-word'));
       check('bauhaus: the header shows the open chat\'s name', nameShown);
     }
-    if (theme === 'mono') {
+    if (theme === 'linen') {
       check('leaving Bauhaus puts the plain header back', await p.isVisible('.chat-word') && !(await p.isVisible('#chat-name')));
     }
   }
@@ -285,7 +285,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.reload();
   await p.waitForSelector('#chat-list li[data-id]', { state: 'attached' });
   check('collapsed sidebar is remembered', await p.evaluate(() => document.getElementById('app').classList.contains('collapsed')));
-  check('theme and chats are remembered', await p.evaluate(() => document.getElementById('chat').classList.contains('theme-monokai')) && (await p.$$('#chat-list li[data-id]')).length === 2);
+  check('theme and chats are remembered', await p.evaluate(() => document.getElementById('chat').classList.contains('theme-linen')) && (await p.$$('#chat-list li[data-id]')).length === 2);
   check('and so is a chat\'s new name', (await p.textContent('#chat-list')).includes('Renamed chat'));
 
   // Phone layout.

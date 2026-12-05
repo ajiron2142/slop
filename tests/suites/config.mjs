@@ -49,10 +49,10 @@ export default async function ({ browser, site, mock, check }) {
   check('only your own changes are saved, not the defaults', s.systemPrompt === 'Be long.' && s.apiKey === 'sk-test' && !('baseUrl' in s) && !('theme' in s));
 
   // The deployment changes config.json: settings you didn't change follow it, yours stay.
-  config = { ...config, systemPrompt: 'Be kind.', theme: 'monokai' };
+  config = { ...config, systemPrompt: 'Be kind.', theme: 'bauhaus' };
   await p.reload();
   await p.waitForSelector('#model-picker .model:not([disabled])');
-  check('a changed default reaches you when you never changed that setting', await p.$eval('#settings', (d) => d.classList.contains('theme-monokai')));
+  check('a changed default reaches you when you never changed that setting', await p.$eval('#settings', (d) => d.classList.contains('theme-bauhaus')));
   await p.click('#settings-btn');
   check('your own value wins over a changed default', (await p.inputValue('#set-system')) === 'Be long.' && (await noteText(p, '#set-system')) === 'Reset to default');
 
