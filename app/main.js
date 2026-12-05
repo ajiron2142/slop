@@ -622,13 +622,7 @@ async function complete(chat, carried = null) {
       if (text) history.push({ role: 'assistant', content: text });
     } else {
       finish = null;
-      // A fact, not a guess about the cause: the server's own message comes first.
-      let hint = '';
-      if (tools && e.kind === 'http') {
-        hint = `\n\nThis request included tools (${tools.map((t) => t.function.name).join(', ')}). ` +
-          `If this model doesn't support tools, pick another model or disconnect the folder.`;
-      }
-      chat.messages.push({ role: 'error', content: e.message + hint });
+      chat.messages.push({ role: 'error', content: e.message });
     }
   }
 
