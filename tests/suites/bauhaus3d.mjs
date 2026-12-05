@@ -12,7 +12,8 @@ export default async function ({ browser, site, mock, check }) {
     await p.keyboard.type(name);
     await p.keyboard.press('Enter');
     await p.click('#close-settings');
-    await p.waitForTimeout(200);
+    // The theme is applied the moment it's picked; this waits for Settings to finish closing.
+    await p.waitForSelector('#settings', { state: 'hidden' });
   };
   await pickTheme('bauhaus 3d');
   check('Bauhaus 3D switches on only its own stylesheet', await p.evaluate(() => [...document.querySelectorAll('link[data-theme]')].filter((l) => l.media === 'all').map((l) => l.dataset.theme).join() === 'bauhaus3d'));
