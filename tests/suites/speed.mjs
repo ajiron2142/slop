@@ -96,7 +96,7 @@ async function quickStart({ browser, site, mock, check }) {
   check('a reply sent before the model info arrives still asks for the model\'s full output limit', mock.requests.at(-1).maxTokens === 8192);
 
   // A model saved last time that the proxy no longer lists: a message sent before the list arrives
-  // waits for it, and goes to a model that's still there.
+  // waits for it, and is refused with the reason instead of going to another model.
   await p.evaluate(async () => {
     const store = await import('./app/storage.js');
     const s = await store.loadSettings();
@@ -108,7 +108,7 @@ async function quickStart({ browser, site, mock, check }) {
   await p.fill('#input', 'echo quick');
   await p.press('#input', 'Enter');
   await idle(p);
-  check('a message sent before the list arrives waits for it, and never goes to a model the proxy dropped', mock.requests.at(-1).model !== 'gone-model' && (await p.textContent('#model-picker .model')) !== 'gone-model');
+  check('a model the proxy dropped is said plainly, and nothing is sent', (await p.textContent('.msg.error')).includes('"gone-model" isn\'t on LiteLLM\'s model list anymore') && !mock.requests.some((r) => r.text?.startsWith('echo quick')));
   await p.unroute(`${mock.url}/v1/models`);
   if (errors.length) console.log('    ', errors.join('\n     '));
   await context.close();

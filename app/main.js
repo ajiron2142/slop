@@ -256,7 +256,6 @@ async function refreshModels() {
     }
     if (run !== refreshing) return;
     state.models = models;
-    if (models.length && !models.includes(s.model)) s.model = models[0];
     showModels();
     render();
     await store.saveSettings(s);
@@ -369,6 +368,10 @@ async function complete(chat) {
     // Only waits right after the page loads: the chosen model still listed, its output limit known.
     await Promise.all([state.listReady, state.infoReady]);
     model = s.model;
+    // A model the proxy no longer lists is said plainly, never swapped for another.
+    if (state.models.length && !state.models.includes(model)) {
+      throw new Error(`The model "${model}" isn't on LiteLLM's model list anymore. Pick another model.`);
+    }
     if (folder && !(await allowRead(folder))) {
       throw new Error(`Access to the folder "${folder.name}" wasn't allowed. Retry and allow it, or disconnect the folder.`);
     }
