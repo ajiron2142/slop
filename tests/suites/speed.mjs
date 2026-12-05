@@ -1,7 +1,7 @@
 // The speed work stays in place: idle theme sheets, theme applied before the first paint,
 // code colouring loaded on first use, rendered messages reused, search index, and
 // "Delete all" during a reply.
-import { openApp, send, pickModel, idle } from '../helpers.mjs';
+import { openApp, send, pickModel, idle, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock }, { connect: false });
@@ -17,9 +17,8 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#theme-picker .model');
   await p.keyboard.type('monokai');
   await p.keyboard.press('Enter');
-  await p.waitForTimeout(200);
-  check('picking a theme switches on only its stylesheet', await p.evaluate(() => [...document.querySelectorAll('link[data-theme]')].filter((l) => l.media === 'all').map((l) => l.dataset.theme).join() === 'monokai'));
-  check('the theme actually styles the page', await p.evaluate(() => getComputedStyle(document.getElementById('chat')).backgroundColor === 'rgb(40, 44, 52)'));
+  check('picking a theme switches on only its stylesheet', await until(async () => await p.evaluate(() => [...document.querySelectorAll('link[data-theme]')].filter((l) => l.media === 'all').map((l) => l.dataset.theme).join() === 'monokai')));
+  check('the theme actually styles the page', await until(async () => await p.evaluate(() => getComputedStyle(document.getElementById('chat')).backgroundColor === 'rgb(40, 44, 52)')));
   await p.click('#close-settings');
 
   await send(p, 'show me code');
@@ -32,14 +31,21 @@ export default async function ({ browser, site, mock, check }) {
 
   await send(p, 'echo searchable-needle');
   await p.fill('#search', 'searchable-needle');
+  // Kept: the list already shows this one chat, so polling for one would pass before the search has run.
   await p.waitForTimeout(400);
   check('search finds text from the newest reply', (await p.$$('#chat-list li[data-id]')).length === 1);
   await p.fill('#search', '');
+  // Kept: nothing on the page changes when the cleared search runs, so there is nothing to wait on.
   await p.waitForTimeout(400);
 
   // With the app script held back, the saved theme and sidebar must already be in place.
   await p.click('#collapse-btn');
-  await p.waitForTimeout(150);
+  // The reload must find the collapsed sidebar saved, both for the boot script and in the settings.
+  await until(async () => await p.evaluate(async () => {
+    const store = await import('./app/storage.js');
+    const boot = JSON.parse(localStorage.getItem('chat-boot')) || {};
+    return boot.collapsed === true && (await store.loadSettings()).sidebarCollapsed === true;
+  }));
   await p.route('**/app/main.js', async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
   await p.reload({ waitUntil: 'domcontentloaded' });
   const early = await p.evaluate(() => ({
@@ -54,15 +60,22 @@ export default async function ({ browser, site, mock, check }) {
 
   // Deleting everything while a reply is still streaming: the chat must not come back.
   await p.click('#collapse-btn');
-  await p.waitForTimeout(150);
+  // The sidebar widens with a transition; click its chat once it has stopped moving.
+  await p.waitForFunction(() => {
+    const app = document.getElementById('app');
+    return !app.classList.contains('collapsed') && app.getAnimations().length === 0;
+  });
   await p.click('#chat-list li:first-child .chat-open');
-  await p.waitForTimeout(200);
+  // After the reload a new chat is open, so a reply on screen means the saved chat has opened.
+  await p.waitForSelector('.msg.assistant');
   await p.fill('#input', 'show me a long reply');
   await p.press('#input', 'Enter');
-  await p.waitForTimeout(150);
+  // Delete only once the reply is streaming in.
+  await p.waitForFunction(() => document.querySelector('.msg.streaming .body')?.textContent.trim());
   p.once('dialog', (d) => d.accept());
   await p.click('#settings-btn');
   await p.click('#delete-all');
+  // Kept: proves the chat does NOT come back once the cut-off reply ends, so it has to wait.
   await p.waitForTimeout(1500);
   check('"Delete all" during a reply leaves no chats behind', (await p.textContent('#chat-list')).includes('No chats yet'));
   check('"Delete all" resets the theme and sidebar', await p.evaluate(() => !document.getElementById('chat').className.includes('theme-') && !document.getElementById('app').classList.contains('collapsed')));
@@ -117,6 +130,7 @@ async function quickStart({ browser, site, mock, check }) {
   });
   await slow('/v1/models', 800);
   await p.reload();
+  // Kept: proves the other proxy's list is NOT shown, so it has to give it time to appear.
   await p.waitForTimeout(300);
   check('a list saved from another proxy isn\'t shown for this one', (await p.textContent('#model-picker .model')) !== 'other-proxy-model');
   await p.unroute(`${mock.url}/v1/models`);
@@ -139,6 +153,7 @@ async function quickStart({ browser, site, mock, check }) {
   });
   await p.route('https://litellm.example.com/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":[]}' }));
   await p.reload();
+  // Kept: Settings may or may not open, and the next check proves nothing is warmed, so it waits a set time.
   await p.waitForTimeout(300);
   if (await p.isVisible('#settings[open]')) await p.click('#close-settings');
   check('nothing is warmed before you type', !(await p.$('link[data-warm]')));
