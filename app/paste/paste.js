@@ -4,7 +4,7 @@
 // on every message. Nothing is saved, so there's nothing to clean up: a reload forgets it.
 //
 // To remove it: delete app/paste/ and tests/suites/paste.mjs, and every line tagged "paste" (main.js, api.js,
-// components/composer.js, styles/components/composer.css, index.html, tests/run.mjs).
+// components/composer.js, styles/components/composer.css, tests/run.mjs).
 
 import { queryRegex, splitLines, searchTexts, numberedRange } from '../lines.js';
 

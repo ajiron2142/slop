@@ -5,7 +5,7 @@ import { streamChat } from '../api.js';
 // If the request fails, or the answer doesn't fit the rule below, the chat keeps its first-message title.
 //
 // To remove it: delete app/titles/ and tests/suites/titles.mjs, and every line tagged "titles" (main.js,
-// index.html, tests/run.mjs).
+// tests/run.mjs).
 
 // The model is asked for something short (it usually complies); titleFrom() below is the rule that
 // decides, and the chat list cuts off anything wider than its column, so a title always fits.
