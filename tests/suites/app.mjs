@@ -55,6 +55,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('.msg.assistant:last-of-type button:text-is("Retry")');
   await idle(p);
   check('Retry asks again', mock.requests.length === before + 1 && (await lastReply()).includes('Done.'));
+  await p.hover('.msg.user >> nth=-1');
   await p.click('.msg.user >> nth=-1 >> button:text-is("Edit")');
   await p.fill('.msg .edit textarea', 'echo edited');
   await p.click('.msg .edit button:text-is("Save and send")');

@@ -176,8 +176,11 @@ input, textarea, select {
 .msg.error .text { color: var(--del); }
 .actions { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; }
 .actions .model { margin-left: auto; color: var(--muted); }
-.msg.user .actions { visibility: hidden; }
-.msg.user:hover .actions { visibility: visible; }
+/* Edit shows on hover where there is one; a touch screen always shows it. */
+@media (hover: hover) {
+  .msg.user .actions { visibility: hidden; }
+  .msg.user:hover .actions, .msg.user:focus-within .actions { visibility: visible; }
+}
 .ending { margin-top: 6px; color: var(--muted); font-size: 13px; }
 .files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 6px; }
 .files img { max-width: 160px; max-height: 120px; border-radius: min(var(--radius), 6px); cursor: zoom-in; }
