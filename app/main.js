@@ -1071,9 +1071,11 @@ $('input').addEventListener('input', () => {
 // made meanwhile shows on the chip. Focus and the page showing again often come together: one read is enough.
 let gitLooked = 0; // git
 const gitLookAgain = () => { // git
-  if (document.hidden || !state.active?.folder || Date.now() - gitLooked < 1000) return; // git
+  // The chat's folder, or one connected before a new chat's first message.
+  const folder = state.active?.folder ?? state.draftFolder; // git
+  if (document.hidden || !folder || Date.now() - gitLooked < 1000) return; // git
   gitLooked = Date.now(); // git
-  refreshGit(state.active.folder).then(() => render()); // git
+  refreshGit(folder).then(() => render()); // git
 }; // git
 addEventListener('focus', gitLookAgain); // git
 document.addEventListener('visibilitychange', gitLookAgain); // git
