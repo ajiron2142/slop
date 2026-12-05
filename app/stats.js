@@ -1,19 +1,25 @@
 // Usage numbers for the cost meter and the per-reply Stats card. Plain arithmetic on what
 // each reply recorded (msg.stats) and what LiteLLM publishes about each model (/v2/model/info).
 
+// Past this many input tokens in one call, some models (Claude, Gemini) charge a higher price for the
+// whole call, which LiteLLM lists under the same names ending in _above_200k_tokens.
+const TIER = 200_000;
+
 // A model's prices per token, or null (unknown) unless LiteLLM gives both an input and an output
 // price. A price of 0 is free. Without a separate cached-input price, cached tokens cost the same
 // as other input, which is what no cache discount means; the same goes for input written to the
-// cache without a cache-write price.
-function pricesOf(info) {
-  const input = info?.input_cost_per_token;
-  const output = info?.output_cost_per_token;
+// cache without a cache-write price. A call past TIER uses the higher prices where LiteLLM has them.
+function pricesOf(info, big) {
+  let price = (name) => info?.[name];
+  if (big) price = (name) => info?.[`${name}_above_200k_tokens`] ?? info?.[name];
+  const input = price('input_cost_per_token');
+  const output = price('output_cost_per_token');
   if (typeof input !== 'number' || typeof output !== 'number') return null;
   return {
     input,
     output,
-    cached: info.cache_read_input_token_cost ?? input,
-    written: info.cache_creation_input_token_cost ?? input,
+    cached: price('cache_read_input_token_cost') ?? input,
+    written: price('cache_creation_input_token_cost') ?? input,
   };
 }
 
@@ -28,9 +34,9 @@ export const maxOutputOf = (info) => {
   return undefined;
 };
 
-// Cost of one reply in dollars, split into input and output; null when the price is unknown.
+// Cost of one call to the model in dollars, split into input and output; null when the price is unknown.
 export function costOf(info, { input, output, cached = 0, written = 0 }) {
-  const p = pricesOf(info);
+  const p = pricesOf(info, input > TIER);
   if (!p) return null;
   return {
     input: (input - cached - written) * p.input + cached * p.cached + written * p.written,

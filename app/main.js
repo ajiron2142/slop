@@ -376,8 +376,18 @@ async function complete(chat, carried = null) {
   // ---- what this reply used ----
   // Summed over every round, with timing from the first visible word.
   let model = s.model;
-  // calls: requests to the model for this reply; missed: ones taken but never reported.
-  const used = { input: 0, output: 0, cached: 0, written: 0, context: 0, calls: 0, missed: 0 };
+  // calls: requests to the model for this reply; missed: ones taken but never reported; cost: each call
+  // priced on its own (a higher price can start past 200k tokens), null once one has no known price.
+  const used = {
+    input: 0,
+    output: 0,
+    cached: 0,
+    written: 0,
+    context: 0,
+    calls: 0,
+    missed: 0,
+    cost: { input: 0, output: 0 },
+  };
   // The provider took this round's request and its token report hasn't come yet.
   let unreported = false;
   const started = performance.now();
@@ -532,6 +542,13 @@ async function complete(chat, carried = null) {
         used.cached += usage.cached;
         used.written += usage.written;
         used.context = usage.input + usage.output;
+        const cost = costOf(state.modelInfo[model], usage);
+        if (cost && used.cost) {
+          used.cost.input += cost.input;
+          used.cost.output += cost.output;
+        } else {
+          used.cost = null;
+        }
       }
       // A cut-off or unfinished reply may end in a half-written tool call, so nothing more runs after one.
       if (!toolCalls.length || finish === 'length' || finish === 'unfinished') {
@@ -655,7 +672,7 @@ async function complete(chat, carried = null) {
         output: used.output,
         cached: used.cached,
         context: used.context,
-        cost: costOf(info, used),
+        cost: used.cost,
         calls: used.calls,
       }),
       ...(used.missed && { missed: used.missed }),

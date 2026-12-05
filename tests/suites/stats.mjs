@@ -75,6 +75,27 @@ export default async function ({ browser, site, mock, check }) {
     { input: 1000, output: 10, cached: 200, written: 300 },
   ));
   check('input written to the cache costs the cache-write price, not the plain input price', Math.abs(written.input - (500e-6 + 20e-6 + 375e-6)) < 1e-12 && Math.abs(written.output - 20e-6) < 1e-12);
+  // Past 200k input tokens in one call, LiteLLM's higher prices apply to the whole call, where it lists them.
+  const tiers = await p.evaluate(async () => {
+    const { costOf } = await import(new URL('app/stats.js', location.href));
+    const info = {
+      input_cost_per_token: 3e-6,
+      output_cost_per_token: 15e-6,
+      input_cost_per_token_above_200k_tokens: 6e-6,
+      output_cost_per_token_above_200k_tokens: 22.5e-6,
+    };
+    return {
+      small: costOf(info, { input: 200_000, output: 1000 }),
+      big: costOf(info, { input: 200_001, output: 1000 }),
+      flat: costOf({ input_cost_per_token: 3e-6, output_cost_per_token: 15e-6 }, { input: 300_000, output: 1000 }),
+    };
+  });
+  check(
+    'a call past 200k tokens costs LiteLLM\'s higher price, and one at 200k or a model without one the plain price',
+    Math.abs(tiers.small.input - 0.6) < 1e-9 && Math.abs(tiers.small.output - 0.015) < 1e-9
+      && Math.abs(tiers.big.input - 1.200006) < 1e-9 && Math.abs(tiers.big.output - 0.0225) < 1e-9
+      && Math.abs(tiers.flat.input - 0.9) < 1e-9,
+  );
 
   // The meter's sum: each reply at its own model's price, plus the chat's other calls (its title); calls
   // never reported make the cost a lower bound.
