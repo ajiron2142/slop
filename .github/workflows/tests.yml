@@ -1,4 +1,4 @@
-# On every push to a branch other than main: run the tests only. Nothing is published.
+# On every push to a branch other than main: run the linter and the tests only. Nothing is published.
 # (Pushes to main run them in site.yml, alongside publishing.)
 name: Tests
 
@@ -16,4 +16,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm ci
+      - run: npx eslint .
       - run: npm test

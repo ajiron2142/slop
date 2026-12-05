@@ -27,6 +27,8 @@ These ten were agreed one by one. Every change follows them.
 9. **Cleanups change no behaviour.** A cleanup changes how code reads, never what it does. A cleanup commit leaves the tests untouched, and they all pass before and after. If a test has to change, it isn't a cleanup, so it goes in its own commit. Tests follow these same principles. A test that checks code which no longer exists is deleted. Removing a feature is its own commit, not a cleanup: its code, tags and tests go together, and the remaining tests still pass.
 10. **Split files by job.** Split a file by job, not by size. A file stays one file while it does one job, however long it gets. When a file starts doing two unrelated jobs, the second job moves to its own file.
 
+A small linter checks three of these by machine: no ternaries, lines under 120 characters (long text and icons excepted), and no unused names. Run it with `npx eslint .`; GitHub runs it on every branch push.
+
 ## Code
 
 - **Deterministic rules, never guesses.** Logic follows fixed, stated rules: the same input always gives the same result, and the user can predict it. Don't infer intent from wording, don't add "if it looks like X, assume Y" fallbacks, don't silently fix up bad input. If input breaks a rule, refuse it with a message that shows the right form. Examples:
