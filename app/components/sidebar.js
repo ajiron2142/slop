@@ -30,7 +30,7 @@ export function createSidebar({
     collapseButton.setAttribute('aria-label', label);
   }
 
-  // Named: the scrim, Esc, the collapse button, opening a chat and the caller all close it.
+  // Named: the scrim, the collapse button, opening a chat and the caller all close it.
   function close() { app.classList.remove('sidebar-open'); }
 
   // ---- open and delete ----
@@ -59,12 +59,6 @@ export function createSidebar({
     if (narrow.matches) return close();
     setCollapsed(!app.classList.contains('collapsed'));
     onCollapse(app.classList.contains('collapsed'));
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && app.classList.contains('sidebar-open')) {
-      close();
-      menuButton.focus();
-    }
   });
 
   // ---- the list ----

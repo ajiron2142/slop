@@ -259,10 +259,6 @@ export default async function ({ browser, site, mock, check }) {
   // Kept: the wide-window setting must stay as it is, which a poll can't show.
   await p.waitForTimeout(300);
   check('the sidebar\'s own button closes it, and leaves the wide-window setting alone', !(await isOpen()) && await p.evaluate(() => document.getElementById('app').classList.contains('collapsed')));
-  await p.click('#menu-btn');
-  await p.waitForFunction(() => document.getElementById('app').classList.contains('sidebar-open'));
-  await p.keyboard.press('Escape');
-  check('Escape closes it too', !(await isOpen()));
   check('nothing scrolls sideways on a phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
   // Unsent drafts: kept per chat, and for the next new one, through switching chats and reloads.
