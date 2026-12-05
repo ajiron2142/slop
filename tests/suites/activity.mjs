@@ -1,7 +1,7 @@
 // What a reply did (optional add-on): a folded line with the current status, every step with its
 // time when opened, each step's full request and result (or the model's thinking) when opened, kept
 // in memory while the tab is open and gone after a reload.
-import { openApp, idle, pickModel } from '../helpers.mjs';
+import { openApp, idle, pickModel, until } from '../helpers.mjs';
 
 const LOG = Array.from({ length: 1200 }, (_, i) => (i === 600 ? `line ${i + 1} ERROR database timeout` : `line ${i + 1} INFO all good`)).join('\n');
 
@@ -54,18 +54,18 @@ export default async function ({ browser, site, mock, check }) {
   await p.fill('#input', 'paste think: what failed?');
   await p.press('#input', 'Enter');
   await idle(p);
-  await p.waitForTimeout(100);
-  const head = await p.textContent(`${reply} .act-head`);
-  check('when done, the line says how many steps and how long it thought', /^▸2 steps · thought (\d+ ms|\d+\.\ds)(\d+ ms|\d+\.\ds)$/.test(head));
+  const head = () => p.textContent(`${reply} .act-head`);
+  const summary = /^▸2 steps · thought (\d+ ms|\d+\.\ds)(\d+ ms|\d+\.\ds)$/;
+  check('when done, the line says how many steps and how long it thought', await until(async () => summary.test(await head())));
   check('it starts folded', await p.isHidden(`${reply} .act-list`));
   await p.setViewportSize({ width: 1280, height: 600 }); // short enough that what opens doesn't fit below the line, tall enough for all of it
   await p.evaluate(() => { const m = document.getElementById('messages'); m.scrollTop = m.scrollHeight; });
   await p.click(`${reply} .act-head`);
-  await p.waitForTimeout(400);
-  check('opening it scrolls the chat so all of what opened is in view', await p.evaluate((sel) => {
+  // The scroll is smooth, so it is asked until it gets there.
+  check('opening it scrolls the chat so all of what opened is in view', await until(() => p.evaluate((sel) => {
     const pane = document.getElementById('messages').getBoundingClientRect(), act = document.querySelector(`${sel} .activity`).getBoundingClientRect();
     return act.bottom <= pane.bottom + 1 && act.top >= pane.top - 1;
-  }, reply));
+  }, reply)));
   await p.setViewportSize({ width: 1280, height: 800 });
   const names = await rows();
   check('opened, it lists every step in order, thinking only where the model sent some', names.length === 4 && names[0] === 'Thinking' && names[1].startsWith('Searched paste for "ERROR" · ') && names[2].startsWith('Read paste lines 600–602 · 4 lines') && names[3] === 'Thinking');
@@ -98,8 +98,10 @@ export default async function ({ browser, site, mock, check }) {
   await p.fill('#input', 'paste narrate: what failed?');
   await p.press('#input', 'Enter');
   await idle(p);
-  await p.waitForTimeout(100);
-  check('text written before tool calls stays out of the reply, which is just the answer', (await p.textContent(`${reply} .body`)).startsWith('SEARCH[') && !(await p.textContent(`${reply} .body`)).includes('Let me look'));
+  check('text written before tool calls stays out of the reply, which is just the answer', await until(async () => {
+    const body = await p.textContent(`${reply} .body`);
+    return body.startsWith('SEARCH[') && !body.includes('Let me look');
+  }));
   check('the line counts the notes', /^▸2 steps · 2 notes/.test(await p.textContent(`${reply} .act-head`)));
   await p.click(`${reply} .act-head`);
   const steps = await p.$$eval(`${reply} .act-step .act-name`, (xs) => xs.map((x) => x.textContent));
@@ -111,7 +113,8 @@ export default async function ({ browser, site, mock, check }) {
   const asked = mock.requests.length;
   await p.fill('#input', 'paste: what failed?');
   await p.press('#input', 'Enter');
-  await p.waitForTimeout(100);
+  // Busy means the reply has started, and with it taken the model it answers with.
+  await p.waitForSelector('#composer.busy');
   await pickModel(p, 'gpt-4o');
   await idle(p);
   await p.unroute(`${mock.url}/v1/chat/completions`);
