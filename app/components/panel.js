@@ -15,8 +15,10 @@ export function createPanel({ app, root }) {
   const foot = el('footer', 'panel-foot');
   root.append(head, body, foot);
 
-  let current = null; // { key, onClose }
+  // What's open: { key, onClose }.
+  let current = null;
 
+  // Named: the close button, Esc, open() and close() all use it.
   function hide() {
     if (!current) return;
     const { onClose } = current;
@@ -26,7 +28,9 @@ export function createPanel({ app, root }) {
     onClose?.();
   }
   close.addEventListener('click', hide);
-  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hide();
+  });
 
   return {
     // Shows content, replacing whatever was open. `key` names the owner so it can update or close its own content.
@@ -40,7 +44,9 @@ export function createPanel({ app, root }) {
       root.hidden = false;
       app.classList.add('panel-open');
     },
-    close(key) { if (!key || current?.key === key) hide(); },
+    close(key) {
+      if (!key || current?.key === key) hide();
+    },
     showing: (key) => current?.key === key,
   };
 }
