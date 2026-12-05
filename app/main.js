@@ -21,7 +21,7 @@ import { PASTE_TOOLS, hasPastes, isPasteTool, runPasteTool, pasteText } from './
 import { miniSupported, createMini } from './mini/mini.js'; // mini
 import { createViewer } from './viewer/viewer.js'; // viewer
 import { createAuth, renderSignIn } from './oidc.js'; // sign-in
-import { autoTitle } from './autotitle.js'; // chat titles
+import { autoTitle } from './titles/titles.js'; // titles
 import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab.js'; // gitlab
 import { createM365, isM365Tool } from './m365.js'; // m365
 import { createMcp } from './mcp.js'; // mcp
@@ -202,7 +202,7 @@ const settings = createSettings({
       state.streaming.chat.deleted = true;
       state.streaming.controller.abort();
     }
-    for (const meta of await store.listChatMeta()) deletedIds.add(meta.id); // chat titles: a title still on its way isn't saved
+    for (const meta of await store.listChatMeta()) deletedIds.add(meta.id); // titles: a title still on its way isn't saved
     await store.clearAll();
     for (const key of Object.keys(drafts)) delete drafts[key];
     saveDrafts();
@@ -256,7 +256,7 @@ function render(options) {
   const streamingMsg = state.streaming?.chat === state.active ? state.streaming.msg : null;
   messages.render(state.active?.messages ?? [], streamingMsg, { ...options, showStats: state.settings.showStats });
   const meta = state.active?.meta;
-  meter.render(summarize(state.active?.messages ?? [], state.modelInfo, state.settings.model, { calls: [meta?.titleUse].filter(Boolean), missed: meta?.missed ?? 0 }), { // chat titles: titleUse
+  meter.render(summarize(state.active?.messages ?? [], state.modelInfo, state.settings.model, { calls: [meta?.titleUse].filter(Boolean), missed: meta?.missed ?? 0 }), { // titles: titleUse
     detailed: state.settings.showStats,
     key: state.keyInfo,
   });
@@ -615,12 +615,12 @@ async function complete(chat, carried = null) {
     chat.meta.updated = Date.now();
     await store.saveChat(chat.meta, withoutErrors(chat.messages).filter((m) => m !== state.streaming?.msg)); // not the reply that just started
     await reloadChatList();
-    if (finish && msg.content && !chat.meta.titled) nameChat(chat); // chat titles
+    if (finish && msg.content && !chat.meta.titled) nameChat(chat); // titles
   }
   render();
 }
 
-// chat titles: once per chat, after its first finished reply; the first-message title stays if it fails.
+// titles: once per chat, after its first finished reply; the first-message title stays if it fails.
 async function nameChat(chat) {
   chat.meta.titled = true;
   const before = chat.meta.title;

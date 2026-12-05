@@ -1,11 +1,11 @@
-import { streamChat } from './api.js';
+import { streamChat } from '../api.js';
 
 // Chat titles (optional add-on): after a chat's first reply, one short extra request asks the same
 // model for a title of a few words. It happens once per chat and the title never changes after that.
 // If the request fails, or the answer doesn't fit the rule below, the chat keeps its first-message title.
 //
-// To remove it: delete this file and tests/suites/titles.mjs, and their lines in index.html,
-// tests/run.mjs and main.js (marked "chat titles").
+// To remove it: delete app/titles/ and tests/suites/titles.mjs, and every line tagged "titles" (main.js,
+// index.html, tests/run.mjs).
 
 // The model is asked for something short (it usually complies); titleFrom() below is the rule that
 // decides, and the chat list cuts off anything wider than its column, so a title always fits.
