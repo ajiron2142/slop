@@ -38,7 +38,8 @@ const HUNK = /^@@ -\d+(,\d+)? \+\d+(,\d+)? @@/;
 // Characters a terminal can act on when they're pasted (escape, Ctrl-C and the like) and ones that
 // make text read differently from what it is (direction overrides, zero-width marks). Tab is fine.
 const CONTROL = /[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/;
-const PLAIN_START = /^--- (a\/.+|\/dev\/null)$/; // the "---" line that starts a file in a patch without "diff --git" lines
+// The "---" line that starts a file in a patch without "diff --git" lines.
+const PLAIN_START = /^--- (a\/.+|\/dev\/null)$/;
 const PLAIN_NEXT = /^\+\+\+ (b\/.+|\/dev\/null)$/;
 
 // The files a patch changes, or { error } naming the first line that breaks the rules.
@@ -47,15 +48,29 @@ export function parsePatch(text) {
   const files = [];
   let file = null;
   let inHunk = false;
-  const plain = PLAIN_START.test(lines[0] ?? '') && PLAIN_NEXT.test(lines[1] ?? ''); // no "diff --git" lines: the second form
+  // No "diff --git" lines: the second form.
+  const plain = PLAIN_START.test(lines[0] ?? '') && PLAIN_NEXT.test(lines[1] ?? '');
   for (const [i, line] of lines.entries()) {
     const bad = (why) => ({ error: `line ${i + 1} ${why}: ${JSON.stringify(line.slice(0, 80))}` });
     if (line === MARKER) return bad('is the end marker the command uses');
     if (CONTROL.test(line)) return bad('has a control character in it');
-    const start = plain ? null : line.match(/^diff --git a\/(.+) b\/(.+)$/);
+    let start = null;
+    if (!plain) {
+      start = line.match(/^diff --git a\/(.+) b\/(.+)$/);
+    }
     if (start || (plain && PLAIN_START.test(line) && PLAIN_NEXT.test(lines[i + 1] ?? ''))) {
       // In the second form the path is this line's, and the +++ line just after (read as a header) sets it again.
-      file = { path: start ? start[2] : line.slice(6), kind: !start && line === '--- /dev/null' ? 'new' : '', adds: 0, dels: 0, lines: [] };
+      let path;
+      if (start) {
+        path = start[2];
+      } else {
+        path = line.slice(6);
+      }
+      let kind = '';
+      if (!start && line === '--- /dev/null') {
+        kind = 'new';
+      }
+      file = { path, kind, adds: 0, dels: 0, lines: [] };
       files.push(file);
       inHunk = false;
     } else if (!file) {
@@ -68,17 +83,25 @@ export function parsePatch(text) {
       if (line[0] === '-') file.dels++;
       file.lines.push(line);
     } else if (inHunk && line === '') {
-      file.lines.push(' '); // an empty context line whose space was trimmed; git reads it the same way
+      // An empty context line whose space was trimmed; git reads it the same way.
+      file.lines.push(' ');
     } else if (!inHunk && FILE_HEADER.test(line)) {
       if (/^new file mode|^--- \/dev\/null/.test(line)) file.kind = 'new';
       if (/^deleted file mode|^\+\+\+ \/dev\/null/.test(line)) file.kind = 'deleted';
-      if (/^rename to /.test(line)) { file.kind = 'renamed'; file.path = line.slice(10); }
+      if (/^rename to /.test(line)) {
+        file.kind = 'renamed';
+        file.path = line.slice(10);
+      }
       if (line.startsWith('+++ b/')) file.path = line.slice(6);
     } else {
       return bad("isn't part of a git patch");
     }
   }
-  return files.length ? { files } : { error: 'there are no files in it' };
+  if (files.length) {
+    return { files };
+  } else {
+    return { error: 'there are no files in it' };
+  }
 }
 
 // A patch in the second form gets a "diff --git" line before each file, by the same rule the
@@ -90,15 +113,35 @@ function withGitHeaders(text) {
     if (!PLAIN_START.test(line) || !PLAIN_NEXT.test(lines[i + 1] ?? '')) return [line];
     const added = line === '--- /dev/null';
     const removed = lines[i + 1] === '+++ /dev/null';
-    const path = added ? lines[i + 1].slice(6) : line.slice(6);
+    let path;
+    if (added) {
+      path = lines[i + 1].slice(6);
+    } else {
+      path = line.slice(6);
+    }
     // git reads /dev/null as a new or deleted file only with its mode line; 100644 is a plain file's.
-    return [`diff --git a/${path} b/${path}`, ...(added ? ['new file mode 100644'] : removed ? ['deleted file mode 100644'] : []), line];
+    let mode = [];
+    if (added) {
+      mode = ['new file mode 100644'];
+    } else if (removed) {
+      mode = ['deleted file mode 100644'];
+    }
+    return [`diff --git a/${path} b/${path}`, ...mode, line];
   }).join('\n');
 }
 
 // The text "Copy for terminal" puts on the clipboard.
 export function patchCommand(text) {
-  return `git apply --recount --stat --summary --apply <<'${MARKER}'\n${withGitHeaders(text).replace(/\n?$/, '\n')}${MARKER}`;
+  const patch = withGitHeaders(text).replace(/\n?$/, '\n');
+  return `git apply --recount --stat --summary --apply <<'${MARKER}'\n${patch}${MARKER}`;
+}
+
+function counts(prefix, adds, dels) {
+  const span = el('span', 'patch-counts', prefix);
+  if (adds) span.append(el('span', 'patch-add', `+${adds}`));
+  if (adds && dels) span.append(' ');
+  if (dels) span.append(el('span', 'patch-del', `−${dels}`));
+  return span;
 }
 
 // For messages.js: a ```diff block becomes a patch block ({ node }), stays a code block with a note
@@ -117,7 +160,13 @@ export function patchBlock(lang, text) {
   copy.innerHTML = COPY_ICON;
   const label = el('span', '', 'Copy for terminal');
   copy.append(label);
-  copy.title = `Copies a git apply command for ${files.length === 1 ? 'this file' : `these ${files.length} files`}. Paste it in your repo folder and press Enter.`;
+  let which;
+  if (files.length === 1) {
+    which = 'this file';
+  } else {
+    which = `these ${files.length} files`;
+  }
+  copy.title = `Copies a git apply command for ${which}. Paste it in your repo folder and press Enter.`;
   copy.addEventListener('click', async () => {
     try {
       await copy.ownerDocument.defaultView.navigator.clipboard.writeText(patchCommand(text));
@@ -128,37 +177,60 @@ export function patchBlock(lang, text) {
     setTimeout(() => { label.textContent = 'Copy for terminal'; }, 1200);
   });
   const head = el('div', 'patch-head');
-  head.append(el('b', '', 'Patch'), counts(`${files.length} file${files.length === 1 ? '' : 's'} · `, adds, dels), el('span', 'patch-space'), copy);
+  let plural = 's';
+  if (files.length === 1) {
+    plural = '';
+  }
+  head.append(
+    el('b', '', 'Patch'),
+    counts(`${files.length} file${plural} · `, adds, dels),
+    el('span', 'patch-space'),
+    copy,
+  );
 
   const node = el('div', 'patch');
-  node.append(head, ...files.map((f, i) => fileRow(f, i === 0)), el('div', 'patch-foot', 'Paste it in your repo folder and press Enter: git applies all of it or nothing, and lists what changed.'));
+
+  // ---- file rows ----
+  // Each opens into its diff; the first file starts open.
+  const rows = files.map((f, i) => {
+    const row = el('button', 'patch-row');
+    row.type = 'button';
+    const name = el('span', 'patch-path', f.path);
+    if (f.kind) name.append(el('span', `patch-tag ${f.kind}`, f.kind));
+    row.append(el('span', 'patch-tw'), name, counts('', f.adds, f.dels));
+    const diff = el('pre', 'patch-diff');
+    for (const line of f.lines) {
+      let cls = '';
+      if (line.startsWith('@@')) {
+        cls = 'hunk';
+      } else if (line[0] === '+') {
+        cls = 'add';
+      } else if (line[0] === '-') {
+        cls = 'del';
+      }
+      diff.append(el('span', cls, line), '\n');
+    }
+    const wrap = el('div', 'patch-file');
+    // Named: called on each click and once to set the first state.
+    const show = (value) => {
+      diff.hidden = !value;
+      row.setAttribute('aria-expanded', String(value));
+      if (value) {
+        row.firstChild.textContent = '▾';
+      } else {
+        row.firstChild.textContent = '▸';
+      }
+    };
+    row.addEventListener('click', () => show(diff.hidden));
+    show(i === 0);
+    wrap.append(row, diff);
+    return wrap;
+  });
+
+  node.append(
+    head,
+    ...rows,
+    el('div', 'patch-foot', 'Paste it in your repo folder and press Enter: git applies all of it or nothing, and lists what changed.'),
+  );
   return { node };
-}
-
-function counts(prefix, adds, dels) {
-  const span = el('span', 'patch-counts', prefix);
-  if (adds) span.append(el('span', 'patch-add', `+${adds}`));
-  if (adds && dels) span.append(' ');
-  if (dels) span.append(el('span', 'patch-del', `−${dels}`));
-  return span;
-}
-
-// One file: a row that opens into its diff. The first file starts open.
-function fileRow(f, open) {
-  const row = el('button', 'patch-row');
-  row.type = 'button';
-  const name = el('span', 'patch-path', f.path);
-  if (f.kind) name.append(el('span', `patch-tag ${f.kind}`, f.kind));
-  row.append(el('span', 'patch-tw'), name, counts('', f.adds, f.dels));
-  const diff = el('pre', 'patch-diff');
-  for (const line of f.lines) {
-    const cls = line.startsWith('@@') ? 'hunk' : line[0] === '+' ? 'add' : line[0] === '-' ? 'del' : '';
-    diff.append(el('span', cls, line), '\n');
-  }
-  const wrap = el('div', 'patch-file');
-  const show = (value) => { diff.hidden = !value; row.setAttribute('aria-expanded', String(value)); row.firstChild.textContent = value ? '▾' : '▸'; };
-  row.addEventListener('click', () => show(diff.hidden));
-  show(open);
-  wrap.append(row, diff);
-  return wrap;
 }
