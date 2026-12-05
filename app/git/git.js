@@ -3,13 +3,12 @@
 // or behind its upstream (as of your last fetch). It reads .git directly with the browser's own
 // zlib and SHA-1: no library, no network, and nothing is ever written.
 //
-// To remove it: delete this file, styles/components/folder-git.css and tests/suites/git.mjs,
-// their lines in index.html and tests/run.mjs, and the lines marked "git" in main.js and
-// composer.js. Only git uses diff.js, so it can go too.
+// To remove it: delete app/git/ and tests/suites/git.mjs, and every line tagged "git" (main.js,
+// components/composer.js, index.html, tests/run.mjs).
 
-import { fromModel, forModel } from './folder.js';
+import { fromModel, forModel } from '../folder.js';
 import { diffLines, unifiedText } from './diff.js';
-import { parseIgnore, ignoreRulesFor, withIgnoreFile, isIgnored } from './ignore.js';
+import { parseIgnore, ignoreRulesFor, withIgnoreFile, isIgnored } from '../ignore.js';
 
 export const gitPrompt =
   'The folder is a git repository. Use git_log for its history and git_diff to see what changed, ' +

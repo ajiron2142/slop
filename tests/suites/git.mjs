@@ -104,7 +104,7 @@ export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock }, { init: pickerFor(repo.files) });
   const tool = (name, args = {}) => p.evaluate(async ([name, args]) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('work');
-    return (await import('./app/folder-git.js')).runGitTool(root, name, JSON.stringify(args));
+    return (await import('./app/git/git.js')).runGitTool(root, name, JSON.stringify(args));
   }, [name, args]);
   const hashes = (result) => result.split('\n').filter((l) => /^[0-9a-f]{7} /.test(l)).map((l) => l.slice(0, 7));
 
