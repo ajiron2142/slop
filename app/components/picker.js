@@ -4,7 +4,7 @@ import { el, onClickOutside, onWidthChange } from '../dom.js';
 // Used for the model picker and the theme picker.
 let count = 0;
 
-export function createPicker(root, { label, empty = 'Nothing to pick', onSelect, onOpen }) {
+export function createPicker(root, { label, empty = 'Nothing to pick', onSelect }) {
   // ---- build ----
   const id = `picker-${++count}`;
   const button = el('button', 'model');
@@ -122,7 +122,6 @@ export function createPicker(root, { label, empty = 'Nothing to pick', onSelect,
       close();
       return;
     }
-    onOpen?.();
     // Opens below the button, or above it when there's more room there (a button near the bottom of the
     // screen, as on a phone); the list is never taller than that room.
     const r = button.getBoundingClientRect();
