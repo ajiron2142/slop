@@ -29,10 +29,11 @@ spec:
             - sh
             - -c
             - |
-              set -euo pipefail
+              set -eu
               cd /tmp
-              wget -qO- "https://codeload.github.com/ajiron2142/slop/tar.gz/$SLOP_COMMIT" | tar xz
-              cd slop-*
+              wget -O slop.tar.gz "https://codeload.github.com/ajiron2142/slop/tar.gz/$SLOP_COMMIT"
+              tar xzf slop.tar.gz
+              cd "slop-$SLOP_COMMIT"
               cp -r index.html app styles fonts vendor /html/
               cp nginx.conf /conf/default.conf
           volumeMounts:

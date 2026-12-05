@@ -6,18 +6,15 @@ updates:
     directory: /deploy
     schedule:
       interval: weekly
-  # The browser libraries come together in one pull request; the Vendor workflow then copies them into vendor/.
+  # package.json, all in one pull request. The Vendor workflow then copies the libraries into vendor/.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     groups:
-      libraries:
+      npm:
         patterns:
-          - marked
-          - dompurify
-          - idb-keyval
-          - "@highlightjs/cdn-assets"
+          - "*"
     ignore:
       # The workflows' Playwright image is pinned to the same version, so both change together by hand.
       - dependency-name: playwright
