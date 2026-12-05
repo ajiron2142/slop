@@ -8,7 +8,7 @@ import { el } from '../dom.js';
 
 const IMAGES = 'img.file-thumb, .tray-chip img';
 
-// `chat` is the chat element; the viewer opens in whichever window it's in (the tab or the mini window).
+// `chat` is the chat element; the viewer opens inside it.
 export function createViewer(chat) {
   chat.addEventListener('click', (e) => {
     const img = e.target.closest(IMAGES);

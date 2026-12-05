@@ -435,11 +435,9 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
         head.addEventListener('click', () => done(null));
         dialog.append(head);
         const r = from.getBoundingClientRect();
-        // The tab, or the mini window when the chat is there.
-        const view = from.ownerDocument.defaultView;
         Object.assign(dialog.style, {
           left: `${r.left}px`,
-          bottom: `${view.innerHeight - r.bottom}px`,
+          bottom: `${innerHeight - r.bottom}px`,
           minWidth: `${r.width}px`,
         });
       }

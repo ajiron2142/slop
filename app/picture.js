@@ -20,8 +20,8 @@ export function svgUrl(svg) {
 }
 
 // Draws an image at twice its size on white: { canvas, w, h } (its own size), or null if it can't be drawn.
-export async function drawOnWhite(src, view = window) {
-  const pic = new view.Image();
+export async function drawOnWhite(src) {
+  const pic = new Image();
   pic.src = src;
   try {
     await pic.decode();
@@ -30,7 +30,7 @@ export async function drawOnWhite(src, view = window) {
   }
   const w = pic.naturalWidth || 300;
   const h = pic.naturalHeight || 150;
-  const canvas = view.document.createElement('canvas');
+  const canvas = document.createElement('canvas');
   canvas.width = w * 2;
   canvas.height = h * 2;
   const g = canvas.getContext('2d');
@@ -88,15 +88,14 @@ export function pictureCard(svg, n) {
   const label = el('span', '', 'Copy');
   copy.append(label);
   copy.addEventListener('click', async () => {
-    const view = copy.ownerDocument.defaultView;
     try {
       if (!source.hidden) {
-        await view.navigator.clipboard.writeText(svg);
+        await navigator.clipboard.writeText(svg);
       } else {
-        const drawn = await drawOnWhite(img.src, view);
+        const drawn = await drawOnWhite(img.src);
         if (!drawn) throw new Error('not drawn');
         const png = await new Promise((resolve) => drawn.canvas.toBlob(resolve, 'image/png'));
-        await view.navigator.clipboard.write([new view.ClipboardItem({ 'image/png': png })]);
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
       }
       label.textContent = 'Copied';
     } catch {

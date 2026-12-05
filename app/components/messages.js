@@ -184,7 +184,7 @@ function copyButton(text) {
   show(COPY_ICON, 'Copy');
   btn.addEventListener('click', async () => {
     try {
-      await copyReply(text, btn.ownerDocument.defaultView);
+      await copyReply(text);
       show(CHECK_ICON, 'Copied');
     } catch {
       show(COPY_ICON, 'Copy failed');
@@ -377,7 +377,7 @@ export function createMessages(pane, {
   pane.addEventListener('copy', (e) => {
     // The Edit box copies as it is.
     if (e.target.closest?.('textarea, input')) return;
-    copySelection(e, pane.ownerDocument.defaultView);
+    copySelection(e);
   });
 
   pane.addEventListener('scroll', () => {
@@ -407,7 +407,7 @@ export function createMessages(pane, {
     const code = btn.closest('.code').querySelector('code');
     const label = btn.querySelector('span');
     try {
-      await btn.ownerDocument.defaultView.navigator.clipboard.writeText(code.textContent);
+      await navigator.clipboard.writeText(code.textContent);
       label.textContent = 'Copied';
     } catch {
       label.textContent = 'Failed';

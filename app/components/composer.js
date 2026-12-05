@@ -66,7 +66,7 @@ export function createComposer({
     input.style.height = `${Math.min(input.scrollHeight + input.offsetHeight - input.clientHeight, 200)}px`;
   }
   // A font that loads late changes the line height.
-  input.ownerDocument.fonts?.ready.then(autosize);
+  document.fonts?.ready.then(autosize);
 
   function hasDraft() {
     return Boolean(input.value.trim() || files.length);
@@ -342,7 +342,7 @@ export function createComposer({
     if (menu.hidden) {
       const r = attach.getBoundingClientRect();
       menu.style.left = `${r.left}px`;
-      menu.style.bottom = `${attach.ownerDocument.defaultView.innerHeight - r.top + 6}px`;
+      menu.style.bottom = `${innerHeight - r.top + 6}px`;
       menu.hidden = false;
       attach.setAttribute('aria-expanded', 'true');
       menu.querySelector('button').focus();

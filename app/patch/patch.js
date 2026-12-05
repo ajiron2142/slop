@@ -169,7 +169,7 @@ export function patchBlock(lang, text) {
   copy.title = `Copies a git apply command for ${which}. Paste it in your repo folder and press Enter.`;
   copy.addEventListener('click', async () => {
     try {
-      await copy.ownerDocument.defaultView.navigator.clipboard.writeText(patchCommand(text));
+      await navigator.clipboard.writeText(patchCommand(text));
       label.textContent = 'Copied';
     } catch {
       label.textContent = 'Copy failed';

@@ -126,7 +126,7 @@ export function createPicker(root, { label, empty = 'Nothing to pick', onSelect,
     // Opens below the button, or above it when there's more room there (a button near the bottom of the
     // screen, as on a phone); the list is never taller than that room.
     const r = button.getBoundingClientRect();
-    const height = root.ownerDocument.defaultView.innerHeight;
+    const height = innerHeight;
     const below = height - r.bottom - 18;
     const above = r.top - 18;
     if (below >= above) {
@@ -142,7 +142,7 @@ export function createPicker(root, { label, empty = 'Nothing to pick', onSelect,
       pop.style.left = `${r.left}px`;
       pop.style.width = `${r.width}px`;
     } else {
-      pop.style.right = `${Math.max(12, root.ownerDocument.defaultView.innerWidth - r.right)}px`;
+      pop.style.right = `${Math.max(12, innerWidth - r.right)}px`;
     }
     pop.hidden = false;
     button.setAttribute('aria-expanded', 'true');
@@ -151,7 +151,7 @@ export function createPicker(root, { label, empty = 'Nothing to pick', onSelect,
     renderList();
     // With a mouse or trackpad you can type to filter straight away. On a touch screen that would pop up
     // the keyboard over the list, so you tap the search box when you want it.
-    if (root.ownerDocument.defaultView.matchMedia('(pointer: fine)').matches) search.focus();
+    if (matchMedia('(pointer: fine)').matches) search.focus();
   });
 
   // ---- keys and clicks ----

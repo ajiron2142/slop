@@ -54,28 +54,28 @@ function styledHtml(root) {
 }
 
 // Swaps an SVG image for a PNG of it, shown at its own size. One that can't be drawn stays as it is.
-async function asPng(img, view) {
-  const drawn = await drawOnWhite(img.getAttribute('src'), view);
+async function asPng(img) {
+  const drawn = await drawOnWhite(img.getAttribute('src'));
   if (!drawn) return;
   img.setAttribute('src', drawn.canvas.toDataURL('image/png'));
   img.setAttribute('width', String(drawn.w));
   img.setAttribute('height', String(drawn.h));
 }
 
-export async function replyHtml(markdown, view = window) {
+export async function replyHtml(markdown) {
   const doc = new DOMParser().parseFromString(renderMarkdown(markdown), 'text/html');
-  for (const img of doc.body.querySelectorAll('img[src^="data:image/svg+xml"]')) await asPng(img, view);
+  for (const img of doc.body.querySelectorAll('img[src^="data:image/svg+xml"]')) await asPng(img);
   return styledHtml(doc.body);
 }
 
 // Part of a reply copied with Ctrl+C or the menu: the selected text, and its HTML with nothing of the
 // theme in it (no classes, no styles from the page, no buttons or hidden parts), styled like Copy reply.
 // Without this the browser copies the page's colours, which Teams and Outlook keep.
-export function copySelection(e, view = window) {
-  const sel = view.getSelection();
+export function copySelection(e) {
+  const sel = getSelection();
   if (!sel.rangeCount || sel.isCollapsed) return;
   // In a document of its own that is never shown.
-  const box = new view.DOMParser().parseFromString('<div></div>', 'text/html').body.firstChild;
+  const box = new DOMParser().parseFromString('<div></div>', 'text/html').body.firstChild;
   for (let i = 0; i < sel.rangeCount; i++) box.append(sel.getRangeAt(i).cloneContents());
   for (const node of box.querySelectorAll('button, [hidden], .code-head, .picture-head')) node.remove();
   for (const node of box.querySelectorAll('*')) {
@@ -87,13 +87,12 @@ export function copySelection(e, view = window) {
   e.preventDefault();
 }
 
-// `view` is the window the Copy button is in: the tab, or the mini window (each has its own clipboard access).
-export async function copyReply(markdown, view = window) {
-  const { clipboard } = view.navigator;
+export async function copyReply(markdown) {
+  const { clipboard } = navigator;
   try {
     // The HTML is given as a promise, so the copy still counts as part of the click while pictures are drawn.
-    await clipboard.write([new view.ClipboardItem({
-      'text/html': replyHtml(markdown, view).then((html) => new Blob([html], { type: 'text/html' })),
+    await clipboard.write([new ClipboardItem({
+      'text/html': replyHtml(markdown).then((html) => new Blob([html], { type: 'text/html' })),
       'text/plain': new Blob([markdown], { type: 'text/plain' }),
     })]);
   } catch {
