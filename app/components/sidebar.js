@@ -57,7 +57,6 @@ export function createSidebar({
   // The same button collapses the sidebar on a wide window and closes the slide-over on a narrow one.
   collapseButton.addEventListener('click', () => {
     if (narrow.matches) return close();
-    holdChat(!app.classList.contains('collapsed'));
     setCollapsed(!app.classList.contains('collapsed'));
     onCollapse(app.classList.contains('collapsed'));
   });
@@ -67,28 +66,6 @@ export function createSidebar({
       menuButton.focus();
     }
   });
-
-  // ---- holding the chat's width while the sidebar slides ----
-
-  // While the sidebar slides, the chat already has the width it will end with, so its text and code
-  // don't rewrap on every frame; it lets go when the slide ends. No slide (reduced motion), no hold.
-  const chat = app.querySelector('.chat');
-  // Named: attached for both transitionend and transitioncancel.
-  const letGo = (e) => {
-    // Not while a newer slide runs.
-    if (e.target === app && !app.getAnimations().length) chat.style.width = '';
-  };
-  app.addEventListener('transitionend', letGo);
-  app.addEventListener('transitioncancel', letGo);
-  function holdChat(collapsing) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    let property = '--sidebar-open';
-    if (collapsing) {
-      property = '--sidebar-closed';
-    }
-    const to = parseFloat(getComputedStyle(app).getPropertyValue(property));
-    chat.style.width = `${app.getBoundingClientRect().width - to}px`;
-  }
 
   // ---- the list ----
 
