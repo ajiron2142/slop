@@ -57,21 +57,6 @@
 .meter-bar.bad::before { background: var(--meter-bad); }
 .meter-cap { margin-top: -3px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .meter-cap.bad { color: var(--meter-bad); }
-.meter-rule { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--line); }
-.meter-sec { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.meter-line .meter-sec { align-self: center; }
-/* One block per model: name and cost, then (with detailed stats) speed and tokens, then its share. */
-.meter-model { display: grid; gap: 2px; }
-.meter-model-top { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
-.meter-model-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.meter-free { color: var(--muted); }
-.meter-model-meta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.meter-share { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
-.meter-share .meter-bar { flex: 1; height: 3px; }
-.meter-share small { min-width: 26px; font-size: 10.5px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
-.meter-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; font-variant-numeric: tabular-nums; }
-.meter-rows .k { color: var(--muted); }
-.meter-rows .v { text-align: right; }
 
 /* Narrow screens: just the ring in the header, and the summary spans the header's width. */
 .chat-header { position: relative; }

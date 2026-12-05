@@ -1,5 +1,5 @@
-// The usage meter and "Show detailed stats": context and cost, per-model totals that add up,
-// switching models, free and unpriced models, cut-off and stopped replies, phone layout.
+// The usage meter and "Show detailed stats": context, chat cost and key budget, switching models,
+// free and unpriced models, cut-off and stopped replies, phone layout.
 import { openApp, idle, send, pickModel, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
@@ -11,10 +11,12 @@ export default async function ({ browser, site, mock, check }) {
   check('meter shows context % and cost', /^(<1|\d+)% · (<\$0\.01|\$\d)/.test(await label()));
   await p.click('#meter-btn');
   const pop = await p.textContent('#meter-pop');
-  check('summary shows the context window and this chat', pop.includes('Context window') && pop.includes('/ 200k') && pop.includes('This chat') && pop.includes('Cost') && pop.includes('Cache'));
+  check(
+    'summary shows the context window and the chat cost, and nothing else of the chat',
+    pop.includes('Context window') && pop.includes('/ 200k') && /Chat cost<?\$\d/.test(pop) && !pop.includes('Cache'),
+  );
   check('key budget shows spend and reset date', pop.includes('Key budget') && pop.includes('resets') && pop.includes('$12.40 of $50.00 spent'));
   check('the meter sits in the header with the model', await p.evaluate(() => document.querySelector('.chat-header #meter-btn') !== null));
-  check('without detailed stats, each model shows just its cost', (await p.$$('.meter-model')).length === 1 && (await p.$$('.meter-model-meta')).length === 0);
   await p.keyboard.press('Escape');
   check('Escape closes the summary', await p.isHidden('#meter-pop'));
   check('no Stats button while detailed stats are off', (await p.$$('.stats-btn')).length === 0);
@@ -35,12 +37,6 @@ export default async function ({ browser, site, mock, check }) {
   const used = await tokens('.stats-card');
   check('the tokens headline is sent plus written, as the bar splits it', used.parts.some(([k]) => k === 'written') && used.total === used.parts.reduce((a, [, n]) => a + n, 0));
   check('and says how many calls to the model the reply took', used.calls === '1 call to the model');
-  await p.click('#meter-btn');
-  const modelTokens = (await p.textContent('.meter-model-meta')).match(/([\d.]+)(k?) tokens/);
-  await p.keyboard.press('Escape');
-  let scale = 1;
-  if (modelTokens[2]) scale = 1000;
-  check('the chat title\'s call counts in the chat\'s tokens: the model\'s total is more than its one reply\'s', +modelTokens[1] * scale > used.total + 50);
   // The time breakdown: every part from send to the end, so the parts add up to the total.
   const timing = async (sel) => p.$eval(sel, (c) => ({
     total: parseFloat(c.querySelector('.stats-nums').textContent.match(/([\d.]+) stotal/)[1]),
@@ -51,16 +47,11 @@ export default async function ({ browser, site, mock, check }) {
     && Math.abs(quick.parts.reduce((a, [, t]) => a + t, 0) - quick.total) <= 0.1 * quick.parts.length);
 
   await pickModel(p, 'llama');
-  await send(p, 'a second, longer reply'); // long enough to time: a speed needs time between the first word and the last
+  await send(p, 'a second, longer reply');
   await p.click('#meter-btn');
   const pop2 = await p.textContent('#meter-pop');
-  const blocks = await p.$$eval('.meter-model', (bs) => bs.map((b) => b.textContent));
-  check('each model appears once, with speed before its tokens', blocks.length === 2 && blocks.every((b) => /\d+\/s · [\d.k]+ tokens \([\d.k]+ in · [\d.k]+ out\)/.test(b)));
-  check('models are sorted by cost, free ones after', blocks[0].startsWith('claude-haiku') && blocks[1].startsWith('llama-3.1-70b') && blocks[1].includes('Free'));
-  check('growth per reply shown', pop2.includes('Grows per reply'));
   check('context is measured against the model of the last reply', pop2.includes('/ 32.8k'));
-  const shares = await p.$$eval('.meter-share small', (xs) => xs.map((x) => x.textContent));
-  check('each model shows its share of the cost', shares.join() === '100%,0%');
+  check('after switching to a free model, the chat still shows what it cost so far', /Chat cost<?\$\d/.test(pop2));
   await p.keyboard.press('Escape');
 
   await send(p, 'cut this reply short');
@@ -85,13 +76,16 @@ export default async function ({ browser, site, mock, check }) {
   ));
   check('input written to the cache costs the cache-write price, not the plain input price', Math.abs(written.input - (500e-6 + 20e-6 + 375e-6)) < 1e-12 && Math.abs(written.output - 20e-6) < 1e-12);
 
-  // The meter's sums: a chat's other calls (its title) count in its totals, but not as replies; calls never
-  // reported make the cost a lower bound.
+  // The meter's sum: each reply at its own model's price, plus the chat's other calls (its title); calls
+  // never reported make the cost a lower bound.
   const sum = await p.evaluate(async () => (await import(new URL('app/stats.js', location.href))).summarize(
-    [{ role: 'assistant', stats: { model: 'm', input: 100, output: 10, cached: 40, context: 110, cost: { input: 1, output: 2 } } }],
-    {}, 'm', { calls: [{ model: 'm', input: 50, output: 5, cached: 0, cost: { input: 0.25, output: 0.25 } }], missed: 2 },
+    [
+      { role: 'assistant', stats: { model: 'm', input: 100, output: 10, context: 110, cost: { input: 1, output: 2 } } },
+      { role: 'assistant', stats: { model: 'n', input: 200, output: 10, context: 210, cost: { input: 0.5, output: 0.5 } } },
+    ],
+    {}, 'm', { calls: [{ model: 'm', input: 50, output: 5, cost: { input: 0.25, output: 0.25 } }], missed: 2 },
   ));
-  check('the chat title\'s call is in the chat\'s cost and tokens, but isn\'t a reply', sum.cost === 3.5 && sum.input === 150 && sum.output === 15 && sum.replies === 1 && sum.models[0].replies === 1);
+  check('the chat cost adds every reply at its own model\'s price, and the chat title\'s call', sum.cost === 4.5);
   check('and calls never reported are passed on, so the cost reads as at least that', sum.missed === 2);
   check('there\'s no next-reply cost guess', !('nextCost' in sum));
   const window = await p.evaluate(async () => {
@@ -154,8 +148,8 @@ export default async function ({ browser, site, mock, check }) {
   await pickModel(p, 'mistral-large');
   await send(p, 'echo no price given');
   await p.click('#meter-btn');
-  const mistral = await p.$$eval('.meter-model', (bs) => bs.map((b) => b.textContent).find((t) => t.startsWith('mistral-large')));
-  check('a model LiteLLM lists without a price shows an unknown cost, not Free', mistral.includes('—') && !mistral.includes('Free') && (await p.textContent('#meter-pop')).includes('Cost —'));
+  const mistral = await p.textContent('#meter-pop');
+  check('a model LiteLLM lists without a price makes the chat cost unknown, not Free', mistral.includes('Chat cost—') && !mistral.includes('Free'));
   await p.keyboard.press('Escape');
   await p.click('.msg.assistant:last-of-type .stats-btn');
   check('and so does its Stats card', (await p.textContent('.msg.assistant:last-of-type .stats-card')).includes('Price unknown'));

@@ -194,10 +194,7 @@ function render(options) {
     calls: [meta?.titleUse].filter(Boolean), // titles: titleUse
     missed: meta?.missed ?? 0,
   });
-  meter.render(usage, {
-    detailed: state.settings.showStats,
-    key: state.keyInfo,
-  });
+  meter.render(usage, { key: state.keyInfo });
   composer.setBusy(Boolean(state.streaming));
   composer.fit();
   let folder;
