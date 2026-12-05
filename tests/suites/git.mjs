@@ -165,6 +165,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#new-chat');
   await p.click('#attach-btn');
   await p.click('#attach-menu [data-action="folder"]');
+  // Kept: the chip turns into a git chip only after a later look for .git, so a poll would pass too early.
   await p.waitForTimeout(300);
   check('a plain folder keeps the folder chip', !(await p.$('.tray-chip.git')) && (await p.textContent('.tray-chip.folder')).startsWith('plain'));
   await send(p, 'echo hi');
