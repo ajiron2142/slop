@@ -17,6 +17,8 @@ export default async function ({ browser, site, mock, check }) {
     await p.fill('#input', text);
     await p.press('#input', 'Enter');
     await idle(p);
+    // Kept: the app still saves the chat and redraws the chat list after the reply ends, and the checks read
+    // both; nothing on the page marks that done.
     await p.waitForTimeout(100);
   };
 
@@ -66,7 +68,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.reload();
   await p.waitForSelector('#chat-list li[data-id]', { state: 'attached' });
   await p.click('#chat-list li:first-child .chat-open');
-  await p.waitForTimeout(300);
+  await p.waitForSelector('#chat-list li.active'); // the chat has loaded and is open
   await ask('echo after reload');
   const after = mock.requests.at(-1);
   check('after a reload the paste is gone and the model is told', !after.toolNames.includes('search_paste') && after.sent.includes('No longer available'));
