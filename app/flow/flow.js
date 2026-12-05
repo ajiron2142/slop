@@ -34,7 +34,7 @@ const secs = (ms) => {
 };
 
 // For activity.js: called once per reply with its record; returns { node, draw }.
-export function createFlow({ now = () => performance.now() } = {}) {
+export function createFlow() {
   return (r) => {
     const node = el('div', 'act-flow');
     const tree = el('div', 'flow-tree');
@@ -107,7 +107,7 @@ export function createFlow({ now = () => performance.now() } = {}) {
       r.node.classList.toggle('has-flow', r.places.length > 0);
       node.hidden = !shown;
       if (!shown) return;
-      const t = now();
+      const t = performance.now();
       const ended = r.ended != null;
       const at = r.steps.map(placeOf);
 

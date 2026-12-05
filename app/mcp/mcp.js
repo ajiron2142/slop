@@ -75,7 +75,7 @@ export const unreachable = (url) =>
 
 // Which of a server's tools are offered: only those marked read-only whose name and input schema a model
 // can take. Returns the offered tools and how many were hidden for each reason.
-export function sortTools(tools) {
+function sortTools(tools) {
   const offered = [];
   const hidden = { write: 0, name: 0, schema: 0, many: 0 };
   let list;
@@ -130,7 +130,7 @@ export function hiddenNote(hidden = {}, write = 'not marked read-only') { // ope
 // A tool call's result as text: text parts as they are, embedded text resources by their text, links by
 // their address; other content (pictures, sound) is named, not sent. With no content, the structured
 // result as indented JSON. Longer than one read, it's cut with a note.
-export function resultText(result) {
+function resultText(result) {
   let content;
   if (Array.isArray(result?.content)) {
     content = result.content;
@@ -209,7 +209,7 @@ async function answerFromEvents(res, id) {
 
 // One server: a session that starts on the first request (initialize, then "initialized"), and requests
 // that run once it has. A session the server has ended (HTTP 404) is started again once.
-export function mcpClient(url, token) {
+function mcpClient(url, token) {
   // { id, version }
   let session = null;
   // The session being started, shared by requests that come meanwhile.

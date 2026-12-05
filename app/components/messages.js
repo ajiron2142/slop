@@ -1,7 +1,7 @@
 import { el } from '../dom.js';
 import { renderMarkdown } from '../markdown.js';
 import { highlight } from '../highlight.js';
-import { fmt, replySpeed } from '../stats.js';
+import { fmt, speedOf } from '../stats.js';
 import { copyReply, copySelection } from '../copy.js';
 
 // The conversation pane: renders messages, follows the bottom while streaming,
@@ -102,7 +102,7 @@ function statsNodes(s, open) {
       part.append(el('div', 'stats-part-name', name), time, el('div', 'stats-seg'));
       bar.append(part);
     }
-    const speed = s.input != null && replySpeed(s);
+    const speed = s.input != null && speedOf(s);
     let writing = '';
     if (speed) {
       writing = `writing at ${Math.round(speed)} tok/s`;

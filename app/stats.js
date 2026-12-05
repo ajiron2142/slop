@@ -5,7 +5,7 @@
 // price. A price of 0 is free. Without a separate cached-input price, cached tokens cost the same
 // as other input, which is what no cache discount means; the same goes for input written to the
 // cache without a cache-write price.
-export function pricesOf(info) {
+function pricesOf(info) {
   const input = info?.input_cost_per_token;
   const output = info?.output_cost_per_token;
   if (typeof input !== 'number' || typeof output !== 'number') return null;
@@ -38,7 +38,7 @@ export function costOf(info, { input, output, cached = 0, written = 0 }) {
   };
 }
 
-const speedOf = (s) => {
+export const speedOf = (s) => {
   if (s.output && s.ms > s.firstMs) return s.output / ((s.ms - s.firstMs) / 1000);
   return null;
 };
@@ -124,7 +124,6 @@ export function summarize(messages, modelInfo, model, { calls = [], missed = 0 }
   };
 }
 
-export const replySpeed = speedOf;
 
 export const fmt = {
   int: (n) => Math.round(n).toLocaleString('en-US'),

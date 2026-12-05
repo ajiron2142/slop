@@ -12,7 +12,7 @@
 import { listThemes } from './theme.js';
 
 // The settings config.json may set, each a string. Anything else is refused with a message.
-export const DEFAULTABLE = [
+const DEFAULTABLE = [
   'baseUrl',
   'model',
   'systemPrompt',

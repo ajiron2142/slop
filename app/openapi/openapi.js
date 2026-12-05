@@ -84,7 +84,7 @@ function follow(spec, node) {
 }
 
 // The API's base address, from the spec and the address it was loaded from (see the rules above).
-export function baseOf(spec, specUrl) {
+function baseOf(spec, specUrl) {
   if (spec.swagger) {
     let schemes = [];
     if (Array.isArray(spec.schemes)) {

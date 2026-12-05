@@ -51,7 +51,7 @@ const EXTRAS = {
   calendar: { setting: 'm365Calendar', permission: 'Calendars.Read', label: 'Calendar' },
   files: { setting: 'm365Files', permission: 'Files.Read.All', label: 'OneDrive and SharePoint files' },
 };
-export const PERMISSIONS = [...BASE, ...Object.values(EXTRAS).map((x) => x.permission)];
+const PERMISSIONS = [...BASE, ...Object.values(EXTRAS).map((x) => x.permission)];
 const ALLOWED = ['openid', 'profile', 'email', 'offline_access', 'User.Read', ...PERMISSIONS];
 // Seconds Microsoft gets to answer one request.
 const WAIT = 30;
@@ -95,7 +95,7 @@ const tool = (name, description, properties, required = []) => ({
 const kindsOn = (on) => Object.keys(KINDS).filter((k) => k !== 'files' || on.files);
 
 // The tools for what's on: `on` is { calendar, files }.
-export const m365Tools = (on) => {
+const m365Tools = (on) => {
   // ---- the words for the optional parts, empty while a part is off ----
   let searchFiles = '';
   let kqlFiles = '';
@@ -185,7 +185,7 @@ const partsText = (on) => [
   on.files && 'OneDrive and SharePoint files',
 ].filter(Boolean).join(', ');
 
-export const m365Prompt = (user, on) => {
+const m365Prompt = (user, on) => {
   let account = '';
   if (user) {
     account = ` (${user})`;

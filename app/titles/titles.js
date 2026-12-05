@@ -17,7 +17,7 @@ const MAX_CHARS = 60;
 
 // The rule: the first non-empty line, without wrapping quotes or trailing punctuation, of at most
 // 8 words and 60 characters. Anything else is refused, and the chat keeps its first-message title.
-export function titleFrom(text) {
+function titleFrom(text) {
   const line = text.split('\n').find((l) => l.trim()) ?? '';
   const title = line
     .trim()

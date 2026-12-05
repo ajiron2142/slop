@@ -22,7 +22,7 @@ import { el } from '../dom.js';
 // px, an opened step's most height.
 const MAX_BOX = 200;
 
-export function createActivity({ now = () => performance.now(), flow = null } = {}) { // flow
+export function createActivity({ flow = null } = {}) { // flow
   // `${chat id}:${message ts}` → what that reply did.
   const replies = new Map();
   let timer = 0;
@@ -61,7 +61,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
   function draw(r) {
     // ---- the folded line ----
     const running = r.ended == null;
-    const t = now();
+    const t = performance.now();
     const tools = r.steps.filter((s) => s.kind === 'tool').length;
     const thinks = r.steps.filter((s) => s.kind === 'think');
     const notes = r.steps.filter((s) => s.kind === 'note').length;
@@ -217,7 +217,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
       head.type = 'button';
       const r = {
         model,
-        t0: now(),
+        t0: performance.now(),
         state: 'wait',
         ended: null,
         finish: null,
@@ -275,7 +275,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
       const set = (state) => { r.state = state; };
       const closeThinking = () => {
         const s = r.steps.at(-1);
-        if (s?.kind === 'think' && s.t1 == null) s.t1 = now();
+        if (s?.kind === 'think' && s.t1 == null) s.t1 = performance.now();
       };
       return {
         places(list) { r.places = list; draw(r); }, // flow: what this reply can reach, for the tree
@@ -287,7 +287,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
         thinking(delta) {
           let s = r.steps.at(-1);
           if (s?.kind !== 'think' || s.t1 != null) {
-            s = { kind: 'think', text: '', t0: now(), t1: null };
+            s = { kind: 'think', text: '', t0: performance.now(), t1: null };
             r.steps.push(s);
           }
           s.text += delta;
@@ -295,7 +295,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
           if (s.open) draw(r);
         },
         note(text) {
-          const t = now();
+          const t = performance.now();
           r.steps.push({ kind: 'note', text, t0: t, t1: t });
           draw(r);
         },
@@ -308,7 +308,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
         // The model started writing a tool call: thinking is over. Returns the time, which that
         // call's step starts from, so a step's time is the model writing the call plus running it.
         calling() {
-          const t = now();
+          const t = performance.now();
           closeThinking();
           if (r.state !== 'call') {
             set('call');
@@ -316,7 +316,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
           }
           return t;
         },
-        tool(call, t0 = now()) {
+        tool(call, t0 = performance.now()) {
           closeThinking();
           const s = {
             kind: 'tool',
@@ -337,7 +337,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
               label,
               result,
               size: size(result),
-              t1: now(),
+              t1: performance.now(),
               failed: result.startsWith('Error:'),
             });
             draw(r);
@@ -345,7 +345,7 @@ export function createActivity({ now = () => performance.now(), flow = null } = 
         },
         end(finish) {
           closeThinking();
-          r.ended = now();
+          r.ended = performance.now();
           // A call still running when the reply ended (stopped mid-call) is marked as stopped, so it
           // doesn't spin forever.
           for (const s of r.steps) {

@@ -18,7 +18,7 @@ import { el } from '../dom.js';
 // To remove it: delete app/patch/ and tests/suites/patch.mjs, and every line tagged "patch" (main.js,
 // components/messages.js, index.html, tests/run.mjs).
 
-export const MARKER = 'END_OF_PATCH';
+const MARKER = 'END_OF_PATCH';
 const COPY_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
 
 // For the system prompt. `roots` are the prefixes the model's paths start with in this chat (the
@@ -43,7 +43,7 @@ const PLAIN_START = /^--- (a\/.+|\/dev\/null)$/;
 const PLAIN_NEXT = /^\+\+\+ (b\/.+|\/dev\/null)$/;
 
 // The files a patch changes, or { error } naming the first line that breaks the rules.
-export function parsePatch(text) {
+function parsePatch(text) {
   const lines = text.replace(/\n$/, '').split('\n');
   const files = [];
   let file = null;
@@ -131,7 +131,7 @@ function withGitHeaders(text) {
 }
 
 // The text "Copy for terminal" puts on the clipboard.
-export function patchCommand(text) {
+function patchCommand(text) {
   const patch = withGitHeaders(text).replace(/\n?$/, '\n');
   return `git apply --recount --stat --summary --apply <<'${MARKER}'\n${patch}${MARKER}`;
 }
