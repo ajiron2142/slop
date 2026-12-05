@@ -12,21 +12,19 @@ const IMAGES = 'img.file-thumb, .tray-chip img';
 export function createViewer(chat) {
   chat.addEventListener('click', (e) => {
     const img = e.target.closest(IMAGES);
-    if (img) open(img);
+    if (!img) return;
+    const dialog = el('dialog', 'viewer');
+    dialog.setAttribute('aria-label', `${img.alt || 'Image'}. Press Esc or click to close.`);
+    const big = el('img');
+    big.src = img.src;
+    big.alt = img.alt;
+    dialog.append(big);
+    if (img.alt) dialog.append(el('div', 'viewer-name', img.alt));
+    // Anywhere: the image or the dimmed area.
+    dialog.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => dialog.remove());
+    // Inside the chat element, so it has the chat's theme.
+    img.closest('.chat').append(dialog);
+    dialog.showModal();
   });
-}
-
-function open(img) {
-  const dialog = el('dialog', 'viewer');
-  dialog.setAttribute('aria-label', `${img.alt || 'Image'}. Press Esc or click to close.`);
-  const big = el('img');
-  big.src = img.src;
-  big.alt = img.alt;
-  dialog.append(big);
-  if (img.alt) dialog.append(el('div', 'viewer-name', img.alt));
-  dialog.addEventListener('click', () => dialog.close()); // anywhere: the image or the dimmed area
-  dialog.addEventListener('close', () => dialog.remove());
-  // Inside the chat element, so it has the chat's theme.
-  img.closest('.chat').append(dialog);
-  dialog.showModal();
 }
