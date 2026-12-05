@@ -272,12 +272,20 @@ export default async function ({ browser, site, mock, check }) {
     const mid = (sel) => p.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
     check(`${theme === 'mono' ? 'monokai' : theme}: the empty message box fits before typing, centred with Send`, fresh === typed && Math.abs((await mid('#input')) - (await mid('#send-btn'))) <= 2);
     if (theme === 'bauhaus') {
+      // Moved here from the Bauhaus 3D suite when that theme was removed.
+      const name = (await p.textContent('#chat-name')).trim();
+      const active = (await p.textContent('#chat-list li.active .chat-open')).trim();
+      const nameShown = name === active && await p.isVisible('#chat-name') && !(await p.isVisible('.chat-word'));
+      check('bauhaus: the header shows the open chat\'s name', nameShown);
       check('bauhaus: Send\'s arrow sits in the middle of its circle', await p.$eval('#send-btn', (b) => {
         const r = b.getBoundingClientRect();
         const a = getComputedStyle(b, '::before');
         const gap = `${(r.height - 20) / 2}px`; // the same space above and beside it
         return a.maskImage !== 'none' && a.marginTop === gap && a.marginBottom === gap && a.marginLeft === `${(r.width - 20) / 2}px`;
       }));
+    }
+    if (theme === 'default') {
+      check('leaving Bauhaus puts the plain header back', await p.isVisible('.chat-word') && !(await p.isVisible('#chat-name')));
     }
   }
   // New chat's +, the sidebar button and the settings gear are in the same place open or closed, so the mouse never moves.

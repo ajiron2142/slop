@@ -43,7 +43,7 @@ A `config.json` in the web root sets slop up for everyone who opens it, so peopl
 ```
 
 - Every key is optional, and each is text. These are the only settings it can set; anything else is refused with a message in Settings, and the rest of the file still applies.
-- `theme` is one of the themes' ids: `monokai`, `linen`, `bauhaus`, `bauhaus3d`, or `""` for the plain look.
+- `theme` is one of the themes' ids: `monokai`, `linen`, `bauhaus`, or `""` for the plain look.
 - **Never put a secret in it.** Anyone who can load the page can read `config.json`, so `apiKey` is refused. The GitLab and Microsoft 365 client IDs aren't secrets (both are public, single-page apps).
 - **Changing it reaches everyone.** slop reads `config.json` on every load and doesn't copy it into anyone's browser, so an edit applies on the next reload to everyone who hasn't changed that setting. People who did keep their own value until they press Reset.
 - A setting someone sets back to the default (picking the default model or theme again counts) follows the default again.
