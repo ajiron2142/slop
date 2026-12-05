@@ -1,7 +1,7 @@
 // The reply's tree (optional add-on to activity): beside the opened steps, where the reply went, one
 // ring per call, a badge for failures; what's happening now stands out while it runs; pointing,
 // clicking or tapping picks out a box or step and fades the rest. Uses a folder and a paste.
-import { openApp, idle } from '../helpers.mjs';
+import { openApp, idle, until } from '../helpers.mjs';
 
 const LOG = Array.from({ length: 1200 }, (_, i) => (i === 600 ? `line ${i + 1} ERROR database timeout` : `line ${i + 1} INFO all good`)).join('\n');
 const fakePicker = async () => {
@@ -49,11 +49,11 @@ export default async function ({ browser, site, mock, check }) {
   check('the line to it doesn\'t move; only a place in use gets a moving line', (await p.$$(`${reply} .flow-wires path.on`)).length === 0);
   check('the tree grows as it goes: the places used so far, and no reply box until it writes', (await p.$$eval(`${reply} .flow-kids .flow-kind`, (xs) => xs.map((x) => x.textContent).join(','))) === 'Folder,Pasted text');
   await idle(p);
-  await p.waitForTimeout(100);
 
   // Done.
-  const kinds = await p.$$eval(`${reply} .flow-kids .flow-kind`, (xs) => xs.map((x) => x.textContent));
-  check('places come in the order first used, the reply last', kinds.join(',') === 'Folder,Pasted text,Reply');
+  const kinds = () => p.$$eval(`${reply} .flow-kids .flow-kind`, (xs) => xs.map((x) => x.textContent).join(','));
+  const inOrder = async () => (await kinds()) === 'Folder,Pasted text,Reply';
+  check('places come in the order first used, the reply last', await until(inOrder));
   check('each place says what it is and which one', (await p.textContent(`${box('folder')} .flow-name`)) === 'proj' && (await p.textContent(`${box('paste')} .flow-name`)) === 'Pastes in this chat');
   check('one ring per call, the failed one red, and a badge counting failures', (await p.textContent(`${box('folder')} .flow-meta`)) === '2 calls'
     && (await p.$$eval(`${box('folder')} .flow-mk`, (xs) => xs.map((x) => x.className).join('|'))) === 'flow-mk|flow-mk bad'
@@ -94,6 +94,8 @@ export default async function ({ browser, site, mock, check }) {
   const sideways = [];
   for (const width of [1280, 1024, 820]) {
     await p.setViewportSize({ width, height: 800 });
+    // Kept: the check is that it never scrolls sideways, so there is nothing to wait for; this lets the page
+    // settle at the new width first.
     await p.waitForTimeout(150);
     sideways.push(await p.evaluate(() => { const m = document.getElementById('messages'); return m.scrollWidth - m.clientWidth; }));
   }
@@ -101,8 +103,9 @@ export default async function ({ browser, site, mock, check }) {
 
   // Narrow: the tree goes above the steps.
   await p.setViewportSize({ width: 560, height: 800 });
-  await p.waitForTimeout(100);
-  check('on a narrow screen the tree sits above the steps', (await p.locator(`${reply} .act-flow`).boundingBox()).y < (await p.locator(`${reply} .act-step >> nth=0`).boundingBox()).y);
+  const top = async (sel) => (await p.locator(sel).boundingBox()).y;
+  const treeAbove = async () => (await top(`${reply} .act-flow`)) < (await top(`${reply} .act-step >> nth=0`));
+  check('on a narrow screen the tree sits above the steps', await until(treeAbove));
 
   check('no errors in the browser console', errors.length === 0);
   if (errors.length) console.log('    ', errors.join('\n     '));
