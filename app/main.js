@@ -29,7 +29,7 @@ import { createActivity } from './activity/activity.js'; // activity
 import { createFlow } from './flow/flow.js'; // flow
 import { patchPrompt, patchBlock } from './patch/patch.js'; // patch
 import { GIT_TOOLS, gitPrompt, isGitTool, runGitTool, isRepo, refreshGit, gitStatusOf } from './git/git.js'; // git
-import { SANDBOX_TOOLS, isSandboxTool, runSandboxTool, picturesNode, replyMarkdown } from './sandbox.js'; // sandbox
+import { SANDBOX_TOOLS, isSandboxTool, runSandboxTool, picturesNode, replyMarkdown } from './sandbox/sandbox.js'; // sandbox
 import { editNode } from './edit/edit.js'; // edit
 
 const state = {

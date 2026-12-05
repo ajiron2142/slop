@@ -20,8 +20,8 @@ export default async function ({ browser, site, mock, check }) {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(site);
-  const run = (code) => p.evaluate(async (code) => (await import('./app/sandbox.js')).runJs(code), code);
-  const result = (run) => p.evaluate(async (run) => (await import('./app/sandbox.js')).sandboxResult(run), run);
+  const run = (code) => p.evaluate(async (code) => (await import('./app/sandbox/sandbox.js')).runJs(code), code);
+  const result = (run) => p.evaluate(async (run) => (await import('./app/sandbox/sandbox.js')).sandboxResult(run), run);
 
   let r = await run('const xs = [3, 1, 2];\nconsole.log("sorted", xs.sort());\nxs.reduce((a, b) => a + b, 0) * 7');
   check('code runs and returns what it logged, then its last value', r.out === 'sorted [1,2,3]\n42' && !r.error);
@@ -108,12 +108,12 @@ export default async function ({ browser, site, mock, check }) {
   check('random() refuses a seed that isn\'t a whole number', /takes a whole number as its seed, like random\(42\)/.test((await run('random(0.5)')).error));
 
   // reads: what the other tools returned in this reply, given to the code as is.
-  r = await p.evaluate(async () => (await import('./app/sandbox.js')).runJs('reads.map((x) => x.tool + " " + x.args.path + " " + x.text.length).join()',
+  r = await p.evaluate(async () => (await import('./app/sandbox/sandbox.js')).runJs('reads.map((x) => x.tool + " " + x.args.path + " " + x.text.length).join()',
     { reads: [{ tool: 'read_file', args: '{"path":"proj/a.txt"}', text: 'hello' }, { tool: 'bad' }, { tool: 'list_files', args: 'not json', text: '' }] }));
   check('the code gets what the other tools returned, with their arguments', r.out === 'read_file proj/a.txt 5,list_files undefined 0');
   check('and can\'t change it', (await run('"use strict"; reads.push(1)')).error.startsWith('TypeError'));
   check('with nothing read, reads is empty', (await run('reads.length')).out === '0');
-  r = await p.evaluate(async () => (await import('./app/sandbox.js')).runJs('files.map((f) => f.name + " " + f.text.length).join()',
+  r = await p.evaluate(async () => (await import('./app/sandbox/sandbox.js')).runJs('files.map((f) => f.name + " " + f.text.length).join()',
     { files: [{ name: 'notes.md', text: 'abc' }, { name: 7, text: 'x' }, { name: 'paste ab12', text: '' }] }));
   check('the code gets the text attached in the chat', r.out === 'notes.md 3,paste ab12 0');
   check('with nothing attached, files is empty', (await run('files.length')).out === '0');
@@ -127,7 +127,7 @@ export default async function ({ browser, site, mock, check }) {
     window.postMessage({ id, out: 'forged', pictures: [], error: '' }, '*');
     const other = document.createElement('iframe');
     other.sandbox = 'allow-scripts';
-    other.src = 'sandbox/sandbox.html';
+    other.src = 'app/sandbox/sandbox.html';
     document.body.append(other); // another copy of the sandbox, but not slop's own
     other.onload = () => other.contentWindow.postMessage({ id, code: '"forged"' }, '*');
   }, id);
@@ -142,7 +142,7 @@ export default async function ({ browser, site, mock, check }) {
     route.fulfill({ response: res, body: (await res.text()).replace("frame-src 'self'; ", '') });
   });
   await b.goto(site);
-  const pending = b.evaluate(async () => (await import('./app/sandbox.js')).runJs('1'));
+  const pending = b.evaluate(async () => (await import('./app/sandbox/sandbox.js')).runJs('1'));
   await b.waitForTimeout(300); // let the page start the run
   await b.clock.runFor(10_000);
   r = await pending;
@@ -215,7 +215,7 @@ async function inTheApp({ browser, site, mock, check }) {
   check('as an image, so nothing inside it can run', await p.$eval(`${reply} .picture img`, (img, svg) => img.src === `data:image/svg+xml;base64,${btoa(svg)}` && img.naturalWidth === 120, SVG));
   await p.click(`${reply} .act-head`);
   check('the picture sits on white, as drawn', (await p.$eval(`${reply} .picture-paper`, (e) => getComputedStyle(e).backgroundColor)) === 'rgb(255, 255, 255)');
-  const told = await p.evaluate(async () => (await import('./app/sandbox.js')).SANDBOX_TOOLS[0].function.description);
+  const told = await p.evaluate(async () => (await import('./app/sandbox/sandbox.js')).SANDBOX_TOOLS[0].function.description);
   check('the model is told pictures show on white, that it needn\'t repeat them, and that it\'s plain browser JavaScript', told.includes('on a white background; the user already sees it, so don\'t repeat it in your text') && told.includes('no require or import'));
   check('the reply tree shows the Sandbox as a place', await p.isVisible(`${reply} .flow-box[data-flow-box="sandbox"]`));
 

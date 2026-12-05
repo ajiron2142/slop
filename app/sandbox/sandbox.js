@@ -1,20 +1,19 @@
 // Sandbox (optional add-on): the model can run a short piece of JavaScript to work something out
 // exactly, and draw SVG pictures with show(). The code runs in a Worker inside a hidden, sandboxed
-// iframe (sandbox/sandbox.html): it can't reach the network, this page, your files or your storage,
+// iframe (app/sandbox/sandbox.html): it can't reach the network, this page, your files or your storage,
 // and it's stopped after 5 seconds. See docs/plans/sandbox.md.
 //
 // It's turned on per chat from the + menu (a Sandbox chip shows it's on); only then is run_js offered.
 // Pictures are saved with the reply (msg.pictures), shown under its text as images, so nothing in
 // them can run, and never sent back to the model.
 //
-// To remove it: delete sandbox/, this file, styles/components/sandbox.css and tests/suites/sandbox.mjs,
-// the lines marked "sandbox" in index.html, nginx.conf, tests/run.mjs, main.js, components/messages.js
-// and components/composer.js, and the Dockerfile's sandbox/ line.
+// To remove it: delete app/sandbox/ and tests/suites/sandbox.mjs, and every line tagged "sandbox" (main.js,
+// components/messages.js, components/composer.js, index.html, nginx.conf, tests/servers.mjs, tests/run.mjs).
 
-import { el } from './dom.js';
-import { svgUrl, pictureCard } from './picture.js';
+import { el } from '../dom.js';
+import { svgUrl, pictureCard } from '../picture.js';
 
-const FRAME_URL = 'sandbox/sandbox.html';
+const FRAME_URL = 'app/sandbox/sandbox.html';
 const NO_ANSWER = 10000; // ms; the sandbox itself stops code at 5 s, so this only trips if it never loaded
 
 export const SANDBOX_TOOLS = [{
