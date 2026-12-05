@@ -14,7 +14,10 @@ import { el } from '../dom.js';
 import { svgUrl, pictureCard } from '../picture.js';
 
 const FRAME_URL = 'app/sandbox/sandbox.html';
-const NO_ANSWER = 10000; // ms; the sandbox itself stops code at 5 s, so this only trips if it never loaded
+// In ms. The sandbox itself stops code at 5 s, so this only trips if it never loaded.
+const NO_ANSWER = 10000;
+
+// ---- the tool the model is offered ----
 
 export const SANDBOX_TOOLS = [{
   type: 'function',
@@ -32,16 +35,31 @@ export const SANDBOX_TOOLS = [{
       'reads holds what the other tools returned in the earlier rounds of this reply, oldest first, as [{ tool, args, text }]. ' +
       'files holds the text files and pastes the user attached in this chat, oldest first, as [{ name, text }] (a paste is named "paste <id>"), whole even when you were only shown part. ' +
       'Use reads and files to work on that data as is instead of copying it into your code.',
-    parameters: { type: 'object', properties: { code: { type: 'string', description: 'The JavaScript to run.' } }, required: ['code'] },
+    parameters: {
+      type: 'object',
+      properties: {
+        code: {
+          type: 'string',
+          description: 'The JavaScript to run.',
+        },
+      },
+      required: ['code'],
+    },
   },
 }];
 
 export const isSandboxTool = (name) => name === 'run_js';
 
-let frame = null; // the hidden iframe, made on first use
-let ready = null; // resolves once its runner is listening
-let isReady = () => {}; // ready's resolve
-const waiting = new Map(); // job id -> resolve
+// ---- the hidden frame ----
+
+// Made on first use.
+let frame = null;
+// Resolves once the frame's runner is listening.
+let ready = null;
+// ready's resolve.
+let isReady = () => {};
+// Job id -> resolve.
+const waiting = new Map();
 
 addEventListener('message', (e) => {
   // Only the iframe's own window can answer, and only for a job it was given.
@@ -50,24 +68,35 @@ addEventListener('message', (e) => {
   const done = waiting.get(e.data?.id);
   if (!done) return;
   waiting.delete(e.data.id);
-  done({
-    out: typeof e.data.out === 'string' ? e.data.out : '',
-    pictures: Array.isArray(e.data.pictures) ? e.data.pictures.filter((p) => typeof p === 'string') : [],
-    error: typeof e.data.error === 'string' ? e.data.error : '',
-  });
+  let out = '';
+  if (typeof e.data.out === 'string') {
+    out = e.data.out;
+  }
+  let pictures = [];
+  if (Array.isArray(e.data.pictures)) {
+    pictures = e.data.pictures.filter((p) => typeof p === 'string');
+  }
+  let error = '';
+  if (typeof e.data.error === 'string') {
+    error = e.data.error;
+  }
+  done({ out, pictures, error });
 });
 
 function open() {
   if (frame) return ready;
   ready = new Promise((resolve) => { isReady = resolve; });
   frame = document.createElement('iframe');
-  frame.sandbox = 'allow-scripts'; // no allow-same-origin: an opaque origin
+  // No allow-same-origin: an opaque origin.
+  frame.sandbox = 'allow-scripts';
   frame.src = FRAME_URL;
   frame.hidden = true;
   frame.title = 'Sandbox';
   document.body.append(frame);
   return ready;
 }
+
+// ---- running code ----
 
 // Runs the code and resolves to { out, pictures, error }. The code also sees `reads`, what the other tools
 // returned in this reply ([{ tool, args, text }]), and `files`, the text attached in this chat
@@ -79,9 +108,15 @@ export function runJs(code, { reads = [], files = [] } = {}) {
       waiting.delete(id);
       resolve({ out: '', pictures: [], error: `Error: the sandbox didn't answer within ${NO_ANSWER / 1000} s.` });
     }, NO_ANSWER);
-    waiting.set(id, (run) => { clearTimeout(timer); resolve(run); });
+    waiting.set(id, (run) => {
+      clearTimeout(timer);
+      resolve(run);
+    });
     open().then(() => {
-      if (waiting.has(id)) frame.contentWindow.postMessage({ id, code: String(code), reads, files }, '*'); // an opaque origin can only be addressed as '*'
+      if (waiting.has(id)) {
+        // An opaque origin can only be addressed as '*'.
+        frame.contentWindow.postMessage({ id, code: String(code), reads, files }, '*');
+      }
     });
   });
 }
@@ -92,7 +127,14 @@ export function sandboxResult({ out, pictures, error }) {
   const parts = [];
   if (out) parts.push(out.replace(/\n$/, ''));
   if (error) parts.push(error);
-  if (pictures.length) parts.push(`Showed ${pictures.length} picture${pictures.length === 1 ? '' : 's'} (${pictures.map((p) => `${kb(p)} KB`).join(', ')})`);
+  if (pictures.length) {
+    let plural = 's';
+    if (pictures.length === 1) {
+      plural = '';
+    }
+    const sizes = pictures.map((p) => `${kb(p)} KB`).join(', ');
+    parts.push(`Showed ${pictures.length} picture${plural} (${sizes})`);
+  }
   return parts.join('\n') || '(no output)';
 }
 
@@ -105,13 +147,24 @@ export async function runSandboxTool(argsJson, inputs = {}) {
     code = undefined;
   }
   if (typeof code !== 'string' || !code.trim()) {
-    return { label: "Couldn't run code", result: 'Error: run_js needs { "code": "…" } with the JavaScript to run.', pictures: [] };
+    return {
+      label: "Couldn't run code",
+      result: 'Error: run_js needs { "code": "…" } with the JavaScript to run.',
+      pictures: [],
+    };
   }
   const run = await runJs(code, inputs);
-  return run.error
-    ? { label: 'Ran code (failed)', result: `Error: the run failed.\n${sandboxResult(run)}`, pictures: run.pictures }
-    : { label: 'Ran code', result: sandboxResult(run), pictures: run.pictures };
+  if (run.error) {
+    return {
+      label: 'Ran code (failed)',
+      result: `Error: the run failed.\n${sandboxResult(run)}`,
+      pictures: run.pictures,
+    };
+  }
+  return { label: 'Ran code', result: sandboxResult(run), pictures: run.pictures };
 }
+
+// ---- showing and copying pictures ----
 
 // A reply's pictures, under its text, each with the card every picture has (picture.js).
 export function picturesNode(msg) {
