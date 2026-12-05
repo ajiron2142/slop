@@ -1,0 +1,19 @@
+# On every push to a branch other than main: run the tests only. Nothing is published.
+# (Pushes to main run them in site.yml, alongside publishing.)
+name: Tests
+
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble # the browser the tests expect, already installed
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm test
