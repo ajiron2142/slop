@@ -83,9 +83,13 @@ export function createComposer({
 
   // git: "slop · main ⇡2⇣1": the branch, and commits to push and to pull (as of the last fetch).
   function gitParts(chip) {
-    const { branch, ahead, behind } = folderGit;
+    const { branch, ahead, behind, problem } = folderGit;
     chip.classList.add('git');
     chip.append(el('span', 'git-sep', '·'), el('span', 'git-branch', branch));
+    if (problem) {
+      chip.title += `\nGit: slop can't read this repository: ${problem}`;
+      return;
+    }
     let sync = '';
     if (ahead) sync += `⇡${ahead}`;
     if (behind) sync += `⇣${behind}`;

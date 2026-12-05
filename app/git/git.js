@@ -105,13 +105,22 @@ const readText = async (dir, path) => (await fileAt(dir, path))?.text() ?? null;
 async function openRepo(root) {
   if (repos.has(root)) return repos.get(root);
   let git;
-  // Also null when .git is a file (a worktree).
   try {
     git = await root.getDirectoryHandle('.git');
-  } catch {
-    return null;
+  } catch (e) {
+    if (e.name !== 'TypeMismatchError') return null;
+    // .git is a file: a worktree or a submodule, whose repository is in another folder.
+    const problem = 'its .git is a file pointing elsewhere (a worktree or submodule). Connect the main checkout instead';
+    repos.set(root, { root, problem });
+    return repos.get(root);
   }
   const repo = { root, git, objects: new Map(), packs: null };
+  // Formats slop doesn't read: said plainly instead of failing on a ref or an object later.
+  const config = (await readText(git, 'config')) ?? '';
+  if (/^\s*objectformat\s*=\s*sha256/im.test(config)) repo.problem = "it uses SHA-256 ids, which slop can't read";
+  if (/^\s*refstorage\s*=\s*reftable/im.test(config)) {
+    repo.problem = "it keeps its branches in the reftable format, which slop can't read";
+  }
   // A shallow clone lacks history before these commits; treat them as the first ones.
   repo.shallow = new Set(((await readText(git, 'shallow')) ?? '').split('\n').filter(Boolean));
   repos.set(root, repo);
@@ -507,8 +516,13 @@ async function compare(repo, a, b, path, out) {
   if (a?.sha === b?.sha) return;
   const isDir = (e) => e?.mode === '40000';
   if (!isDir(a) && !isDir(b)) {
-    // 160000 is a submodule.
-    if (a?.mode !== '160000' && b?.mode !== '160000') out.push({ path, before: a?.sha, after: b?.sha });
+    // 160000 is a submodule: its entry is a commit in another repository.
+    const commit = (e) => (e?.mode === '160000' && e.sha.slice(0, 7)) || 'none';
+    if (a?.mode === '160000' || b?.mode === '160000') {
+      out.push({ path, note: `a submodule, moved from ${commit(a)} to ${commit(b)}; slop doesn't look inside` });
+    } else {
+      out.push({ path, before: a?.sha, after: b?.sha });
+    }
     return;
   }
   let ta = new Map();
@@ -565,26 +579,28 @@ async function flatten(repo, tree, path) {
   return out;
 }
 
-async function walkFiles(dir, prefix, rules, out = []) {
+// Files under `dir`, minus ignored ones and the folders in `skip` (submodules).
+async function walkFiles(dir, prefix, rules, skip, out = []) {
   for await (const entry of dir.values()) {
     if (out.length >= MAX_UNTRACKED) break;
     let path = entry.name;
     if (prefix) path = `${prefix}/${entry.name}`;
-    if (isIgnored(rules, path, entry.kind === 'directory')) continue;
+    if (isIgnored(rules, path, entry.kind === 'directory') || skip.has(path)) continue;
     if (entry.kind === 'file') {
       out.push([path, entry]);
     } else {
-      await walkFiles(entry, path, await withIgnoreFile(entry, path, rules), out);
+      await walkFiles(entry, path, await withIgnoreFile(entry, path, rules), skip, out);
     }
   }
   return out;
 }
 
-// .git/index: path -> { sha, size, mtime } for the files git tracks (versions 2 to 4).
+// .git/index (versions 2 to 4): { entries: path -> { sha, size, mtime, mode, skip }, written }.
+// skip is a sparse checkout's skip-worktree flag; written is when the index was saved, in seconds.
 async function readIndex(repo) {
   const file = await fileAt(repo.git, 'index');
   const out = new Map();
-  if (!file) return out;
+  if (!file) return { entries: out, written: 0 };
   const buf = new Uint8Array(await file.arrayBuffer());
   const view = new DataView(buf.buffer);
   // "DIRC"
@@ -596,12 +612,17 @@ async function readIndex(repo) {
   for (let n = 0; n < count; n++) {
     const start = i;
     const mtime = view.getUint32(i + 8);
+    const mode = view.getUint32(i + 24);
     const size = view.getUint32(i + 36);
     const sha = hex(buf.subarray(i + 40, i + 60));
     const flags = view.getUint16(i + 60);
     i += 62;
-    // From version 3, the extended flag adds two more flag bytes.
-    if (version >= 3 && flags & 0x4000) i += 2;
+    // From version 3, the extended flag adds two more flag bytes; 0x4000 there is skip-worktree.
+    let skip = false;
+    if (version >= 3 && flags & 0x4000) {
+      skip = Boolean(view.getUint16(i) & 0x4000);
+      i += 2;
+    }
     if (version === 4) {
       // The name is how much of the previous name to drop, then what to add.
       let c = buf[i++];
@@ -620,10 +641,14 @@ async function readIndex(repo) {
       i = start + ((end - start + 8) & ~7);
     }
     // Only stage 0: in a merge conflict, stages 1 to 3 hold the versions being merged.
-    if ((flags >> 12 & 3) === 0) out.set(name, { sha, size, mtime });
+    if ((flags >> 12 & 3) === 0) out.set(name, { sha, size, mtime, mode, skip });
   }
-  return out;
+  return { entries: out, written: Math.floor(file.lastModified / 1000) };
 }
+
+// A Git LFS pointer: the small text git keeps in place of a large file stored elsewhere.
+const LFS = 'version https://git-lfs.github.com/spec/v1';
+const isLfsPointer = async (repo, sha) => utf8((await readObject(repo, sha)).data.subarray(0, LFS.length)) === LFS;
 
 async function hashBlob(bytes) {
   const head = new TextEncoder().encode(`blob ${bytes.length}\0`);
@@ -635,10 +660,16 @@ async function hashBlob(bytes) {
 async function workingChanges(repo, tree, path) {
   let committed = new Map();
   if (tree) committed = await flatten(repo, tree, path);
-  const index = await readIndex(repo).catch(() => new Map());
+  const { entries: index, written } = await readIndex(repo).catch(() => ({ entries: new Map(), written: 0 }));
   const inPath = (p) => !path || p === path || p.startsWith(`${path}/`);
-  const tracked = new Set([...committed.keys(), ...[...index.keys()].filter(inPath)]);
-  const out = [];
+  // Left out of a sparse checkout on purpose (a sparse index lists whole folders, ending in "/"): git shows
+  // nothing for them, so neither does slop.
+  const sparse = [...index].filter(([, e]) => e.skip).map(([p]) => p);
+  const outside = (p) => sparse.some((s) => p === s || (s.endsWith('/') && p.startsWith(s)));
+  const submodules = new Set([...index].filter(([p, e]) => e.mode === 0o160000 && inPath(p)).map(([p]) => p));
+  const listed = [...committed.keys(), ...[...index.keys()].filter(inPath)];
+  const tracked = new Set(listed.filter((p) => !outside(p) && !submodules.has(p)));
+  const out = [...submodules].map((p) => ({ path: p, note: "a submodule; slop doesn't look inside" }));
 
   // ---- tracked files ----
   for (const p of tracked) {
@@ -649,7 +680,9 @@ async function workingChanges(repo, tree, path) {
       continue;
     }
     const known = index.get(p);
-    const same = known && known.size === file.size && known.mtime === Math.floor(file.lastModified / 1000);
+    const secs = Math.floor(file.lastModified / 1000);
+    // A file saved in the same second as the index (or later) may have changed unseen: it's read, as in git.
+    const same = known && known.size === file.size && known.mtime === secs && secs < written;
     let bytes = null;
     let sha;
     if (same) {
@@ -658,7 +691,9 @@ async function workingChanges(repo, tree, path) {
       bytes = new Uint8Array(await file.arrayBuffer());
       sha = await hashBlob(bytes);
     }
-    if (sha !== before) {
+    if (sha !== before && before && await isLfsPointer(repo, before)) {
+      out.push({ path: p, note: "a Git LFS file: slop sees only its pointer, so it isn't compared" });
+    } else if (sha !== before) {
       let after = sha;
       if (bytes) after = { bytes };
       out.push({ path: p, before, after });
@@ -683,7 +718,7 @@ async function workingChanges(repo, tree, path) {
   };
   if (start) {
     const rules = await ignoreRulesFor(repo.root, path, exclude);
-    for (const [p, handle] of await walkFiles(start, path, rules)) {
+    for (const [p, handle] of await walkFiles(start, path, rules, submodules)) {
       if (!tracked.has(p)) await untracked(p, await handle.getFile());
     }
   }
@@ -769,7 +804,12 @@ async function content(repo, side) {
 // Changes as text: a summary, then a unified diff per file until the size limit.
 // Each change is { path, before, after } with blob ids or, for working files, { bytes }.
 async function describe(repo, changes, what) {
-  if (!changes.length) return `No ${what}.`;
+  // Changes slop can't show (submodules, Git LFS files), listed last with why.
+  const notes = changes.filter((c) => c.note).map((c) => `${forModel(repo.root, c.path)} (${c.note})`);
+  let tail = '';
+  if (notes.length) tail = `\n\nNot compared:\n${notes.sort().join('\n')}`;
+  changes = changes.filter((c) => !c.note);
+  if (!changes.length) return `No ${what}.${tail}`;
   const parts = [];
   const listed = [];
   let size = 0;
@@ -824,7 +864,7 @@ async function describe(repo, changes, what) {
     listed.push(`${shown} (${counts}, not shown: ask with path${ask})`);
   }
   const count = parts.length + listed.length;
-  if (!count) return `No ${what}.`;
+  if (!count) return `No ${what}.${tail}`;
   let files = 'files';
   if (count === 1) files = 'file';
   const summary = `${count} ${files} changed, +${add} −${del}: ${what}`;
@@ -832,7 +872,7 @@ async function describe(repo, changes, what) {
   if (listed.length > MAX_UNSHOWN) unshown += `\n…and ${listed.length - MAX_UNSHOWN} more`;
   const sections = [summary, ...parts];
   if (listed.length) sections.push(`Not shown:\n${unshown}`);
-  return sections.join('\n\n');
+  return sections.join('\n\n') + tail;
 }
 
 async function log(repo, { range, path, search, limit }) {
@@ -935,6 +975,7 @@ export async function runGitTool(root, name, argsJson) {
     args = JSON.parse(argsJson || '{}');
     const repo = await openRepo(root);
     if (!repo) throw new Error('the connected folder is not a git repository');
+    if (repo.problem) throw new Error(`slop can't read this repository: ${repo.problem}`);
     if (name === 'git_log') return await log(repo, args);
     return await diff(repo, args);
   } catch (e) {
@@ -975,6 +1016,7 @@ async function upstreamOf(repo, branch) {
 }
 
 async function branchStatus(repo) {
+  if (repo.problem) return { branch: "can't read", ahead: null, behind: null, problem: repo.problem };
   const head = (await readText(repo.git, 'HEAD'))?.trim() ?? '';
   let branch = null;
   if (head.startsWith('ref: refs/heads/')) branch = head.slice(16);

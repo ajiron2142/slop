@@ -58,8 +58,17 @@ function makeRepo() {
   put(work, 'src/app.js', 'console.log("hello again")\n');
   run(work, 'commit', '-am', 'Local change one');
   put(work, 'notes.txt', 'notes\n');
+  // A Git LFS file: git keeps a pointer; the folder holds the real file.
+  put(work, 'art/logo.bin', 'version https://git-lfs.github.com/spec/v1\noid sha256:' + 'a'.padEnd(64, 'b') + '\nsize 9\n');
   run(work, 'add', '.');
   run(work, 'commit', '-m', 'Local change two');
+  put(work, 'art/logo.bin', 'real art\n');
+  // A submodule (a commit of another repository, here added straight to the index) with a file inside.
+  run(work, 'update-index', '--add', '--cacheinfo', `160000,${run(work, 'rev-parse', 'HEAD').trim()},lib`);
+  put(work, 'lib/inner.txt', 'inside the submodule\n');
+  // Outside a sparse checkout: marked skip-worktree and not in the folder, which isn't a deletion.
+  run(work, 'update-index', '--skip-worktree', 'notes.txt');
+  rmSync(join(work, 'notes.txt'));
   // Uncommitted work: an edit, a deletion, a staged new file, an untracked file and ignored ones.
   put(work, 'README.md', '# Work\n\nMore words.\n');
   rmSync(join(work, 'deploy/route.yaml'));
@@ -160,7 +169,10 @@ export default async function ({ browser, site, mock, check }) {
   const work = (await tool('git_diff')).result;
   check('uncommitted changes include edits, deletions, staged and new files', work.includes('+More words.') && work.includes('--- a/work/deploy/route.yaml\n+++ /dev/null') && work.includes('+++ b/work/staged.txt') && work.includes('+++ b/work/new.txt'));
   check('a file too big for one answer shows its start, cut off with a note', work.includes('+++ b/work/zz/big.txt\n') && work.includes('+big line 1 with some words\n') && work.includes("… (cut off: this file's diff is") && !work.includes('big line 2000 '));
-  check('the list of files not shown is capped', work.includes('Not shown:\nwork/zz/s-01.txt (+1 −0, not shown: ask with path)') && work.endsWith('\n…and 10 more') && work.split('\n').filter((l) => l.startsWith('work/zz/s-')).length === 50);
+  check('the list of files not shown is capped', work.includes('Not shown:\nwork/zz/s-01.txt (+1 −0, not shown: ask with path)') && work.includes('\n…and 10 more\n\nNot compared:\n') && work.split('\n').filter((l) => l.startsWith('work/zz/s-')).length === 50);
+  check('a Git LFS file and a submodule are named as not compared', work.endsWith('Not compared:\nwork/art/logo.bin (a Git LFS file: slop sees only its pointer, so it isn\'t compared)\nwork/lib (a submodule; slop doesn\'t look inside)'));
+  check("a submodule's files aren't listed as new", !work.includes('inner.txt'));
+  check('a file outside a sparse checkout is not shown as deleted', !work.includes('notes.txt'));
   check('asked for alone, the too-big file shows its start', (await tool('git_diff', { path: 'work/zz/big.txt' })).result.includes('+big line 1 with some words\n'));
   check('asked for alone, an ignored file stays out', (await tool('git_diff', { path: 'work/debug.log' })).result.startsWith('No uncommitted changes'));
   check('ignored files are left out', !work.includes('out.js') && !work.includes('debug.log'));
@@ -168,6 +180,25 @@ export default async function ({ browser, site, mock, check }) {
   check('short ids, ~ and ^ work', (await tool('git_diff', { from: repo.git('rev-parse', '--short=5', 'HEAD^') })).result.includes('Local change one'));
   check('unknown revisions are an error, not a crash', (await tool('git_log', { range: 'nope' })).result === 'Error: unknown revision "nope"');
   check('other .git files are never read as refs', (await tool('git_log', { range: 'config' })).result.startsWith('Error: unknown revision'));
+
+  // Repositories slop can't read say why: a worktree (.git is a file), SHA-256 ids, reftable branches.
+  const odd = (name, config) => p.evaluate(async ([name, config]) => {
+    const top = await (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true });
+    let dir = top;
+    let file = 'config';
+    if (!config) file = '.git';
+    if (config) dir = await top.getDirectoryHandle('.git', { create: true });
+    const w = await (await dir.getFileHandle(file, { create: true })).createWritable();
+    await w.write(config || 'gitdir: /elsewhere/.git/worktrees/x');
+    await w.close();
+    const git = await import('./app/git/git.js');
+    return { result: (await git.runGitTool(top, 'git_log', '{}')).result, chip: await git.refreshGit(top) };
+  }, [name, config]);
+  const worktree = await odd('tree', '');
+  check('a worktree says to connect the main checkout', worktree.result === "Error: slop can't read this repository: its .git is a file pointing elsewhere (a worktree or submodule). Connect the main checkout instead");
+  check("and its chip says it can't read it", worktree.chip.branch === "can't read" && worktree.chip.problem.includes('worktree'));
+  check('a SHA-256 repository says so', (await odd('sha', '[extensions]\n\tobjectformat = sha256\n')).result.includes('SHA-256'));
+  check('a reftable repository says so', (await odd('reftable', '[extensions]\n\trefstorage = reftable\n')).result.includes('reftable'));
 
   // Through the chat: the tools are offered and run.
   await send(p, 'git: what changed?');
