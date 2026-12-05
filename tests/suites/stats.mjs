@@ -104,7 +104,7 @@ export default async function ({ browser, site, mock, check }) {
       { role: 'assistant', stats: { model: 'm', input: 100, output: 10, context: 110, cost: { input: 1, output: 2 } } },
       { role: 'assistant', stats: { model: 'n', input: 200, output: 10, context: 210, cost: { input: 0.5, output: 0.5 } } },
     ],
-    {}, 'm', { calls: [{ model: 'm', input: 50, output: 5, cost: { input: 0.25, output: 0.25 } }], missed: 2 },
+    {}, { calls: [{ model: 'm', input: 50, output: 5, cost: { input: 0.25, output: 0.25 } }], missed: 2 },
   ));
   check('the chat cost adds every reply at its own model\'s price, and the chat title\'s call', sum.cost === 4.5);
   check('and calls never reported are passed on, so the cost reads as at least that', sum.missed === 2);
@@ -114,14 +114,15 @@ export default async function ({ browser, site, mock, check }) {
     const chat = [{ role: 'assistant', stats: { model: 'gone', input: 900, output: 100, context: 1000, limit: 4000 } }, { role: 'assistant', stats: { model: 'small', input: 1500, output: 500, context: 2000 } }];
     const info = {
       small: { max_input_tokens: 8000 },
-      big: { max_input_tokens: 100000 },
-      tiny: { max_input_tokens: 1000 },
     };
-    return { big: summarize(chat, info, 'big'), tiny: summarize(chat, info, 'tiny'), saved: summarize(chat.slice(0, 1), {}, 'big'), short: [fmt.short(1_250_000), fmt.short(32768)] };
+    return {
+      now: summarize(chat, info),
+      saved: summarize(chat.slice(0, 1), {}),
+      short: [fmt.short(1_250_000), fmt.short(32768)],
+    };
   });
-  check('the window is the last reply\'s model\'s, not the picked one\'s', window.big.limit === 8000 && window.big.percent === 25 && window.tiny.percent === 25 && window.big.model === 'small');
+  check('the window is the last reply\'s model\'s', window.now.limit === 8000 && window.now.percent === 25 && window.now.model === 'small');
   check('a model LiteLLM no longer lists uses the window saved with its reply', window.saved.limit === 4000 && window.saved.percent === 25);
-  check('only a picked model the chat won\'t fit makes it too long', !window.big.tooLong && window.tiny.tooLong && window.tiny.tooLongFor === 'tiny');
   check('millions read as M', window.short.join() === '1.3M,32.8k');
   check('the chat title\'s call has its usage reported, so this chat has nothing uncounted', !(await label()).endsWith('+'));
 
@@ -194,15 +195,11 @@ export default async function ({ browser, site, mock, check }) {
   const stopped = await p.textContent('.msg.assistant:last-of-type .stats-card');
   check('a stopped reply says so, without token counts', stopped.startsWith('Stopped by you') && !stopped.includes('tokens') && stopped.includes('Token counts arrive'));
 
-  // A chat bigger than the picked model can take: red meter and a hint.
+  // A chat bigger than the model's window.
   await p.click('#new-chat');
   await pickModel(p, 'llama-3.1-70b');
   await send(p, 'huge question');
-  await p.click('#meter-btn');
-  const huge = await p.textContent('#meter-pop');
-  check('a chat too long for the model shows a warning', huge.includes('Too long for llama-3.1-70b') && await p.evaluate(() => document.getElementById('meter-btn').classList.contains('too-long')));
   check('past 100% the label says so, not a runaway number', (await label()).startsWith('>100%'));
-  await p.keyboard.press('Escape');
 
   // A chat's meter is its own: measured against the model that wrote its last reply, whatever is picked now.
   await p.click('#new-chat');

@@ -51,29 +51,19 @@ export const speedOf = (s) => {
 
 // Everything the meter shows for one chat: its context and its cost. The context window is the one of
 // the model that wrote the chat's last reply (LiteLLM's figure, or the one saved with the reply when
-// LiteLLM no longer lists it), so a chat's numbers stay the same whichever model is picked. `model` is
-// the picked one: only to warn when the chat no longer fits it, since it would get the whole chat next.
+// LiteLLM no longer lists it), so a chat's numbers stay the same whichever model is picked.
 // Each reply's cost was worked out at its own model's price when it came. `calls` are the chat's other
 // calls to a model, outside its replies (the chat title), counted in the cost like a reply's; `missed`
 // is how many calls the provider took whose token report never came (stopped or failed mid-answer), so
 // their cost is missing from the total and it's shown as a lower bound.
-export function summarize(messages, modelInfo, model, { calls = [], missed = 0 } = {}) {
+export function summarize(messages, modelInfo, { calls = [], missed = 0 } = {}) {
   const replies = messages.filter((m) => m.role === 'assistant' && m.stats?.input != null);
   if (!replies.length) return null;
   const last = replies.at(-1).stats;
   const context = last.context;
   const limit = limitOf(modelInfo[last.model]) ?? last.limit ?? null;
-  const fits = (max) => !(max && context > max);
-  const picked = limitOf(modelInfo[model]);
   let percent = null;
   if (limit) percent = Math.round((context / limit) * 100);
-  // The model the chat no longer fits, named in the warning.
-  let tooLongFor;
-  if (fits(picked)) {
-    tooLongFor = last.model;
-  } else {
-    tooLongFor = model;
-  }
   // Unknown when any call's price is.
   const all = [...replies.map((m) => m.stats), ...calls];
   let cost = null;
@@ -83,8 +73,6 @@ export function summarize(messages, modelInfo, model, { calls = [], missed = 0 }
     context,
     limit,
     percent,
-    tooLong: !fits(limit) || !fits(picked),
-    tooLongFor,
     cost,
     // Calls not in the cost: it's at least this much.
     missed,

@@ -183,7 +183,7 @@ function render(options) {
   }
   messages.render(state.active?.messages ?? [], streamingMsg, { ...options, showStats: state.settings.showStats });
   const meta = state.active?.meta;
-  const usage = summarize(state.active?.messages ?? [], state.modelInfo, state.settings.model, {
+  const usage = summarize(state.active?.messages ?? [], state.modelInfo, {
     calls: [meta?.titleUse].filter(Boolean), // titles: titleUse
     missed: meta?.missed ?? 0,
   });

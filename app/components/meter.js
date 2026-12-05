@@ -36,22 +36,10 @@ function bar(percent, state = '') {
 
 function context(sum) {
   if (sum.limit == null) return [line('Context window', `${fmt.int(sum.context)} tokens`)];
-  let state = '';
-  if (sum.tooLong) {
-    state = 'bad';
-  }
-  const nodes = [
+  return [
     line('Context window', `${fmt.short(sum.context)} / ${fmt.short(sum.limit)} `, pct(sum)),
-    bar(sum.percent, state),
+    bar(sum.percent),
   ];
-  if (sum.tooLong) {
-    nodes.push(el(
-      'div',
-      'meter-cap bad',
-      `Too long for ${sum.tooLongFor}: start a new chat or pick a model with a bigger window.`,
-    ));
-  }
-  return nodes;
 }
 
 // Only when LiteLLM reports a budget for your key.
@@ -135,7 +123,6 @@ export function createMeter({ row, button, pop }) {
         toggle(false);
         return;
       }
-      button.classList.toggle('too-long', sum.tooLong);
       ring.style.setProperty('--p', `${Math.min(100, sum.percent ?? 0)}%`);
       ring.hidden = sum.percent == null;
       let size;
