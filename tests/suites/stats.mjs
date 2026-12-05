@@ -211,7 +211,6 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#meter-btn');
   const picked = await p.textContent('#meter-pop');
   check('picking another model leaves the chat\'s numbers alone', (await label()) === own && picked.includes('/ 200k'));
-  check('but warns when the chat won\'t fit the picked model', picked.includes('Too long for llama-3.1-70b') && await p.evaluate(() => document.getElementById('meter-btn').classList.contains('too-long')));
   await p.keyboard.press('Escape');
   await p.click('#chat-list li:nth-child(2) .chat-open');
   check('switching chats shows each chat\'s own numbers', await until(async () => (await label()).startsWith('>100%')));

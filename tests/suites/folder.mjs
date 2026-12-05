@@ -144,7 +144,7 @@ export default async function ({ browser, site, mock, check }) {
   check('a reply cut off mid tool call stops there, and says so', mock.requests.length === before + 1 && (await p.textContent('.msg.assistant:last-of-type .reply-note')).startsWith('Cut off') && !(await p.$('.msg.error')));
   await send(p, 'notools please');
   const err = await p.textContent('.msg.error:last-of-type');
-  check('a model without tool support gets a clear error', err.includes('UnsupportedParamsError') && err.includes('disconnect the folder'));
+  check('a model without tool support shows the server\'s own error, nothing added', err.includes('UnsupportedParamsError') && !err.includes('disconnect the folder'));
 
   const id = await p.evaluate(() => document.querySelector('#chat-list li.active').dataset.id);
   p.once('dialog', (d) => d.accept());
