@@ -26,7 +26,7 @@ import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab
 import { createM365, isM365Tool } from './m365.js'; // m365
 import { createMcp } from './mcp.js'; // mcp
 import { createActivity } from './activity/activity.js'; // activity
-import { createFlow } from './flow.js'; // flow
+import { createFlow } from './flow/flow.js'; // flow
 import { patchPrompt, patchBlock } from './patch.js'; // patch
 import { GIT_TOOLS, gitPrompt, isGitTool, runGitTool, isRepo, refreshGit, gitStatusOf } from './folder-git.js'; // git
 import { SANDBOX_TOOLS, isSandboxTool, runSandboxTool, picturesNode, replyMarkdown } from './sandbox.js'; // sandbox

@@ -1,4 +1,4 @@
-import { el } from './dom.js';
+import { el } from '../dom.js';
 
 // The reply's tree (optional add-on to the activity add-on): beside the opened steps, a small tree of
 // where the reply went: you, the model, each place it used (a folder, a GitLab project, pasted text),
@@ -18,8 +18,8 @@ import { el } from './dom.js';
 // starts with "Error:"; a place's badge counts failures up to 9, then says 9+, so it's always a
 // circle. Below 640px wide the tree goes above the steps.
 //
-// To remove it: delete this file and styles/components/flow.css, their lines in index.html and
-// tests/run.mjs, tests/suites/flow.mjs, and the lines marked "flow" in activity.js and main.js.
+// To remove it: delete app/flow/ and tests/suites/flow.mjs, and every line tagged "flow" (main.js,
+// activity/activity.js, index.html, tests/run.mjs).
 
 const RING = '<svg viewBox="0 0 10 10" aria-hidden="true"><circle class="flow-track" cx="5" cy="5" r="4"/><circle class="flow-fill" cx="5" cy="5" r="4"/></svg>';
 const SVG = 'http://www.w3.org/2000/svg';
