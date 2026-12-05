@@ -18,14 +18,14 @@
 // URL-encoded, and anything else is refused. Nothing is kept but the settings (tenant and client ID,
 // stored with the other settings) and the token, which lives in this tab only, like sign-in's.
 //
-// To remove it: delete this file, app/m365-text.js, styles/components/m365.css and tests/suites/m365.mjs,
-// their lines in index.html and tests/run.mjs (including the "m365" menu item and the Settings slot),
-// the fake Microsoft in tests/servers.mjs, and the lines marked "m365" in main.js and composer.js.
+// To remove it: delete app/m365/ and tests/suites/m365.mjs, its part of tests/servers.mjs (marked "m365"),
+// and every line tagged "m365" (main.js, components/composer.js, index.html with its menu item and Settings
+// slot, tests/run.mjs).
 
-import { el } from './dom.js';
-import { createAuth } from './oidc.js';
-import { defaultNoteFor } from './components/default-note.js'; // config defaults
-import { MAX_LINES, MAX_CHARS, splitLines, numberedRange } from './lines.js';
+import { el } from '../dom.js';
+import { createAuth } from '../oidc.js';
+import { defaultNoteFor } from '../components/default-note.js'; // config defaults
+import { MAX_LINES, MAX_CHARS, splitLines, numberedRange } from '../lines.js';
 import { cleanMail, teamsText, snippet, htmlToText, eventText, officeText, OFFICE } from './m365-text.js';
 
 const LOGIN = 'https://login.microsoftonline.com';

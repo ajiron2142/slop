@@ -23,7 +23,7 @@ import { createViewer } from './viewer/viewer.js'; // viewer
 import { createAuth, renderSignIn } from './oidc.js'; // sign-in
 import { autoTitle } from './titles/titles.js'; // titles
 import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab/gitlab.js'; // gitlab
-import { createM365, isM365Tool } from './m365.js'; // m365
+import { createM365, isM365Tool } from './m365/m365.js'; // m365
 import { createMcp } from './mcp.js'; // mcp
 import { createActivity } from './activity/activity.js'; // activity
 import { createFlow } from './flow/flow.js'; // flow
