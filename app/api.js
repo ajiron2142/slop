@@ -53,8 +53,8 @@ async function request(settings, path, init = {}, retried = false) {
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     throw new ApiError(
-      'The request failed before any response arrived. ' +
-        'Most likely CORS (the LiteLLM host does not allow this origin), or the URL is wrong or unreachable.',
+      'No response arrived. The browser doesn\'t say why: the URL may be wrong, the host unreachable, ' +
+        'or the host may not allow this site (CORS).',
       'cors',
     );
   }
