@@ -61,13 +61,11 @@ export default async function ({ browser, site, mock, check }) {
   // Another branch, from the chip.
   await p.click('.tray-chip.gitlab .gitlab-branch');
   await p.waitForSelector('dialog.gitlab-picker.branches[open] .gitlab-project');
+  if (process.env.PREVIEW) await p.screenshot({ path: `preview/${process.env.PREVIEW}-gitlab-branches.png` }); // preview
   const names = await p.$$eval('dialog.gitlab-picker.branches .gitlab-project', (rows) => rows.map((r) => r.textContent));
   check('the branch list comes from GitLab: default first, then the latest pushed, with how long ago', names.join(',') === 'maindefault2h,release/2.45h,feat/sso2d');
   await p.keyboard.press('Escape');
   check('Esc closes it without changing the branch', !(await p.$('dialog.gitlab-picker')) && (await p.textContent('.tray-chip.gitlab')).includes('·main'));
-  await p.click('.tray-chip.gitlab .gitlab-branch');
-  await p.click('dialog.gitlab-picker.branches .gitlab-head-chip');
-  check('clicking the chip again closes it', !(await p.$('dialog.gitlab-picker')));
   await p.click('.tray-chip.gitlab .gitlab-branch');
   await p.fill('dialog.gitlab-picker.branches input', 'rel');
   await p.waitForFunction(() => document.querySelectorAll('dialog.gitlab-picker.branches .gitlab-project').length === 1);

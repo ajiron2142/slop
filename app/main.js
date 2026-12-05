@@ -934,14 +934,14 @@ const composer = createComposer({
     if (project) setGitlabProject(project); // gitlab
   }, // gitlab
   onDisconnectGitlab: () => setGitlabProject(null), // gitlab
-  onPickGitlabBranch: async (chipEl) => { // gitlab
+  onPickGitlabBranch: async () => { // gitlab
     let current; // gitlab
     if (state.active) { // gitlab
       current = state.active.meta.gitlab; // gitlab
     } else { // gitlab
       current = state.draftGitlab; // gitlab
     } // gitlab
-    const project = current && await gitlab.pickBranch(current, chipEl); // gitlab
+    const project = current && await gitlab.pickBranch(current); // gitlab
     if (project) setGitlabProject(project); // gitlab
   }, // gitlab
   onToggleM365: () => setM365(!m365On()), // m365

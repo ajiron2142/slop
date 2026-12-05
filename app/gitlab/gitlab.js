@@ -364,7 +364,7 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
   // A searchable list in a dialog: `load(query)` gives the items, `row(item)` its [name, note, disabled], and
   // picking one closes the dialog with it (Esc or a click outside closes it with null). With `chip`, the
   // list grows up out of that chip: a copy of it is the dialog's bottom edge, right where it was.
-  function choose({ className, placeholder, load, row, chip: from = null }) {
+  function choose({ className, placeholder, load, row }) {
     return new Promise((resolve) => {
       const dialog = el('dialog', `gitlab-picker ${className}`);
       const q = el('input');
@@ -425,22 +425,6 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
       // Inside the chat, so it has the chat's theme.
       chat.append(dialog);
 
-      // ---- grown out of the chip ----
-      if (from) {
-        const head = from.cloneNode(true);
-        head.querySelector('.tray-remove')?.remove();
-        const caret = head.querySelector('.gitlab-caret');
-        if (caret) caret.textContent = '▴';
-        head.classList.add('gitlab-head-chip');
-        head.addEventListener('click', () => done(null));
-        dialog.append(head);
-        const r = from.getBoundingClientRect();
-        Object.assign(dialog.style, {
-          left: `${r.left}px`,
-          bottom: `${innerHeight - r.bottom}px`,
-          minWidth: `${r.width}px`,
-        });
-      }
       dialog.showModal();
       q.focus();
       show();
@@ -476,13 +460,12 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
     return { id: p.id, path: p.path_with_namespace, ref: p.default_branch };
   }
 
-  // The branch list, grown out of the chip: the default branch first, then the most recently pushed,
+  // The branch list: the default branch first, then the most recently pushed,
   // each with how long ago its last commit was. The one in use is marked like any choice: a tinted row, semibold.
-  async function pickBranch(project, chipEl) {
+  async function pickBranch(project) {
     const b = await choose({
       className: 'branches',
       placeholder: 'Find a branch',
-      chip: chipEl,
       load: async (query) => {
         let search = '';
         if (query) search = `&search=${encodeURIComponent(query)}`;

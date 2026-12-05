@@ -1,0 +1,29 @@
+# g5-preview branch only: pictures before (lean) and after (this branch), committed back here.
+name: Preview
+
+on:
+  push:
+    branches: [g5-preview]
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    if: "!contains(github.event.head_commit.message, 'Preview pictures')"
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: npm ci
+      - run: mkdir -p preview && PREVIEW=after node tests/run.mjs gitlab preview || true
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git checkout origin/lean -- app styles fonts index.html
+          PREVIEW=before node tests/run.mjs gitlab preview || true
+          git checkout HEAD -- app styles fonts index.html
+      - run: |
+          git config user.name preview && git config user.email preview@users.noreply.github.com
+          git add -f preview/*.png && git commit -qm "Preview pictures" && git push -q origin HEAD:g5-preview

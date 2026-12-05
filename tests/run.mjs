@@ -24,6 +24,7 @@ import gitlab from './suites/gitlab.mjs'; // gitlab
 import m365 from './suites/m365.mjs'; // m365
 import mcp from './suites/mcp.mjs'; // mcp
 import openapi from './suites/openapi.mjs'; // openapi
+import preview from './suites/preview.mjs';
 
 // An add-on's suite is tagged like the add-on's other lines, so removing the add-on removes it too.
 const SUITES = {
@@ -45,6 +46,7 @@ const SUITES = {
   openapi, // openapi
   stats,
   speed,
+  preview,
 };
 
 const args = process.argv.slice(2);
