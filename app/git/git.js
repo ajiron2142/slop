@@ -788,10 +788,6 @@ async function describe(repo, changes, what) {
       listed.push(`${shown} (binary or larger than 1 MB, not shown)`);
       continue;
     }
-    // Only line endings differ.
-    if (before !== null && after !== null && before.replace(/\r\n/g, '\n') === after.replace(/\r\n/g, '\n')) {
-      continue;
-    }
     const lines = diffLines(before ?? '', after ?? '', before === null);
     add += lines.stats.add;
     del += lines.stats.del;
