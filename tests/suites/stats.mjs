@@ -1,6 +1,6 @@
 // The usage meter and "Show detailed stats": context and cost, per-model totals that add up,
 // switching models, free and unpriced models, cut-off and stopped replies, phone layout.
-import { openApp, idle, send, pickModel } from '../helpers.mjs';
+import { openApp, idle, send, pickModel, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
@@ -28,8 +28,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#settings-btn');
   await p.check('#set-stats');
   await p.click('#close-settings');
-  await p.waitForTimeout(150);
-  check('Stats button appears when turned on', (await p.$$('.stats-btn')).length === 1);
+  check('Stats button appears when turned on', await until(async () => (await p.$$('.stats-btn')).length === 1));
   await p.click('.stats-btn');
   const card = await p.textContent('.stats-card');
   check('Stats card: how it ended, model, tokens, cost, context', card.startsWith('Completedclaude-haiku') && /\d+tokens/.test(card) && card.includes('$') && card.includes('of 200,000'));
@@ -166,17 +165,18 @@ export default async function ({ browser, site, mock, check }) {
   await p.reload();
   await p.waitForSelector('#chat-list li[data-id]', { state: 'attached' });
   await p.click('#chat-list li:first-child .chat-open');
-  await p.waitForTimeout(300);
-  check('stats and the setting survive a reload', (await p.$$('.stats-btn')).length >= 3 && !(await p.isHidden('#meter-row')));
+  check('stats and the setting survive a reload', await until(async () => (await p.$$('.stats-btn')).length >= 3 && !(await p.isHidden('#meter-row'))));
   await p.click('.msg.assistant:last-of-type .stats-btn');
   check('the time breakdown is saved with the reply', (await p.$$('.msg.assistant:last-of-type .stats-part')).length > 0);
 
   await p.fill('#input', 'a long one to stop');
   await p.press('#input', 'Enter');
-  await p.waitForTimeout(250);
+  // Stop only once some of the reply is written: a reply stopped before it wrote anything is removed.
+  await p.waitForFunction(() => document.querySelector('.msg.streaming .body')?.textContent.trim());
   await p.click('#send-btn');
   await idle(p);
-  await p.waitForTimeout(100);
+  // The finished reply has its Stats button only once its stats are in.
+  await p.waitForSelector('.msg.assistant:last-of-type .stats-btn');
   await p.click('.msg.assistant:last-of-type .stats-btn');
   const stopped = await p.textContent('.msg.assistant:last-of-type .stats-card');
   check('a stopped reply says so, without token counts', stopped.startsWith('Stopped by you') && !stopped.includes('tokens') && stopped.includes('Token counts arrive'));
@@ -204,11 +204,9 @@ export default async function ({ browser, site, mock, check }) {
   check('but warns when the chat won\'t fit the picked model', picked.includes('Too long for llama-3.1-70b') && await p.evaluate(() => document.getElementById('meter-btn').classList.contains('too-long')));
   await p.keyboard.press('Escape');
   await p.click('#chat-list li:nth-child(2) .chat-open');
-  await p.waitForTimeout(300);
-  check('switching chats shows each chat\'s own numbers', (await label()).startsWith('>100%'));
+  check('switching chats shows each chat\'s own numbers', await until(async () => (await label()).startsWith('>100%')));
   await p.click('#chat-list li:first-child .chat-open');
-  await p.waitForTimeout(300);
-  check('and switching back gives the same numbers as before', (await label()) === own);
+  check('and switching back gives the same numbers as before', await until(async () => (await label()) === own));
   await pickModel(p, 'claude-haiku');
   check('a chat that fits the picked model has no warning', !(await p.evaluate(() => document.getElementById('meter-btn').classList.contains('too-long'))));
 
@@ -216,11 +214,14 @@ export default async function ({ browser, site, mock, check }) {
   check('a new chat hides the meter', await p.isHidden('#meter-row'));
   await p.setViewportSize({ width: 390, height: 844 });
   await p.click('#menu-btn');
-  await p.waitForTimeout(300);
+  // The sidebar slides in; click its chat once it has stopped moving.
+  await p.waitForFunction(() => document.querySelector('.app.sidebar-open .sidebar')?.getAnimations().length === 0);
   await p.click('#chat-list li:first-child .chat-open');
-  await p.waitForTimeout(300);
+  // A new chat hides the meter, so it shows once the opened chat is drawn.
+  await p.waitForSelector('#meter-btn', { state: 'visible' });
   await p.click('#meter-btn');
-  await p.waitForTimeout(100);
+  // The summary opens at once, with no animation.
+  await p.waitForSelector('#meter-pop', { state: 'visible' });
   check('the summary fits on a phone', await p.evaluate(() => {
     const r = document.getElementById('meter-pop').getBoundingClientRect();
     return r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
