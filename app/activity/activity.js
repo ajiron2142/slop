@@ -22,21 +22,23 @@ import { el } from '../dom.js';
 // px, an opened step's most height.
 const MAX_BOX = 200;
 
+// Under a second in milliseconds, so a quick local read shows its time instead of 0.0s.
+// The flow add-on uses it too, so its times read the same as the steps beside it.
+export const secs = (ms) => {
+  if (Math.round(ms) < 1000) {
+    return `${Math.round(ms)} ms`;
+  } else if (ms < 60_000) {
+    return `${(ms / 1000).toFixed(1)}s`;
+  } else {
+    return `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`;
+  }
+};
+
 export function createActivity({ flow = null } = {}) { // flow
   // `${chat id}:${message ts}` → what that reply did.
   const replies = new Map();
   let timer = 0;
 
-  // Under a second in milliseconds, so a quick local read shows its time instead of 0.0s.
-  const secs = (ms) => {
-    if (Math.round(ms) < 1000) {
-      return `${Math.round(ms)} ms`;
-    } else if (ms < 60_000) {
-      return `${(ms / 1000).toFixed(1)}s`;
-    } else {
-      return `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`;
-    }
-  };
   const size = (text) => {
     const bytes = new TextEncoder().encode(text).length;
     let lines = 0;

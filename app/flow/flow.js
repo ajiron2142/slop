@@ -1,4 +1,5 @@
 import { el } from '../dom.js';
+import { secs } from '../activity/activity.js';
 
 // The reply's tree (optional add-on to the activity add-on): beside the opened steps, a small tree of
 // where the reply went: you, the model, each place it used (a folder, a GitLab project, pasted text),
@@ -24,14 +25,6 @@ import { el } from '../dom.js';
 
 const RING = '<svg viewBox="0 0 10 10" aria-hidden="true"><circle class="flow-track" cx="5" cy="5" r="4"/><circle class="flow-fill" cx="5" cy="5" r="4"/></svg>';
 const SVG = 'http://www.w3.org/2000/svg';
-// As in the steps beside it.
-const secs = (ms) => {
-  if (Math.round(ms) < 1000) {
-    return `${Math.round(ms)} ms`;
-  } else {
-    return `${(ms / 1000).toFixed(1)}s`;
-  }
-};
 
 // For activity.js: called once per reply with its record; returns { node, draw }.
 export function createFlow() {
