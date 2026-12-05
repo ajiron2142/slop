@@ -1,7 +1,7 @@
 // Sandbox (optional add-on): the model can run a short piece of JavaScript to work something out
 // exactly, and draw SVG pictures with show(). The code runs in a Worker inside a hidden, sandboxed
 // iframe (app/sandbox/sandbox.html): it can't reach the network, this page, your files or your storage,
-// and it's stopped after 5 seconds. See docs/plans/sandbox.md.
+// and it's stopped after 5 seconds.
 //
 // It's turned on per chat from the + menu (a Sandbox chip shows it's on); only then is run_js offered.
 // Pictures are saved with the reply (msg.pictures), shown under its text as images, so nothing in

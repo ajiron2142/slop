@@ -12,6 +12,13 @@ A lean, static chat UI for a LiteLLM proxy. These are the musts. Read them befor
 - **Ask before anything heavy or anything that changes how the app works.** Show a mockup (an artifact that also works on a phone, plus a desktop screenshot) before design changes.
 - **No emojis in the UI.** Text symbols like ⓘ ⇡ ⇣ ↶ are fine.
 
+## Why it's like this
+
+- Tools go to the model only in chats that turn something on, so plain chats work with models that can't use tools.
+- The sandbox runs code in its own page, in a sandboxed frame with no same-origin access, so nothing it runs can reach slop, the network or storage.
+- Pictures are drawn for white in every theme, so a shared picture looks the same everywhere.
+- Copy reply keeps pictures as markdown image references to data URLs: raw SVG pasted into markdown breaks in common renderers.
+
 ## How code is written
 
 These ten were agreed one by one. Every change follows them.
