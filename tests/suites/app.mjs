@@ -152,9 +152,15 @@ export default async function ({ browser, site, mock, check }) {
   check('unsupported files are refused with a notice', (await p.$$('.tray-chip')).length === 4 && (await p.textContent('#notice')).includes('doc.pdf'));
   await p.click('.tray-chip:nth-child(3) .tray-remove');
   check('× removes an attachment', (await p.$$('.tray-chip')).length === 3);
+  await drop('big.log', 'text/plain', `${'x'.repeat(150_000)}END`);
+  check(
+    'a text file over 100,000 characters is attached cut, with a notice',
+    await until(async () => (await p.$$('.tray-chip')).length === 4) && (await p.textContent('#notice')).includes('big.log'),
+  );
   await send(p, 'echo files');
   const sent = mock.requests.at(-1);
   check('API gets the image and the inlined text files', sent.images === 1 && sent.hasFile && sent.model.includes('mini'));
+  check('the model is told the big file was cut', sent.sent.includes('only the first 100,000 characters') && !sent.sent.includes('xEND'));
   check('the system prompt starts with the date and time zone', /^Today is \w+day, \w+ \d{1,2}, \d{4}\. The user's time zone is .+ \(UTC[+-]\d\d:\d\d\)\.$/m.test(sent.system.split('\n')[0]));
   // A tool runs only if this reply offered it; any other call gets an error back, and the reply goes on.
   await send(p, 'rogue made_up_tool {}');

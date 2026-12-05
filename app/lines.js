@@ -2,8 +2,10 @@
 
 // Lines per read.
 export const MAX_LINES = 1000;
-// Characters per read, for minified files with huge lines.
+// Characters per read, a hard limit; attached text files are cut to it too.
 export const MAX_CHARS = 100_000;
+// Characters per line in a numbered read, so one huge minified line can't fill it.
+const MAX_LINE = 2000;
 
 // How long one search may take, in ms, before it's stopped.
 const SEARCH_LIMIT = 5000;
@@ -80,7 +82,7 @@ export function headAndTail(lines, head, tail) {
   const part = (from, to) => {
     let body = '';
     for (let n = from; n <= to && body.length < MAX_CHARS / 2; n++) {
-      body += `${n}\t${lines[n - 1].slice(0, 2000)}\n`;
+      body += `${n}\t${lines[n - 1].slice(0, MAX_LINE)}\n`;
     }
     return body;
   };
@@ -89,20 +91,26 @@ export function headAndTail(lines, head, tail) {
     `${part(start, lines.length)}(lines 1–${head} and ${start}–${lines.length} of ${lines.length})`;
 }
 
-// Lines start_line..end_line, numbered, at most MAX_LINES at a time, with a note saying what's left.
+// Lines start_line..end_line, numbered, at most MAX_LINES lines and MAX_CHARS characters at a time,
+// each line cut at MAX_LINE, with a note saying what's left.
 export function numberedRange(lines, start, end) {
   const from = Math.min(Math.max(1, start ?? 1), lines.length);
   const to = Math.min(lines.length, end ?? Infinity, from + MAX_LINES - 1);
   let body = '';
   let last = from - 1;
-  for (let n = from; n <= to && body.length < MAX_CHARS; n++, last++) {
-    body += `${n}\t${lines[n - 1].slice(0, MAX_CHARS)}\n`;
+  let cut = '';
+  for (let n = from; n <= to; n++) {
+    const line = `${n}\t${lines[n - 1].slice(0, MAX_LINE)}\n`;
+    if (body.length + line.length > MAX_CHARS) break;
+    if (lines[n - 1].length > MAX_LINE) cut = `; lines over ${MAX_LINE} characters are cut`;
+    body += line;
+    last = n;
   }
   let note;
   if (last < lines.length) {
-    note = `(lines ${from}–${last} of ${lines.length}; next: start_line ${last + 1})`;
+    note = `(lines ${from}–${last} of ${lines.length}${cut}; next: start_line ${last + 1})`;
   } else {
-    note = `(lines ${from}–${last} of ${lines.length})`;
+    note = `(lines ${from}–${last} of ${lines.length}${cut})`;
   }
   return { from, last, text: body + note };
 }

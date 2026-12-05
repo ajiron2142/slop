@@ -1,8 +1,8 @@
 import { el, onClickOutside, onWidthChange } from '../dom.js';
+import { MAX_CHARS } from '../lines.js';
 import { isBigPaste, createPaste } from '../paste/paste.js'; // paste
 
 const MAX_IMAGE = 10 * 1024 * 1024;
-const MAX_TEXT = 512 * 1024;
 const TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|jsonl|yaml|yml|toml|ini|xml|html|css|js|mjs|ts|jsx|tsx|py|rb|go|rs|java|kt|c|h|cpp|hpp|cs|php|sh|ps1|sql|log|env|conf)$/i;
 
 const DOC_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>'; // paste
@@ -235,11 +235,13 @@ export function createComposer({
           }
           files.push({ kind: 'image', name: file.name || 'pasted-image.png', dataUrl: await readAs(file, 'url') });
         } else if (file.type.startsWith('text/') || TEXT_EXT.test(file.name)) {
-          if (file.size > MAX_TEXT) {
-            notify(`${file.name} is larger than 512 KB.`);
-            continue;
+          // Text is cut at MAX_CHARS, like any read. Four bytes a character is always enough to tell.
+          let text = await readAs(file.slice(0, MAX_CHARS * 4), 'text');
+          if (text.length > MAX_CHARS) {
+            notify(`${file.name} is over 100,000 characters, so only its start is attached.`);
+            text = `${text.slice(0, MAX_CHARS)}\n(cut: only the first 100,000 characters were attached)`;
           }
-          files.push({ kind: 'text', name: file.name, text: await readAs(file, 'text') });
+          files.push({ kind: 'text', name: file.name, text });
         } else {
           notify(`${file.name} can't be attached: only images and text files are supported.`);
         }

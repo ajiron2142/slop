@@ -95,7 +95,17 @@ export default async function ({ browser, site, mock, check }) {
   check('read can return just some lines, numbered', part.result === '3\t  timeout: 30s\n4\t  host: chat.example.com\n(lines 3–4 of 4)' && part.label === 'Read project/deploy/route.yaml:3–4');
   const long = (await tool('read_file', { path: 'project/long.txt' })).result;
   check('a long file comes back in parts', long.startsWith('1\tline 1\n') && long.endsWith('(lines 1–1000 of 1500; next: start_line 1001)'));
-  check('a short file comes back as is', (await tool('read_file', { path: 'project/README.md' })).result === '# Project');
+  // A read stops before 100,000 characters, and a huge minified line is cut at 2,000.
+  const capped = await p.evaluate(async () => {
+    const { numberedRange } = await import('./app/lines.js');
+    return numberedRange(Array.from({ length: 80 }, () => 'y'.repeat(5000)), 1).text;
+  });
+  check(
+    'a read never passes 100,000 characters, and says long lines are cut',
+    capped.length < 100_000 && capped.includes('2\t') && !capped.includes('y'.repeat(2001)) &&
+      / of 80; lines over 2000 characters are cut; next: start_line \d+\)$/.test(capped),
+  );
+  check('a short file comes back as is',(await tool('read_file', { path: 'project/README.md' })).result === '# Project');
 
   check('the system prompt mentions the folder', lastRequest().system.includes('"project"') && lastRequest().hasTools);
   check('the folder stays connected after sending', (await p.textContent('#tray')).includes('project'));
