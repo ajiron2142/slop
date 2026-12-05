@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const SELECTORS = JSON.parse(readFileSync(new URL('./shot-selectors.json', import.meta.url), 'utf8'));
-const MAX_PER = 6;
+const MAX_PER = 20;
 const OUT = 'shots';
 mkdirSync(OUT, { recursive: true });
 
