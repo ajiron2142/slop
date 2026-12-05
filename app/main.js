@@ -82,7 +82,6 @@ const deletedIds = new Set();
 
 const notice = $('notice');
 // Looked up once, like the rest.
-const chatName = $('chat-name');
 
 // Requests can go out with a pasted API key or, when sign-in is set up, while signed in.
 const canAuth = () => Boolean(state.settings.apiKey || state.auth?.signedIn());
@@ -176,14 +175,8 @@ const mcpKeys = () => {
 
 // ---- rendering ----
 
-// The open chat's name in the header, for themes that show it (base.css hides it).
-function drawName() {
-  chatName.textContent = state.active?.meta.title ?? '';
-}
-
 function render(options) {
   sidebar.render(state.chats, state.active?.meta.id);
-  drawName();
   let streamingMsg = null;
   if (state.streaming?.chat === state.active) {
     streamingMsg = state.streaming.msg;
@@ -225,7 +218,6 @@ async function reloadChatList() {
     state.chats = await store.listChatMeta();
   }
   sidebar.render(state.chats, state.active?.meta.id);
-  drawName();
 }
 
 // ---- models ----

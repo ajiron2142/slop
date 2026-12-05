@@ -88,8 +88,6 @@
   font-weight: 500;
   line-height: 1.1;
 }
-/* The open chat's name, empty in a new chat. Hidden here; a theme can show it in place of "Chat". */
-.chat-name { display: none; }
 
 
 

@@ -262,23 +262,6 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#close-settings');
   await send(p, 'echo a second message');
 
-  // Bauhaus shows the open chat's name in the header; the other themes don't.
-  for (const theme of ['bauhaus', 'linen']) {
-    await p.click('#settings-btn');
-    await p.click('#theme-picker .model');
-    await p.keyboard.type(theme);
-    await p.keyboard.press('Enter');
-    await p.click('#close-settings');
-    if (theme === 'bauhaus') {
-      const name = (await p.textContent('#chat-name')).trim();
-      const active = (await p.textContent('#chat-list li.active .chat-open')).trim();
-      const nameShown = name === active && await p.isVisible('#chat-name') && !(await p.isVisible('.chat-word'));
-      check('bauhaus: the header shows the open chat\'s name', nameShown);
-    }
-    if (theme === 'linen') {
-      check('leaving Bauhaus puts the plain header back', await p.isVisible('.chat-word') && !(await p.isVisible('#chat-name')));
-    }
-  }
   await p.click('#collapse-btn');
   // The setting is saved in the background; reload once it's there.
   await until(() => p.evaluate(async () => (await (await import('./app/storage.js')).loadSettings()).sidebarCollapsed === true));
