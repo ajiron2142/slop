@@ -4,18 +4,23 @@
 // secure handshake) so its first request doesn't wait for that. theme.js and main.js keep this copy up to date.
 (function () {
   var saved = {};
-  try { saved = JSON.parse(localStorage.getItem('chat-boot')) || {}; } catch (e) {}
+  try {
+    saved = JSON.parse(localStorage.getItem('chat-boot')) || {};
+  } catch (e) {}
   var link = saved.theme && document.querySelector('link[data-theme="' + saved.theme + '"]');
   if (link) {
     link.media = 'all';
-    document.querySelectorAll('.themed').forEach(function (n) { n.classList.add('theme-' + saved.theme); });
+    document.querySelectorAll('.themed').forEach(function (n) {
+      n.classList.add('theme-' + saved.theme);
+    });
   }
   if (saved.collapsed) document.getElementById('app').classList.add('collapsed');
   if (/^https:\/\/[^/]+$/.test(saved.proxy || '')) {
     var warm = document.createElement('link');
     warm.rel = 'preconnect';
     warm.href = saved.proxy;
-    warm.crossOrigin = 'anonymous'; // the app's requests to it carry no cookies, so this is the connection they use
+    // The app's requests to it carry no cookies, so this is the connection they use.
+    warm.crossOrigin = 'anonymous';
     document.head.appendChild(warm);
   }
 })();
