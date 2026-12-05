@@ -7,7 +7,6 @@ import { defaultNote, defaultNoteFor } from './default-note.js';
 export function createSettings({
   getSettings,
   onSave,
-  onForgetKey,
   onDeleteAll,
   onExport,
   onImport,
@@ -82,10 +81,6 @@ export function createSettings({
   });
 
   $('save-settings').addEventListener('click', () => run(() => onSave(read())));
-  $('forget-key').addEventListener('click', () => {
-    fields.apiKey.value = '';
-    run(onForgetKey);
-  });
   $('delete-all').addEventListener('click', () => run(onDeleteAll));
   $('export-btn').addEventListener('click', () => run(onExport));
   $('import-btn').addEventListener('click', () => $('import-file').click());

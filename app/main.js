@@ -1042,12 +1042,6 @@ const settings = createSettings({
     await refreshModels();
     return ['Saved.', 'ok'];
   },
-  async onForgetKey() {
-    state.settings.apiKey = '';
-    await store.saveSettings(state.settings);
-    await refreshModels();
-    return ['API key removed from this browser.', 'ok'];
-  },
   async onDeleteAll() {
     if (!confirm('Delete all chats, settings and your API key from this browser?')) return ['', ''];
     if (state.streaming) {
