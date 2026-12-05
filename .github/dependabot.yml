@@ -1,7 +1,28 @@
-# Once a week, Dependabot opens a pull request when a newer nginx image is out for deploy/.
+# Once a week, Dependabot opens pull requests for newer versions. You still review and merge each one.
 version: 2
 updates:
+  # The nginx image in deploy/.
   - package-ecosystem: docker
     directory: /deploy
+    schedule:
+      interval: weekly
+  # The browser libraries come together in one pull request; the Vendor workflow then copies them into vendor/.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      libraries:
+        patterns:
+          - marked
+          - dompurify
+          - idb-keyval
+          - "@highlightjs/cdn-assets"
+    ignore:
+      # The workflows' Playwright image is pinned to the same version, so both change together by hand.
+      - dependency-name: playwright
+  # The actions the workflows use.
+  - package-ecosystem: github-actions
+    directory: /
     schedule:
       interval: weekly

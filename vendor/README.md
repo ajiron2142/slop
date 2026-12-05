@@ -11,4 +11,4 @@ ESM builds copied from the npm packages, with `sourceMappingURL` comments remove
 
 The same versions are listed in `package.json` (development only), so `npm audit` and GitHub's Dependabot alerts warn when one has a known security problem.
 
-To update: bump the version in `package.json`, run `npm install`, then `npm run vendor` (copies the same files and drops the `sourceMappingURL` line), bump the version here, and run `npm test`.
+To update: bump the version in `package.json`, run `npm install`, then `npm run vendor` (copies the same files, drops the `sourceMappingURL` line and writes the versions here), and run `npm test`. Dependabot does this for you: it opens a weekly pull request for newer versions, and the Vendor workflow (`.github/workflows/vendor.yml`) adds the copied files to it once the tests pass.

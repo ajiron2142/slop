@@ -1,0 +1,40 @@
+# When Dependabot bumps a library in package.json: copy the new versions into vendor/ (the app loads
+# vendor/, never node_modules), run the linter and the tests, and add the copied files to that same pull
+# request. A push made here starts no new run, so the tests run first and nothing is pushed if they fail.
+name: Vendor
+
+on:
+  pull_request:
+    paths:
+      - package.json
+      - package-lock.json
+
+permissions:
+  contents: write # Dependabot's runs get a read-only token unless the workflow asks for more
+
+jobs:
+  refresh:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble # the browser the tests expect, already installed
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          # The token stays out of the folder while the new packages and the tests run; only the push uses it.
+          persist-credentials: false
+      # Copying files needs no install scripts, so a new package's scripts never run.
+      - run: npm ci --ignore-scripts
+      - run: npm run vendor
+      - run: npx eslint .
+      - run: npm test
+      - name: Add the copied files to the pull request
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git add vendor
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Copy the updated libraries into vendor/"
+          git -c core.hooksPath=/dev/null push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "HEAD:$BRANCH"

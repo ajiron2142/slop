@@ -16,13 +16,6 @@ Your LiteLLM must allow requests from the page's origin (CORS). The page only co
 
 ## Deploy
 
-```sh
-docker build -t chat .
-docker run -p 8080:8080 chat
-```
-
-The image is `nginx-unprivileged`, so it runs under OpenShift's arbitrary UIDs. `nginx.conf` turns on gzip, has the browser re-check app files on each load (so a new release is never mixed with old cached files), caches fonts for a month, and stops other sites from embedding the page.
-
 **OpenShift, by hand.** `deploy/` holds the least that runs slop: a Deployment, a Service and a Route. No image is built: the pod's first container downloads the slop commit named by `SLOP_COMMIT` in `deploy/deployment.yaml`, and nginx serves it with this repo's `nginx.conf`. The pod has to reach `codeload.github.com` when it starts; if your cluster goes out through a proxy, add an `https_proxy` variable to that container. Your `config.json` (see below) never goes into the repo: you make it a ConfigMap yourself.
 
 ```sh
@@ -36,13 +29,15 @@ oc get route slop    # the address
 
 To upgrade slop, set `SLOP_COMMIT` to a newer commit of `main` (the full ID), merge that to `main`, and run the `oc apply` line again. A new `SLOP_COMMIT` or image rolls out new pods by itself. `ref=main` applies whatever `deploy/` is on `main`; put a commit ID there instead to apply an older one.
 
-**nginx updates.** `.github/dependabot.yml` has Dependabot open a pull request once a week when a newer nginx image is out. Merge it and run the `oc apply` line. Dependabot only reads that file on the repo's default branch, so the default branch has to be `main`.
+The pod runs `nginx-unprivileged`, so it works under OpenShift's arbitrary UIDs. `nginx.conf` turns on gzip, has the browser re-check app files on each load (so a new release is never mixed with old cached files), caches fonts for a month, and stops other sites from embedding the page.
 
-**GitHub Pages (demo).** `.github/workflows/site.yml` runs the linter and the tests on every push to `main`, then publishes the app's files (the same set as the image) only if they all pass. If any fails, the site stays as it was and GitHub emails you; the code on `main` stays as it is. Set **Settings → Pages → Source** to "GitHub Actions". Without a LiteLLM URL and key the app just waits for one; sign-in needs a `config.json`, which Pages doesn't have.
+**Updates.** `.github/dependabot.yml` has Dependabot open pull requests once a week for a newer nginx image, newer browser libraries (the Vendor workflow adds the copied `vendor/` files to that pull request; see `vendor/README.md`) and newer GitHub Actions. You review and merge each one; for nginx, then run the `oc apply` line. Dependabot only reads that file on the repo's default branch, so the default branch has to be `main`.
+
+**GitHub Pages (demo).** `.github/workflows/site.yml` runs the linter and the tests on every push to `main`, then publishes the app's files (the same set the OpenShift pod serves) only if they all pass. If any fails, the site stays as it was and GitHub emails you; the code on `main` stays as it is. Set **Settings → Pages → Source** to "GitHub Actions". Without a LiteLLM URL and key the app just waits for one; sign-in needs a `config.json`, which Pages doesn't have.
 
 ## Defaults for everyone (config.json, optional)
 
-A `config.json` in the web root sets slop up for everyone who opens it, so people don't have to type the same addresses into Settings. Each value is a default: it fills a setting until someone changes it in Settings, their own value always wins, and **Reset to default** beside the setting goes back to it. Without a `config.json`, the app is exactly as described above. The repo never contains your details: `config.json` is in `.gitignore` and isn't copied into the image.
+A `config.json` in the web root sets slop up for everyone who opens it, so people don't have to type the same addresses into Settings. Each value is a default: it fills a setting until someone changes it in Settings, their own value always wins, and **Reset to default** beside the setting goes back to it. Without a `config.json`, the app is exactly as described above. The repo never contains your details: `config.json` is in `.gitignore`.
 
 ```json
 {
@@ -66,11 +61,9 @@ A `config.json` in the web root sets slop up for everyone who opens it, so peopl
 
 **Provide it** (copy `config.example.json` and fill it in):
 
-```sh
-# Locally
-docker run -p 8080:8080 -v "$PWD/config.json:/usr/share/nginx/html/config.json:ro" chat
+Locally, put `config.json` next to `index.html`. On OpenShift, make it a ConfigMap, which `deploy/` mounts as that one file:
 
-# OpenShift: a ConfigMap, which deploy/ mounts as that one file
+```sh
 oc create configmap slop-config --from-file=config.json
 ```
 
@@ -112,7 +105,7 @@ How it behaves: the sign-in lasts while the tab is open (it's kept in that tab's
 
 ```
 index.html            the page; loads every stylesheet and app/main.js
-nginx.conf            web server settings for the Docker image
+nginx.conf            web server settings for the pod in deploy/
 deploy/               OpenShift by hand: Deployment, Service, Route (see Deploy)
 app/                  behaviour; the core is the files here, each add-on is a folder
   boot.js             applies the saved theme before the first paint (plain script, not a module)

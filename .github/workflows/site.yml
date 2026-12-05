@@ -1,7 +1,7 @@
 # On every push to main: run the linter and the tests, and publish the site to GitHub Pages only once
 # they all pass. If any fails, nothing is published, the site stays as it was, and GitHub emails you
-# about the failed run. Only the app's own files are published, the same set the Docker image copies
-# (no tests, docs or README).
+# about the failed run. Only the app's own files are published, the same set the OpenShift pod serves
+# (deploy/; no tests, docs or README).
 name: Site
 
 on:
