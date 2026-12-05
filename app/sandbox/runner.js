@@ -1,5 +1,5 @@
 // sandbox: runs one piece of the model's code per job, inside sandbox.html.
-// slop posts { id, code, reads, files }; the runner starts a fresh Worker for it, ends that Worker after 5 s
+// slop posts { id, code, files }; the runner starts a fresh Worker for it, ends that Worker after 5 s
 // (which stops even an endless loop without freezing anything), and posts back
 // { id, out, pictures, error }. The Worker takes this page's policy, so it has no network either.
 //
@@ -91,9 +91,8 @@ function worker(svgProblem, MAX_OUT, MAX_PICTURES, MAX_PICTURE_BYTES, sandboxHel
 
   // ---- the run ----
 
-  self.onmessage = async ({ data: { code, reads, files } }) => {
+  self.onmessage = async ({ data: { code, files } }) => {
     self.onmessage = null;
-    self.reads = Object.freeze(reads.map((r) => Object.freeze(r)));
     self.files = Object.freeze(files.map((f) => Object.freeze(f)));
     let error = '';
     try {
@@ -155,26 +154,6 @@ function syntaxLine(code) {
 
 // ---- what the code is given ----
 
-// What the other tools returned in this reply, as { tool, args, text }: the tool's name, the arguments
-// it was called with (an object) and its result. Anything else is left out.
-const parsed = (json) => {
-  try {
-    const v = JSON.parse(json);
-    if (v && typeof v === 'object') {
-      return v;
-    }
-    return {};
-  } catch {
-    return {};
-  }
-};
-const cleanReads = (reads) => {
-  if (!Array.isArray(reads)) return [];
-  return reads
-    .filter((r) => typeof r?.tool === 'string' && typeof r.text === 'string')
-    .map((r) => ({ tool: r.tool, args: parsed(r.args), text: r.text }));
-};
-
 // The text attached in the chat, as { name, text }. Anything else is left out.
 const cleanFiles = (files) => {
   if (!Array.isArray(files)) return [];
@@ -185,7 +164,7 @@ const cleanFiles = (files) => {
 
 // ---- one job ----
 
-function run(id, code, reads, files) {
+function run(id, code, files) {
   const w = new Worker(workerUrl);
   let out = '';
   let finished = false;
@@ -250,7 +229,6 @@ function run(id, code, reads, files) {
   };
   w.postMessage({
     code: String(code),
-    reads: cleanReads(reads),
     files: cleanFiles(files),
   });
 }
@@ -266,7 +244,7 @@ addEventListener('message', (e) => {
   ) {
     return;
   }
-  run(e.data.id, e.data.code, e.data.reads, e.data.files);
+  run(e.data.id, e.data.code, e.data.files);
 });
 
 parent.postMessage({ ready: true }, '*');

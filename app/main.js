@@ -369,13 +369,13 @@ const attachedTexts = (messages) => messages
   });
 
 // sandbox: runs the model's code; the chip's box peeks out meanwhile.
-async function runCode(chat, args, reads) {
+async function runCode(chat, args) {
   state.sandboxRunning = chat;
   // Runs in one round go at once; it's still until the last ends.
   state.sandboxRuns = (state.sandboxRuns ?? 0) + 1;
   drawSandbox();
   try {
-    return await runSandboxTool(args, { reads, files: attachedTexts(chat.messages) });
+    return await runSandboxTool(args, { files: attachedTexts(chat.messages) });
   } finally {
     if (--state.sandboxRuns === 0) state.sandboxRunning = null;
     drawSandbox();
@@ -528,7 +528,6 @@ async function complete(chat, carried = null) {
       mcp.prompt(servers), // mcp
     ].filter(Boolean).join('\n\n');
     history.unshift({ role: 'system', content: system });
-    const reads = []; // sandbox: what the other tools returned in this reply, for the code to use as is
 
     // ---- rounds ----
     // With a folder connected the model may ask to read files first: run those and ask again.
@@ -639,7 +638,7 @@ async function complete(chat, carried = null) {
         } else if (isPasteTool(name)) { // paste
           run = await runPasteTool(name, call.function.arguments, chat.messages); // paste
         } else if (isSandboxTool(name)) { // sandbox
-          run = await runCode(chat, call.function.arguments, reads); // sandbox
+          run = await runCode(chat, call.function.arguments); // sandbox
         } else if (isGitTool(name)) { // git
           run = await runGitTool(folder, name, call.function.arguments); // git
         } else if (isGitlabTool(name)) { // gitlab
@@ -656,12 +655,8 @@ async function complete(chat, carried = null) {
       }));
       state.streaming.toolsRunning = false;
       toolCalls.forEach((call, i) => {
-        const name = call.function.name;
         const { label, result, pictures } = done[i];
         if (pictures?.length) (msg.pictures ??= []).push(...pictures); // sandbox
-        if (!isSandboxTool(name)) { // sandbox: for later rounds
-          reads.push({ tool: name, args: call.function.arguments, text: result }); // sandbox
-        } // sandbox
         (msg.tools ??= []).push(label);
         history.push({ role: 'tool', tool_call_id: call.id, content: result });
       });
