@@ -21,23 +21,16 @@ export default async function ({ browser, site, mock, check }) {
   await idle(p);
   check('a reply that used no tools and didn\'t think shows no line once done', !(await p.$(`${reply} .activity`)));
 
-  // While the model thinks, a soft light runs across "Thinking"; it stops when the reply is done, and
-  // with reduced motion asked for it stays still.
-  const shining = () => p.waitForFunction((sel) => {
-    const n = document.querySelector(sel);
-    return n?.classList.contains('act-shine') && `${n.textContent}|${getComputedStyle(n).animationName}`;
-  }, `${reply} .act-head .act-name`, { timeout: 3000 }).then((h) => h.jsonValue(), () => null);
+  // While the model thinks, the line says so.
   await p.fill('#input', 'thinkonly: hmm');
   await p.press('#input', 'Enter');
-  check('while the model thinks, a soft light runs across "Thinking"', (await shining()) === 'Thinking|act-shine');
+  const thinking = await p.waitForFunction(
+    (sel) => document.querySelector(sel)?.textContent === 'Thinking',
+    `${reply} .act-head .act-name`,
+    { timeout: 3000 },
+  ).then(() => true, () => false);
+  check('while the model thinks, the line says "Thinking"', thinking);
   await idle(p);
-  check('the light stops once the reply is done', !(await p.$(`${reply} .act-shine`)));
-  await p.emulateMedia({ reducedMotion: 'reduce' });
-  await p.fill('#input', 'thinkonly: hmm');
-  await p.press('#input', 'Enter');
-  check('with reduced motion asked for, it stays still', (await shining()) === 'Thinking|none');
-  await idle(p);
-  await p.emulateMedia({ reducedMotion: null });
 
   // A reply with tools and thinking.
   await p.evaluate((text) => {

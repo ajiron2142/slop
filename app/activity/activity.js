@@ -100,8 +100,6 @@ export function createActivity({ flow = null } = {}) { // flow
     } else {
       r.ui.text.textContent = done;
     }
-    // A soft light runs across "Thinking" while it thinks.
-    r.ui.text.classList.toggle('act-shine', running && r.state === 'think');
     // The whole reply, whatever it's doing now.
     let end;
     if (running) {
