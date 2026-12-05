@@ -34,17 +34,3 @@ export function rememberForBoot(changes) {
     localStorage.setItem('chat-boot', JSON.stringify({ ...saved, ...changes }));
   } catch {}
 }
-
-// Fetch every theme font in the background so switching themes is instant. Called when the
-// theme picker first opens, so everyday visits don't download fonts for themes nobody picked.
-let warmed = false;
-export function warmFonts() {
-  if (warmed) return;
-  warmed = true;
-  const warm = () => document.fonts.forEach((f) => f.load().catch(() => {}));
-  if ('requestIdleCallback' in window) {
-    requestIdleCallback(warm);
-  } else {
-    setTimeout(warm, 300);
-  }
-}

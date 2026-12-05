@@ -1,6 +1,6 @@
 import { $ } from '../dom.js';
 import { createPicker } from './picker.js';
-import { listThemes, applyTheme, warmFonts } from '../theme.js';
+import { listThemes, applyTheme } from '../theme.js';
 import { defaultNote, defaultNoteFor } from './default-note.js';
 
 // The settings dialog: connection, system prompt, theme, and local data.
@@ -50,7 +50,6 @@ export function createSettings({
   };
   const themes = createPicker($('theme-picker'), {
     label: 'Theme',
-    onOpen: warmFonts,
     onSelect: setTheme,
   });
 
