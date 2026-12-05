@@ -30,6 +30,8 @@ const state = {
   // The reply being written: { chat, msg, controller }.
   replying: null,
   status: '',
+  // Your message being edited in place, if any.
+  editing: null,
   // Files attached to the message being written.
   files: [],
 };
@@ -73,6 +75,10 @@ function notify(text = '') {
 const messageActions = {
   retry,
   edit: editMessage,
+  startEdit(msg) {
+    state.editing = msg;
+    drawMessages();
+  },
   image(file) {
     $('viewer-img').src = file.dataUrl;
     $('viewer').showModal();
@@ -87,7 +93,8 @@ function drawMessages() {
     frame = 0;
     let live = null;
     if (state.replying?.chat === state.chat) live = state.replying.msg;
-    renderMessages($('messages'), state.chat, { replying: live, status: state.status, on: messageActions });
+    const options = { replying: live, status: state.status, editing: state.editing, on: messageActions };
+    renderMessages($('messages'), state.chat, options);
   });
 }
 
@@ -240,6 +247,7 @@ function editMessage(msg, text) {
     notify('Stop the reply being written first.');
     return;
   }
+  state.editing = null;
   const i = chat.messages.indexOf(msg);
   chat.messages = chat.messages.slice(0, i).filter((m) => m.role !== 'error');
   chat.messages.push({ ...msg, content: text, ts: Date.now() });

@@ -63,12 +63,15 @@ function filesNode(files, onImage) {
 }
 
 // An inline editor in place of your message: Save sends it again from there, Cancel puts it back.
-function editNode(msg, node, on) {
+// Which message is being edited is kept by main.js, and a redraw moves the same editor over, so what
+// you've typed, and where, stays.
+function editNode(msg, on) {
   const box = el('div', 'edit');
+  box.msg = msg;
   const text = el('textarea');
   text.value = msg.content;
   const row = el('div', 'row');
-  row.append(button('Cancel', () => box.replaceWith(node), 'btn'), button('Save and send', () => {
+  row.append(button('Cancel', () => on.startEdit(null), 'btn'), button('Save and send', () => {
     if (text.value.trim()) on.edit(msg, text.value.trim());
   }, 'btn primary'));
   box.append(text, row);
@@ -76,17 +79,23 @@ function editNode(msg, node, on) {
 }
 
 // `live` is the reply being written: it shows the status line and keeps its steps open.
-export function messageNode(msg, { last, live, status, on }) {
+export function messageNode(msg, { last, live, status, editing, on, kept }) {
   const node = el('div', `msg ${msg.role}`);
   if (msg.role === 'error') {
     node.append(el('div', 'text', msg.content), button('Retry', on.retry));
+    return node;
+  }
+  if (msg.role === 'user' && editing === msg) {
+    let editor = editNode(msg, on);
+    if (kept?.msg === msg) editor = kept;
+    node.append(editor);
     return node;
   }
   if (msg.role === 'user') {
     node.append(el('div', 'text', msg.content));
     if (msg.files?.length) node.append(filesNode(msg.files, on.image));
     const actions = el('div', 'actions');
-    actions.append(button('Edit', () => node.replaceWith(editNode(msg, node, on))));
+    actions.append(button('Edit', () => on.startEdit(msg)));
     node.append(actions);
     return node;
   }
@@ -108,7 +117,7 @@ export function messageNode(msg, { last, live, status, on }) {
 }
 
 // The whole conversation, keeping the view at the bottom when it was there.
-export function renderMessages(box, chat, { replying, status, on }) {
+export function renderMessages(box, chat, { replying, status, editing, on }) {
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   const messages = chat.messages;
   if (!messages.length) {
@@ -116,12 +125,20 @@ export function renderMessages(box, chat, { replying, status, on }) {
       'Microsoft 365 or an MCP server from the + menu.'));
     return;
   }
+  const kept = box.querySelector('.edit');
+  const focused = document.activeElement;
   box.replaceChildren(...messages.map((msg, i) => messageNode(msg, {
     last: i === messages.length - 1 && !replying,
     live: replying && msg === replying,
     status,
+    editing,
     on,
+    kept,
   })));
+  // Moving the editor drops the focus; give it back.
+  if (kept?.contains(focused)) focused.focus();
+  const fresh = box.querySelector('.edit textarea');
+  if (fresh && !kept) fresh.focus();
   if (atBottom) box.scrollTop = box.scrollHeight;
 }
 
