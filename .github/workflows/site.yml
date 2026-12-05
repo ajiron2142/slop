@@ -72,9 +72,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.good.outputs.sha }}
+      # Versions from before the sandbox moved into app/ kept it in its own folder at the top.
       - if: steps.good.outputs.sha != ''
         name: Collect that version's files
-        run: mkdir _site && cp -r index.html app styles fonts vendor _site/
+        run: |
+          mkdir _site && cp -r index.html app styles fonts vendor _site/
+          if [ -d sandbox ]; then cp -r sandbox _site/; fi
       - if: steps.good.outputs.sha != ''
         uses: actions/upload-pages-artifact@v3
         with:
