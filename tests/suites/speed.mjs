@@ -81,17 +81,11 @@ export default async function ({ browser, site, mock, check }) {
   await quickStart({ browser, site, mock, check });
 }
 
-// The model list shows at once from last time, and the slow model-info request never holds it up.
+// The slow model-info request never holds up the model list.
 async function quickStart({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
   const slow = (path, ms) => p.route(`${mock.url}${path}`, async (route) => { await new Promise((r) => setTimeout(r, ms)); await route.continue(); });
-  await slow('/v1/models', 1500);
   await slow('/v2/model/info', 1500);
-  const t0 = Date.now();
-  await p.reload();
-  await p.waitForFunction(() => { const b = document.querySelector('#model-picker .model'); return b && !b.disabled && b.textContent !== 'No models'; });
-  check('the models from last time show at once, before the proxy answers', Date.now() - t0 < 1000);
-  await p.unroute(`${mock.url}/v1/models`);
   await p.reload();
   const t1 = Date.now();
   await p.waitForFunction(() => { const b = document.querySelector('#model-picker .model'); return b && !b.disabled; });
@@ -106,28 +100,15 @@ async function quickStart({ browser, site, mock, check }) {
   await p.evaluate(async () => {
     const store = await import('./app/storage.js');
     const s = await store.loadSettings();
-    await store.saveSettings({ ...s, model: 'gone-model', knownModels: ['gone-model', ...s.knownModels] });
+    await store.saveSettings({ ...s, model: 'gone-model' });
   });
   await slow('/v1/models', 800);
   await p.reload();
-  await p.waitForFunction(() => document.querySelector('#model-picker .model')?.textContent === 'gone-model');
+  await p.waitForSelector('#input');
   await p.fill('#input', 'echo quick');
   await p.press('#input', 'Enter');
   await idle(p);
   check('a message sent before the list arrives waits for it, and never goes to a model the proxy dropped', mock.requests.at(-1).model !== 'gone-model' && (await p.textContent('#model-picker .model')) !== 'gone-model');
-  await p.unroute(`${mock.url}/v1/models`);
-
-  // A list saved from another proxy isn't shown for this one.
-  await p.evaluate(async () => {
-    const store = await import('./app/storage.js');
-    const s = await store.loadSettings();
-    await store.saveSettings({ ...s, knownModels: ['other-proxy-model'], knownModelsFrom: 'https://other.example' });
-  });
-  await slow('/v1/models', 800);
-  await p.reload();
-  // Kept: proves the other proxy's list is NOT shown, so it has to give it time to appear.
-  await p.waitForTimeout(300);
-  check('a list saved from another proxy isn\'t shown for this one', (await p.textContent('#model-picker .model')) !== 'other-proxy-model');
   await p.unroute(`${mock.url}/v1/models`);
 
   // The next load starts connecting to the proxy before the app has loaded (https only).

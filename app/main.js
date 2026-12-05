@@ -227,11 +227,11 @@ function showModels() {
   modelPicker.set(state.models.map((id) => ({ id, name: id })), s.model, s.recentModels);
 }
 
-// The models listed last time (from this same base URL) show at once, and the proxy's list replaces
-// them as soon as it answers. Context limits, prices and the key's budget come in their own requests and
-// fill in when they arrive, so the slowest of them never holds up the list. A reply sent before the
-// list or the model info has arrived waits for them (state.listReady, state.infoReady): the list may
-// have dropped the chosen model, and the reply's output limit comes from the info.
+// The proxy's model list shows as soon as it answers. Context limits, prices and the key's budget come
+// in their own requests and fill in when they arrive, so the slowest of them never holds up the list.
+// A reply sent before the list or the model info has arrived waits for them (state.listReady,
+// state.infoReady): the list may have dropped the chosen model, and the reply's output limit comes
+// from the info.
 // A newer refresh wins over one still waiting.
 let refreshing = 0;
 async function refreshModels() {
@@ -246,11 +246,7 @@ async function refreshModels() {
   }
   // boot.js starts connecting to it on the next load.
   rememberForBoot({ proxy });
-  if (ready && s.knownModelsFrom === s.baseUrl) {
-    state.models = s.knownModels;
-  } else {
-    state.models = [];
-  }
+  state.models = [];
   showModels();
   render();
   if (!ready) return;
@@ -276,7 +272,6 @@ async function refreshModels() {
     }
     if (run !== refreshing) return;
     state.models = models;
-    Object.assign(s, { knownModels: models, knownModelsFrom: s.baseUrl });
     if (models.length && !models.includes(s.model)) s.model = models[0];
     showModels();
     render();

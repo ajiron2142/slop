@@ -16,8 +16,6 @@ const DEFAULT_SETTINGS = {
   systemPrompt: '',
   theme: '',
   recentModels: [],
-  knownModels: [],
-  knownModelsFrom: '',
   sidebarCollapsed: false,
   showStats: false,
 };
