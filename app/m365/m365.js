@@ -318,10 +318,8 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
     for (let fresh = false, waited = false; ;) {
       const token = await auth?.getToken({ force: fresh });
       if (!token) throw new Error('Microsoft 365 is not connected. Connect it again in Settings.');
-      const signals = [AbortSignal.timeout(WAIT * 1000)];
-      if (signal) {
-        signals.push(signal);
-      }
+      // WAIT seconds, or sooner if Stop is pressed.
+      const signals = [AbortSignal.timeout(WAIT * 1000), signal].filter(Boolean);
       const limit = AbortSignal.any(signals);
       let method;
       if (post) {
@@ -986,10 +984,8 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
       // The file itself, from the short-lived download address Microsoft gives with it (a GET, no token).
       const url = f['@microsoft.graph.downloadUrl'];
       if (!/^https:\/\//.test(url ?? '')) throw new Error(`Microsoft 365 gave no download address for ${f.name}`);
-      const signals = [AbortSignal.timeout(WAIT * 1000)];
-      if (signal) {
-        signals.push(signal);
-      }
+      // WAIT seconds, or sooner if Stop is pressed.
+      const signals = [AbortSignal.timeout(WAIT * 1000), signal].filter(Boolean);
       const res = await fetch(url, { signal: AbortSignal.any(signals) });
       if (!res.ok) throw new Error(`the download answered HTTP ${res.status}`);
       const bytes = new Uint8Array(await res.arrayBuffer());

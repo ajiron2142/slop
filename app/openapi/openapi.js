@@ -253,10 +253,8 @@ function checkBase(base) {
 
 // One GET, with the time limit, Stop and the sign-in choice. Returns the answer and its text.
 async function get(url, signIn, signal) {
-  const signals = [AbortSignal.timeout(WAIT * 1000)];
-  if (signal) {
-    signals.push(signal);
-  }
+  // WAIT seconds, or sooner if Stop is pressed.
+  const signals = [AbortSignal.timeout(WAIT * 1000), signal].filter(Boolean);
   const limit = AbortSignal.any(signals);
   let credentials;
   if (signIn) {

@@ -143,8 +143,8 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
     for (let force = false; ; force = true) {
       const token = await auth?.getToken({ force });
       if (!token) throw new Error('GitLab is not connected. Connect it again in Settings.');
-      const signals = [AbortSignal.timeout(WAIT * 1000)];
-      if (signal) signals.push(signal);
+      // WAIT seconds, or sooner if Stop is pressed.
+      const signals = [AbortSignal.timeout(WAIT * 1000), signal].filter(Boolean);
       const limit = AbortSignal.any(signals);
       const res = await fetch(`${address()}/api/v4${path}`, {
         headers: { Authorization: `Bearer ${token}` },

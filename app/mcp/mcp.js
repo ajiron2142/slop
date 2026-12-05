@@ -220,10 +220,8 @@ function mcpClient(url, token) {
 
   // One POST. Each gets WAIT seconds, body included; Stop (`signal`) ends it at once.
   async function post(message, signal) {
-    const signals = [AbortSignal.timeout(WAIT * 1000)];
-    if (signal) {
-      signals.push(signal);
-    }
+    // WAIT seconds, or sooner if Stop is pressed.
+    const signals = [AbortSignal.timeout(WAIT * 1000), signal].filter(Boolean);
     const limit = AbortSignal.any(signals);
     const headers = {
       'Content-Type': 'application/json',
