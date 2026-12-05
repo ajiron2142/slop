@@ -103,33 +103,18 @@ How it behaves: the sign-in lasts while the tab is open (it's kept in that tab's
 ```
 index.html            the page; loads every stylesheet and app/main.js
 nginx.conf            web server settings for the Docker image
-app/                  behaviour
+app/                  behaviour; the core is the files here, each add-on is a folder
   boot.js             applies the saved theme before the first paint (plain script, not a module)
   main.js             state and wiring: sending, streaming, chats, models
   api.js              LiteLLM calls (/v1/models, streaming /v1/chat/completions)
   storage.js          settings and chats in IndexedDB, search, export/import
   folder.js           read-only folder tools for the model (list_files, search_files, read_file)
-  patch.js            git patches in replies: review per file, Copy for terminal (removable add-on)
-  folder-git.js       git, read-only: git_log / git_diff and the branch on the folder chip; reads .git itself (removable add-on)
-  diff.js             line diffs, for git
-  paste.js            smart paste: long pastes stay in the tab and the model searches them (removable add-on)
   lines.js            line search and numbered ranges, shared by the folder tools and smart paste
   ignore.js           which files to leave out, read from the folder's .gitignore files (folder tools and git)
   copy.js             Copy reply: formatted HTML for Teams/Outlook plus markdown, in one click; a partial copy (Ctrl+C) leaves the theme behind
   config.js           config.json: the deployment's defaults for settings (and its sign-in section)
-  oidc.js             sign-in with an identity provider, when config.json sets it up (removable add-on)
-  gitlab.js           GitLab, read-only: self-service connect in Settings, a project per chat, four tools (removable add-on)
-  m365.js             Microsoft 365, read-only, mail, Teams chats, calendar and files: connect in Settings, on per chat, search and read (removable add-on)
-  m365-text.js        cleans what m365.js reads: email HTML, quoted replies and signatures, Teams messages, meeting invites, Word/PowerPoint/Excel text
-  mcp.js              MCP servers, read-only: connect any server in Settings, switch it on per chat, only its read-only tools (removable add-on)
-  autotitle.js        names a chat after its first reply with one short request (removable add-on)
-  activity.js         what a reply is doing and did, foldable under it (removable add-on)
-  flow.js             the reply's tree beside its steps: where it went, one ring per call, what failed (removable, builds on activity)
-  viewer.js           image viewer: click an image to see it large (removable add-on)
-  mini.js             mini window: pops the chat into a floating always-on-top window (Chrome/Edge, removable add-on)
-  sandbox.js          runs the model's JavaScript in the sandbox below; its pictures and Copy reply text (removable add-on)
-  picture.js          the card every picture has (Image | SVG, one Copy), shown as an inert image; used by sandbox.js
-  edit.js             Edit under your messages: reword one and the model answers again from there (removable add-on)
+  oidc.js             sign-in with an identity provider (OpenID Connect); used by sign-in, GitLab and Microsoft 365
+  picture.js          the card every picture has (Image | SVG, one Copy), shown as an inert image
   stats.js            usage maths for the meter and Stats card (tokens, context, cost, speed)
   markdown.js         markdown to sanitised HTML
   highlight.js        syntax colours for code blocks; loads highlight.js on first use (lists the languages)
@@ -143,17 +128,31 @@ app/                  behaviour
     panel.js          side panel on the right; any feature can open it with its own content (nothing does yet)
     picker.js         searchable dropdown (used for models and themes)
     settings.js       settings dialog
+    default-note.js   the note under a setting that config.json fills in, with Reset
+  activity/           what a reply is doing and did, foldable under it
+  flow/               the reply's tree beside its steps: where it went, one ring per call (builds on activity)
+  edit/               Edit under your messages: reword one and the model answers again from there
+  git/                git, read-only: git_log / git_diff and the branch on the folder chip; reads .git itself
+  gitlab/             GitLab, read-only: self-service connect in Settings, a project per chat, four tools
+  m365/               Microsoft 365, read-only: mail, Teams chats, calendar and files, and cleaning what it reads
+  mcp/                MCP servers, read-only: connect any server in Settings, switch it on per chat
+  openapi/            OpenAPI specs as read-only (GET) tools, on top of mcp
+  mini/               mini window: pops the chat into a floating always-on-top window (Chrome/Edge)
+  paste/              smart paste: long pastes stay in the tab and the model searches them
+  patch/              git patches in replies: review per file, Copy for terminal
+  sandbox/            runs the model's JavaScript in a hidden, sandboxed iframe with no network, page or storage
+  titles/             names a chat after its first reply with one short request
+  viewer/             image viewer: click an image to see it large
 styles/
   base.css            tokens, the chat column's layout, app shell, shared buttons
-  components/         one file per component, same names as app/components (plus one per add-on: folder-git.css, gitlab.css, m365.css, patch.css, …)
+  components/         one file per core component, same names as app/components
   themes/             one self-contained file per theme (see its README)
-sandbox/              sandbox.html + runner.js + helpers.js: a hidden, sandboxed iframe with no network, page or storage (see docs/plans/sandbox.md)
 fonts/                self-hosted fonts; fonts.css declares them
 vendor/               marked, DOMPurify, idb-keyval, highlight.js (never edited)
 tests/                browser tests; not part of the deployed app (see tests/README.md)
 ```
 
-**Rules that keep it small:** each UI piece is a `.js` + `.css` pair with the same name; components use tokens, never fixed colours; themes only set tokens and overrides, never layout; adding anything means adding a file and one line. Features that come and go (like patches or GitLab) live in their own files and plug in through small hooks, so removing one never touches the rest. Nothing UI-related is remembered unless it has to be: pastes and a reply's activity exist only in this tab.
+**Rules that keep it small:** each UI piece is a `.js` + `.css` pair with the same name (an add-on keeps both in its folder); components use tokens, never fixed colours; themes only set tokens and overrides, never layout; adding anything means adding a file and one line. Features that come and go (like patches or GitLab) each live in their own folder under `app/` and plug in through small hooks tagged with the folder's name, so removing one means deleting its folder, its suite and its tagged lines, and never touches the rest. Nothing UI-related is remembered unless it has to be: pastes and a reply's activity exist only in this tab.
 
 ## How it works
 
