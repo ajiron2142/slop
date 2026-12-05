@@ -1,6 +1,6 @@
 // Mini window (optional add-on): the chat moves into a floating window and back, keeps working
 // there (sending, menus, copy), and follows theme changes made in the tab.
-import { openApp } from '../helpers.mjs';
+import { openApp, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
@@ -36,8 +36,7 @@ export default async function ({ browser, site, mock, check }) {
 
   // Theme changes in the tab reach the floating window.
   await p.evaluate(async () => (await import('./app/theme.js')).applyTheme('monokai'));
-  await p.waitForTimeout(100);
-  check('the floating window follows theme changes', await inMini((doc) => doc.getElementById('chat').classList.contains('theme-monokai') && doc.querySelector('link[data-theme="monokai"]').media === 'all'));
+  check('the floating window follows theme changes', await until(() => inMini((doc) => doc.getElementById('chat').classList.contains('theme-monokai') && doc.querySelector('link[data-theme="monokai"]').media === 'all')));
 
   // Closing the floating window brings the chat back with everything in it.
   await p.evaluate(() => documentPictureInPicture.window.close());
