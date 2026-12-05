@@ -70,11 +70,15 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('.gitlab-pick .item:text-is("feat/sso")');
   check('picking one switches the chat to it', await until(async () => (await p.textContent('#tray')).includes('platform/route-service · feat/sso')));
 
+  // The browser logs the expected 404 as an error, so it is left out of the error check below.
+  const before = errors.length;
   await p.click('#tray .chip .open');
   await p.fill('.gitlab-pick input', 'no-such-branch');
   await p.press('.gitlab-pick input', 'Enter');
   check('a typed branch that doesn\'t exist is refused, and the chat keeps its branch', await until(async () => (await p.textContent('#notice')).includes('Branch Not Found'))
     && (await p.textContent('#tray')).includes('feat/sso'));
+  const since = errors.splice(before);
+  errors.push(...since.filter((e) => !e.includes('status of 404')));
 
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors);
