@@ -4,7 +4,7 @@ name: Tests
 
 on:
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, lean-shots]
 
 permissions:
   contents: read

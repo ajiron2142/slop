@@ -1,0 +1,22 @@
+# lean-shots branch only: run the tests with SHOTS=1 and keep the pictures as a download.
+name: Shots
+
+on:
+  push:
+    branches: [lean-shots]
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: SHOTS=1 npm test || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots

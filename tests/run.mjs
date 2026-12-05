@@ -54,7 +54,11 @@ const only = args.filter((a) => a !== '--all'); // e.g. `npm test -- stats` runs
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const site = await startSite(root);
 const mock = await startMock();
-const browser = await chromium.launch();
+let shots = null;
+if (process.env.SHOTS) shots = await import('./shots.mjs');
+let browser = await chromium.launch();
+const realBrowser = browser;
+if (shots) browser = shots.wrap(browser);
 let passed = 0;
 let failed = 0;
 
@@ -64,7 +68,9 @@ for (const [name, suite] of Object.entries(SUITES)) {
   const lines = [];
   let ok = 0;
   let bad = 0;
+  shots?.setSuite(name);
   const check = (label, pass) => {
+    shots?.setLabel(label);
     if (pass) {
       ok++;
     } else {
@@ -94,7 +100,8 @@ for (const [name, suite] of Object.entries(SUITES)) {
   failed += bad;
 }
 
-await browser.close();
+shots?.save();
+await realBrowser.close();
 site.close();
 mock.close();
 console.log(`\n${passed} passed, ${failed} failed`);
