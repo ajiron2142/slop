@@ -24,7 +24,8 @@ export default async function ({ browser, site, mock, check }) {
   await p.fill('#set-m365Tenant', TENANT);
   await p.fill('#set-m365ClientId', CLIENT);
   await p.click('#connectors button:text-is("Connect Microsoft 365")');
-  await p.waitForURL(`${site}/`);
+  // Signing in goes to Microsoft and back; done once the page has traded its code for a token.
+  await until(() => ms.grants.length > 0, 10000);
   await p.waitForSelector('#model option[value]:not([value=""])', { state: 'attached' });
   check('sign-in asks only for mail and chats', ms.authorize[0]?.scope === 'openid profile offline_access Mail.Read Chat.Read');
   await openSettings();

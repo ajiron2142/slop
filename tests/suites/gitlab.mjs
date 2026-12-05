@@ -16,9 +16,10 @@ export default async function ({ browser, site, mock, check }) {
   await p.fill('#set-gitlabUrl', gitlab.url);
   await p.fill('#set-gitlabClientId', 'my-app');
   await p.click('#connectors button:text-is("Connect GitLab")');
-  await p.waitForURL(`${site}/`);
-  await p.waitForSelector('#settings[open]').catch(() => {});
-  if (!(await p.isVisible('#settings[open]'))) await p.click('#settings-btn');
+  // Signing in goes to GitLab and back; done once the page has traded its code for a token.
+  await until(() => gitlab.grants.includes('authorization_code'), 10000);
+  await p.waitForSelector('#model option[value]:not([value=""])', { state: 'attached' });
+  await p.click('#settings-btn');
   check('connecting comes back connected, as who', await until(async () => (await p.textContent('#connectors')).includes('Connected as alice')));
   await p.click('#close-settings');
 

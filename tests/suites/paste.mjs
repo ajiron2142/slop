@@ -96,7 +96,10 @@ export default async function ({ browser, site, mock, check }) {
   await p.reload();
   await p.click('#chat-list li .open');
   await send(p, 'echo after reload');
-  check('after a reload, the paste tools are gone and the model is told why', !mock.requests.at(-1).toolNames.includes('read_paste') && mock.requests.at(-1).sent.includes('No longer available'));
+  const afterReload = mock.requests.at(-1);
+  check('after a reload, the paste tools are gone', !afterReload.toolNames.includes('read_paste'));
+  check('and the model is told why', afterReload.sent.includes('No longer available'));
+  if (!afterReload.sent.includes('No longer available')) console.log(afterReload.sent.slice(0, 600));
 
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors);

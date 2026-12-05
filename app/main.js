@@ -160,6 +160,7 @@ async function answer(chat) {
   const settings = { ...state.settings };
   state.replying = { chat, msg: null, controller };
   state.status = 'Thinking';
+  draw();
   chat.meta.updated = Date.now();
   await store.saveChat(chat);
   refreshChats();
@@ -359,6 +360,9 @@ $('attach-btn').addEventListener('click', () => {
 });
 document.addEventListener('click', (e) => {
   if (!e.target.closest('#attach-menu, #attach-btn')) closeMenu();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeMenu();
 });
 
 // ---- the sidebar and header ----
