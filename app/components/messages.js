@@ -337,27 +337,11 @@ export function createMessages(pane, {
   let stick = true;
   // Replies whose Stats card is open, by timestamp.
   const openStats = new Set();
-  // Rendered messages, reused while nothing about them has changed. Re-rendering markdown
-  // and code colours is the expensive part, so this keeps switching models, toggling
-  // settings and finishing a reply quick even in long chats.
-  const built = new WeakMap();
   const nodeFor = (m, streaming, showStats) => {
     let act = null; // activity
     if (m.role === 'assistant') act = activity(m); // activity
     if (streaming) return messageNode(m, true, false, act);
-    const key = [
-      Boolean(m.waiting),
-      m.content.length,
-      m.tools?.length ?? 0,
-      Boolean(m.stats),
-      showStats,
-      Boolean(act),
-    ].join('|');
-    const hit = built.get(m);
-    if (hit?.key === key) return hit.node;
-    const node = messageNode(m, false, showStats && openStats, act);
-    built.set(m, { key, node });
-    return node;
+    return messageNode(m, false, showStats && openStats, act);
   };
 
   // Copying part of the chat copies its words and formatting, not the theme's colours.

@@ -1,7 +1,7 @@
 // The speed work stays in place: idle theme sheets, theme applied before the first paint,
-// code colouring loaded on first use, rendered messages reused, search index, and
+// code colouring loaded on first use, search index, and
 // "Delete all" during a reply.
-import { openApp, send, pickModel, idle, until } from '../helpers.mjs';
+import { openApp, send, idle, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock }, { connect: false });
@@ -23,10 +23,6 @@ export default async function ({ browser, site, mock, check }) {
   await send(p, 'show me code');
   await p.waitForFunction(() => document.querySelectorAll('.body pre [class^="hljs-"]').length > 20);
   check('code colouring loads with the first code block', requests.some((u) => u.includes('vendor/highlight/core')));
-
-  await p.evaluate(() => { document.querySelector('.msg.assistant').marked = true; });
-  await pickModel(p, 'gpt-4o');
-  check('existing replies are reused, not rebuilt, on re-render', await p.evaluate(() => document.querySelector('.msg.assistant').marked === true));
 
   await send(p, 'echo searchable-needle');
   await p.fill('#search', 'searchable-needle');
