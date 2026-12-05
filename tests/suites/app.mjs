@@ -175,7 +175,7 @@ export default async function ({ browser, site, mock, check }) {
   check('a tool result carries its cache mark on the message itself, its text left as plain text', round.markedAs.at(-1) === 'tool:message:text' && sent.markedAs.at(-1) === 'user:part:parts');
   check('your message is sent exactly as you typed it', !/Today is|app-note|Current date/.test(sent.sent.split('"role":"user"').slice(1).join('')));
   check('the time is not saved or shown in the chat', !(await p.textContent('#messages')).includes('Current date'));
-  check('sent message shows thumbnail and file chips', (await p.$$('.msg.user .file-thumb')).length === 1 && (await p.$$('.msg.user .file-chip')).length === 2);
+  check('sent message shows thumbnail and file chips', (await p.$$('.msg.user .file-thumb')).length === 1 && (await p.$$('.msg.user .file-chip')).length === 3);
 
   // Stop, chat list, search.
   await p.click('#new-chat');
