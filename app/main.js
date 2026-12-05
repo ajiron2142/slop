@@ -1067,6 +1067,17 @@ $('input').addEventListener('input', () => {
   saveDrafts();
 });
 
+// git: coming back to slop (from another app, or another tab) reads the branch again, so a pull or a commit
+// made meanwhile shows on the chip. Focus and the page showing again often come together: one read is enough.
+let gitLooked = 0; // git
+const gitLookAgain = () => { // git
+  if (document.hidden || !state.active?.folder || Date.now() - gitLooked < 1000) return; // git
+  gitLooked = Date.now(); // git
+  refreshGit(state.active.folder).then(() => render()); // git
+}; // git
+addEventListener('focus', gitLookAgain); // git
+document.addEventListener('visibilitychange', gitLookAgain); // git
+
 // ---- start ----
 
 // config.json (optional): the deployment's defaults for settings, under what this person changed (see

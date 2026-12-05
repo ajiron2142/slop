@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { openApp, send, stepsLine } from '../helpers.mjs';
+import { openApp, send, stepsLine, until } from '../helpers.mjs';
 
 // Builds the sample repo and returns { files: [[path, base64]], git: (...args) => output }.
 function makeRepo() {
@@ -121,6 +121,20 @@ export default async function ({ browser, site, mock, check }) {
   const chip = await p.textContent('.tray-chip.folder');
   check('a repo shows as "name · branch" with what to push and pull', chip.startsWith('work·main⇡2⇣1'));
   check('the chip has the branch icon and explains the arrows', (await p.$$('.tray-chip.git svg circle')).length === 3 && (await p.getAttribute('.tray-chip.git', 'title')).includes('main: 2 to push, 1 to pull'));
+
+  // Coming back to slop reads the branch again: here main moves to where origin/main is, as a reset would.
+  const setMain = (sha) => p.evaluate(async (sha) => {
+    const git = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('work')).getDirectoryHandle('.git');
+    const heads = await (await git.getDirectoryHandle('refs', { create: true })).getDirectoryHandle('heads', { create: true });
+    const w = await (await heads.getFileHandle('main', { create: true })).createWritable();
+    await w.write(sha + String.fromCharCode(10));
+    await w.close();
+  }, sha);
+  await setMain(repo.git('rev-parse', 'origin/main'));
+  await p.evaluate(() => dispatchEvent(new Event('focus')));
+  const moved = await until(async () => (await p.textContent('.tray-chip.folder')).startsWith('work·main') && !(await p.textContent('.tray-chip.folder')).includes('⇡'));
+  check('coming back to slop reads the branch again', moved);
+  await setMain(repo.git('rev-parse', 'main'));
 
   // The log, in git's order, with branch and tag names.
   const log = (await tool('git_log')).result;
