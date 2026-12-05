@@ -159,11 +159,13 @@ export function renderChatList(list, metas, activeId, on) {
 
 // ---- over the message box: attached files and what's connected ----
 
-// chips: [{ label, title?, remove() }]
+// chips: [{ label, title?, open?(), remove() }]; with open, clicking the label opens it.
 export function renderTray(tray, chips) {
   tray.hidden = !chips.length;
   tray.replaceChildren(...chips.map((chip) => {
-    const node = el('span', 'chip', chip.label);
+    const node = el('span', 'chip');
+    if (chip.open) node.append(button(`${chip.label} ▾`, chip.open, 'open'));
+    else node.append(chip.label);
     if (chip.title) node.title = chip.title;
     const remove = button('×', chip.remove, 'remove');
     remove.setAttribute('aria-label', `Remove ${chip.label}`);

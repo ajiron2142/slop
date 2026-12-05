@@ -1,5 +1,6 @@
 // GitLab: connecting in Settings (sign-in with a token that may only read), a project per chat picked
-// from a list (or typed with its branch), the four read-only tools, paths kept inside the project, and long job logs.
+// from a list (or typed with its branch), its branch picked from the chip, the four read-only tools,
+// paths kept inside the project, and long job logs.
 import { startGitlab } from '../servers.mjs';
 import { openApp, send, shot, stepsLine, until } from '../helpers.mjs';
 
@@ -60,6 +61,20 @@ export default async function ({ browser, site, mock, check }) {
   await p.fill('.gitlab-pick input', 'platform/route-service@release/2.4');
   await p.press('.gitlab-pick input', 'Enter');
   check('a typed project@branch connects on that branch', await until(async () => (await p.textContent('#tray')).includes('platform/route-service · release/2.4')));
+
+  await p.click('#tray .chip .open');
+  check('clicking the chip lists its branches, most recently pushed first', await until(async () => (await rows()).join('|') === 'main|release/2.4|feat/sso'));
+  await shot(p, '9-gitlab-branch');
+  await p.fill('.gitlab-pick input', 'sso');
+  await until(async () => (await rows()).join('|') === 'feat/sso');
+  await p.click('.gitlab-pick .item:text-is("feat/sso")');
+  check('picking one switches the chat to it', await until(async () => (await p.textContent('#tray')).includes('platform/route-service · feat/sso')));
+
+  await p.click('#tray .chip .open');
+  await p.fill('.gitlab-pick input', 'no-such-branch');
+  await p.press('.gitlab-pick input', 'Enter');
+  check('a typed branch that doesn\'t exist is refused, and the chat keeps its branch', await until(async () => (await p.textContent('#notice')).includes('Branch Not Found'))
+    && (await p.textContent('#tray')).includes('feat/sso'));
 
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors);

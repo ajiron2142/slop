@@ -1,6 +1,7 @@
 // GitLab, read-only. Each person connects their own GitLab in Settings with their own GitLab
 // application (openid and read_api, not confidential, redirect URI this page's address), then
-// connects one project to a chat from the + menu: picked from a list, or typed as "group/project@branch".
+// connects one project to a chat from the + menu, picked from a list (or typed as "group/project@branch");
+// clicking its chip picks another branch.
 // That chat gets gitlab_list, gitlab_search, gitlab_read, and gitlab_api for the rest of the project's
 // API (pipelines, jobs and their logs, merge requests…). Every request is a GET.
 import { el } from '../dom.js';
@@ -85,57 +86,76 @@ export function createGitlab(ctx) {
     const p = await getJson(`/projects/${encodeURIComponent(path)}`);
     const ref = branch || p.default_branch;
     if (!ref) throw new Error(`${p.path_with_namespace} has no branches yet`);
+    // A typed branch must exist, so a typo shows now rather than on the first read.
+    if (branch) await getJson(`/projects/${p.id}/repository/branches/${encodeURIComponent(branch)}`);
     return { id: p.id, path: p.path_with_namespace, ref };
   }
 
-  // ---- picking a project ----
+  // ---- picking a project and its branch ----
 
-  // Your projects, most recently active first; typing narrows them. A click connects one on its
-  // default branch. Enter connects what's typed, so "group/project@branch" still picks a branch.
-  function pickProject(chat) {
+  // One dialog serves both lists. `load(query)` gives the names to show; `pick(name)` takes the one
+  // clicked, or what's typed when Enter is pressed. Typing narrows the list.
+  function choose(title, placeholder, load, pick) {
     const dialog = el('dialog', 'gitlab-pick');
     dialog.innerHTML = '<form method="dialog"><button class="icon close" aria-label="Close">×</button></form>';
     const box = el('input');
     box.type = 'search';
-    box.placeholder = 'Search, or type group/project@branch';
-    box.setAttribute('aria-label', 'GitLab project');
+    box.placeholder = placeholder;
+    box.setAttribute('aria-label', title);
     const list = el('div', 'menu');
-    dialog.append(el('h2', '', 'GitLab project'), box, list);
-    const connect = async (typed) => {
+    dialog.append(el('h2', '', title), box, list);
+    const done = (name) => {
       dialog.close();
-      try {
-        chat.meta.gitlab = await findProject(typed);
-        ctx.changed(chat);
-      } catch (e) {
-        ctx.notify(`Couldn't connect that project: ${e.message}`);
-      }
+      pick(name);
     };
     // Named: on opening and on every keystroke. Only the newest search's answer is shown.
     let asked = 0;
-    const load = async () => {
+    const show = async () => {
       const run = ++asked;
-      const query = box.value.trim().split('@')[0];
-      let search = '';
-      if (query) search = `&search=${encodeURIComponent(query)}`;
-      const projects = await getJson(`/projects?membership=true&simple=true&order_by=last_activity_at&per_page=20${search}`)
-        .catch(() => []);
+      const names = await load(box.value.trim()).catch(() => []);
       if (run !== asked) return;
-      list.replaceChildren(...projects.map((p) => {
-        const row = el('button', 'item', p.path_with_namespace);
+      list.replaceChildren(...names.map((name) => {
+        const row = el('button', 'item', name);
         row.type = 'button';
-        row.addEventListener('click', () => connect(p.path_with_namespace));
+        row.addEventListener('click', () => done(name));
         return row;
       }));
-      if (!projects.length) list.append(el('p', 'note', 'No projects match.'));
+      if (!names.length) list.append(el('p', 'note', 'Nothing matches.'));
     };
-    box.addEventListener('input', load);
+    box.addEventListener('input', show);
     box.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && box.value.trim()) connect(box.value);
+      if (e.key === 'Enter' && box.value.trim()) done(box.value.trim());
     });
     dialog.addEventListener('close', () => dialog.remove());
     document.body.append(dialog);
     dialog.showModal();
-    load();
+    show();
+  }
+
+  // Your projects, most recently active first. "group/project@branch" searches by its project part.
+  async function projectNames(query) {
+    let search = '';
+    if (query) search = `&search=${encodeURIComponent(query.split('@')[0])}`;
+    const found = await getJson(`/projects?membership=true&simple=true&order_by=last_activity_at&per_page=20${search}`);
+    return found.map((p) => p.path_with_namespace);
+  }
+
+  // A project's branches, most recently pushed first.
+  async function branchNames(project, query) {
+    let search = '';
+    if (query) search = `&search=${encodeURIComponent(query)}`;
+    const found = await getJson(`/projects/${project.id}/repository/branches?per_page=20&sort=updated_desc${search}`);
+    return found.map((b) => b.name);
+  }
+
+  // Connects a picked or typed "group/project" or "group/project@branch" to the chat.
+  async function connect(chat, typed) {
+    try {
+      chat.meta.gitlab = await findProject(typed);
+      ctx.changed(chat);
+    } catch (e) {
+      ctx.notify(`Couldn't connect that project: ${e.message}`);
+    }
   }
 
   // ---- the tools ----
@@ -288,7 +308,8 @@ export function createGitlab(ctx) {
       if (!connected()) return [];
       return [{
         label: 'GitLab project…',
-        run: () => pickProject(chat),
+        run: () => choose('GitLab project', 'Search, or type group/project@branch', projectNames,
+          (name) => connect(chat, name)),
       }];
     },
 
@@ -297,7 +318,9 @@ export function createGitlab(ctx) {
       if (!project) return [];
       return [{
         label: `${project.path} · ${project.ref}`,
-        title: 'GitLab project, read-only',
+        title: 'GitLab project, read-only. Click to change the branch.',
+        open: () => choose('Branch', 'Search branches', (query) => branchNames(project, query),
+          (name) => connect(chat, `${project.path}@${name}`)),
         remove() {
           delete chat.meta.gitlab;
           ctx.changed(chat);

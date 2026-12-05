@@ -703,6 +703,13 @@ export async function startGitlab() {
       if (q.get('sort') === 'updated_desc') found.sort((x, y) => y.commit.committed_date.localeCompare(x.commit.committed_date));
       return json(res, found), true;
     }
+    const one = p.match(/^\/projects\/7\/repository\/branches\/(.+)$/);
+    if (one) {
+      const b = branches.find((x) => x.name === decodeURIComponent(one[1]));
+      if (b) return json(res, b), true;
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ message: '404 Branch Not Found' })), true;
+    }
     if (p === '/projects/7/search' && q.get('search') === 'hang') return (server.searches = 1), true; // never answers
     if (p === '/projects/7/repository/tree') {
       const under = q.get('path');

@@ -287,6 +287,7 @@ input, textarea, select {
   border: 1px solid var(--line);
   border-radius: 999px;
 }
+.chip .open { padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 .composer { position: relative; display: flex; align-items: flex-end; gap: 8px; padding-block: 10px 14px; }
 .composer textarea { flex: 1; min-height: 40px; resize: none; }
 .composer.busy #send { background: var(--surface); border-color: var(--line); color: var(--ink); }

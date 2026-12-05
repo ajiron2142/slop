@@ -43,7 +43,7 @@ A small linter checks three of these by machine: no ternaries, lines under 120 c
 - **Flat tool inputs.** slop's own tools take only plain strings, numbers, yes/no, or one choice from a short list (`kind`: `"mail"`, `"chats"`, `"all"`); no lists or nested objects, so every model calls them right the first time. MCP tools pass their servers' own inputs through unchanged.
 - **Connectors are plain objects with one shape.** Each connector is one file in `app/tools/`, made by `createX(ctx)`, and listed once in `main.js`. Removing one means deleting its file, its line in that list, and its suite. Every part is optional:
   - `menu(chat)`: its items in the + menu, `[{ label, checked?, run() }]`
-  - `chips(chat)`: what shows over the message box, `[{ label, title?, remove() }]`
+  - `chips(chat)`: what shows over the message box, `[{ label, title?, open?(), remove() }]` (with `open`, clicking the label opens it)
   - `tools(chat)`: the tools it offers this chat
   - `prompt(chat)`: its line in the system prompt
   - `roots(chat)`: what its file paths start with in this chat; with any, the model is asked for patches (once, naming them all)
