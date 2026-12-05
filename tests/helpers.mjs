@@ -42,6 +42,24 @@ export async function pickModel(page, query) {
   await page.waitForTimeout(150);
 }
 
+// Asks `test` again and again until it answers true or `ms` runs out, and returns its last answer.
+// Use it in place of a fixed wait before a check: the check passes as soon as the page gets there,
+// and a slow machine gets the full `ms` instead of failing. A test that throws counts as false.
+export async function until(test, ms = 3000) {
+  const end = Date.now() + ms;
+  while (true) {
+    let ok = false;
+    try {
+      ok = await test();
+    } catch {
+      ok = false;
+    }
+    if (ok) return ok;
+    if (Date.now() > end) return ok;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
 // A real 1×1 PNG, for attachment tests.
 // What a reply lists as done: its activity steps this tab (each tool's label), or the saved "Read …" line.
 export const stepsLine = (page, sel = '.msg.assistant:last-of-type') => page.$eval(sel, (m) => m.querySelector('.tool-log')?.textContent
