@@ -3,7 +3,14 @@
 //   -> messages (renders it) and storage.js (saves it) -> sidebar (lists chats).
 // Components only handle their own piece of the page and call back here.
 
-import { listModels, getModelInfo, getKeyInfo, streamChat, toApiContent, useSignIn } from './api.js';
+import {
+  listModels,
+  getModelInfo,
+  getKeyInfo,
+  streamChat,
+  toApiContent,
+  useSignIn, // sign-in
+} from './api.js';
 import * as store from './storage.js';
 import { $ } from './dom.js';
 import { applyTheme, rememberForBoot } from './theme.js';
@@ -92,7 +99,7 @@ const chatName = $('chat-name');
 const canAuth = () => Boolean(state.settings.apiKey || state.auth?.signedIn());
 
 const openSettings = (message) => {
-  signInBox?.draw();
+  signInBox?.draw(); // sign-in
   gitlab.draw(); // gitlab
   m365.draw(); // m365
   mcp.draw(); // mcp
@@ -1190,7 +1197,7 @@ const settings = createSettings({
     saveDrafts();
     composer.setText('');
     state.auth?.signOut(); // sign-in
-    signInBox?.draw();
+    signInBox?.draw(); // sign-in
     gitlab.disconnect(); // gitlab
     m365.disconnect(); // m365
     state.settings = await store.loadSettings();
@@ -1326,7 +1333,9 @@ async function init() {
   render();
   // A draft for a new chat, after a reload.
   showDraft();
-  const note = [configNote, await setUpSignIn(config)].filter(Boolean).join(' '); // sign-in
+  const notes = [configNote];
+  notes.push(await setUpSignIn(config)); // sign-in
+  const note = notes.filter(Boolean).join(' ');
   // gitlab: also finishes a connect coming back from GitLab. Models don't wait for it.
   gitlab.start().then((gitlabNote) => { if (gitlabNote) openSettings(gitlabNote); });
   m365.start().then((m365Note) => { // m365: also finishes a connect coming back from Microsoft
