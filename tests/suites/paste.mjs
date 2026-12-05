@@ -38,12 +38,10 @@ export default async function ({ browser, site, mock, check }) {
   check('the model can search the paste', reply.includes('SEARCH[1 matching lines | 601: line 601 ERROR database timeout]'));
   check('the model can read lines of the paste', reply.includes('READ[600\tline 600 INFO all good | 601\tline 601 ERROR'));
   check('the reply shows what it looked at', (await stepsLine(p, '.msg.assistant')) === 'Searched paste for "ERROR" · Read paste lines 600–602');
-  // Within the reply, a round's reasoning goes back with its tool calls (gpt-oss needs it); a round
-  // without reasoning goes back exactly as before, and the next reply carries none of it.
+  // The model's reasoning is shown, never sent back: tool rounds go back as plain tool calls.
   const calls = JSON.parse(mock.requests[before + 2].sent).filter((m) => m.tool_calls);
-  check('a tool round\'s reasoning goes back with its calls, in that reply only where it reasoned', calls.length === 2 && calls[0].reasoning_content === 'I should search for errors first.' && !('reasoning_content' in calls[1]));
+  check('a tool round goes back without its reasoning', calls.length === 2 && calls.every((m) => !('reasoning_content' in m)));
   await ask('echo next');
-  check('and the next reply doesn\'t send it back', mock.requests.at(-1).text === 'echo next' && !mock.requests.at(-1).sent.includes('reasoning_content'));
   check('the sent message shows the paste as a chip', (await p.textContent('.msg.user .file-chip')).includes('1.2k lines'));
   check('the paste is not saved with the chat', await p.evaluate(async () => {
     const id = document.querySelector('#chat-list li.active').dataset.id;

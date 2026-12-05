@@ -549,14 +549,10 @@ async function complete(chat, carried = null) {
       if (round > MAX_TOOL_ROUNDS) throw new Error(`Stopped after ${MAX_TOOL_ROUNDS} rounds of tool calls.`);
 
       // ---- run the round's tool calls ----
-      // The round's reasoning goes back with its tool calls, for the rest of this reply only (never saved,
-      // so later replies don't carry it): models like gpt-oss expect it there and can lose their way
-      // without it. A round with no reasoning sends the message exactly as before.
       history.push({
         role: 'assistant',
         content: text || null,
         tool_calls: toolCalls,
-        ...(reasoning && { reasoning_content: reasoning }),
       });
       // activity: what it wrote before its tool calls is a note among the steps, not the answer
       if (text.trim()) { // activity
