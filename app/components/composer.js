@@ -17,7 +17,11 @@ const readAs = (file, how) => new Promise((resolve, reject) => {
   const r = new FileReader();
   r.onload = () => resolve(r.result);
   r.onerror = () => reject(r.error);
-  how === 'url' ? r.readAsDataURL(file) : r.readAsText(file);
+  if (how === 'url') {
+    r.readAsDataURL(file);
+  } else {
+    r.readAsText(file);
+  }
 });
 
 // The message box: Enter to send, Shift+Enter for a new line, Send/Stop button,
@@ -25,7 +29,28 @@ const readAs = (file, how) => new Promise((resolve, reject) => {
 // While a reply is being written the button is Stop, until there's something in the box to send:
 // then it's Send again, and what you send goes into the reply (main.js decides when).
 // The + button opens a menu (Attach files, Connect folder, …) when it has more than files to offer.
-export function createComposer({ form, input, send, attach, fileInput, tray, dropZone, overlay, menu, onConnectFolder, onDisconnectFolder, onConnectGitlab, onDisconnectGitlab, onPickGitlabBranch, onToggleSandbox, onToggleM365, onToggleMcp, onSend, onStop, notify }) { // mcp
+export function createComposer({
+  form,
+  input,
+  send,
+  attach,
+  fileInput,
+  tray,
+  dropZone,
+  overlay,
+  menu,
+  onConnectFolder,
+  onDisconnectFolder,
+  onConnectGitlab, // gitlab
+  onDisconnectGitlab, // gitlab
+  onPickGitlabBranch, // gitlab
+  onToggleSandbox, // sandbox
+  onToggleM365, // m365
+  onToggleMcp, // mcp
+  onSend,
+  onStop,
+  notify,
+}) {
   let files = [];
   let folderName = null;
   let folderGit = null; // git: { branch, ahead, behind }
@@ -40,8 +65,28 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight + input.offsetHeight - input.clientHeight, 200)}px`;
   }
-  input.ownerDocument.fonts?.ready.then(autosize); // a font that loads late changes the line height
+  // A font that loads late changes the line height.
+  input.ownerDocument.fonts?.ready.then(autosize);
 
+  function hasDraft() {
+    return Boolean(input.value.trim() || files.length);
+  }
+  // The button says what Enter does now: Stop only while a reply is being written and the box is empty.
+  function drawSend() {
+    const stop = busy && !hasDraft();
+    send.classList.toggle('stop', stop);
+    let label;
+    if (stop) {
+      label = 'Stop';
+    } else if (busy) {
+      label = 'Send, into the reply being written';
+    } else {
+      label = 'Send';
+    }
+    send.setAttribute('aria-label', label);
+  }
+
+  // ---- tray ----
   function removeButton(label, onClick) {
     const remove = el('button', 'tray-remove', '×');
     remove.type = 'button';
@@ -50,42 +95,34 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     return remove;
   }
 
-  function folderChip() {
-    const chip = el('span', 'tray-chip folder');
-    chip.title = 'Connected folder (read-only)';
-    chip.innerHTML = folderGit ? BRANCH_ICON : FOLDER_ICON; // git
-    chip.append(el('span', 'tray-name', folderName));
-    if (folderGit) gitParts(chip); // git
-    chip.append(removeButton(`Disconnect folder ${folderName}`, onDisconnectFolder));
-    return chip;
-  }
-
-  function renderTray() {
-    drawSend(); // attachments count as something to send
-    tray.hidden = !files.length && !folderName && !gitlabProject && !sandbox && !m365 && !mcpServers.length; // m365, mcp
-    tray.replaceChildren(...(folderName ? [folderChip()] : []), ...(gitlabProject ? [gitlabChip()] : []), ...(m365 ? [m365Chip()] : []), ...(sandbox ? [sandboxChip()] : []), ...mcpServers.map(mcpChip), ...files.map((f, i) => { // gitlab, m365, sandbox, mcp
-      if (f.kind === 'paste') return pasteChip(f, i); // paste
-      const chip = el('span', 'tray-chip');
-      if (f.kind === 'image') {
-        const img = el('img');
-        img.src = f.dataUrl;
-        img.alt = '';
-        chip.append(img);
-      }
-      chip.append(el('span', 'tray-name', f.name), removeButton(`Remove ${f.name}`, () => { files.splice(i, 1); renderTray(); input.focus(); }));
-      return chip;
-    }));
-  }
-
   // git: "slop · main ⇡2⇣1": the branch, and commits to push and to pull (as of the last fetch).
   function gitParts(chip) {
     const { branch, ahead, behind } = folderGit;
     chip.classList.add('git');
     chip.append(el('span', 'git-sep', '·'), el('span', 'git-branch', branch));
-    const sync = `${ahead ? `⇡${ahead}` : ''}${behind ? `⇣${behind}` : ''}`;
+    let sync = '';
+    if (ahead) sync += `⇡${ahead}`;
+    if (behind) sync += `⇣${behind}`;
     if (sync) chip.append(el('span', 'git-sync', sync));
-    const counts = [ahead && `${ahead} to push`, behind && `${behind} to pull`].filter(Boolean).join(', ');
-    chip.title += `\nGit branch ${branch}${counts ? `: ${counts} (as of your last fetch)` : ''}`;
+    const counts = [
+      ahead && `${ahead} to push`,
+      behind && `${behind} to pull`,
+    ].filter(Boolean).join(', ');
+    let detail = '';
+    if (counts) detail = `: ${counts} (as of your last fetch)`;
+    chip.title += `\nGit branch ${branch}${detail}`;
+  }
+
+  function folderChip() {
+    const chip = el('span', 'tray-chip folder');
+    chip.title = 'Connected folder (read-only)';
+    let icon = FOLDER_ICON;
+    if (folderGit) icon = BRANCH_ICON; // git
+    chip.innerHTML = icon;
+    chip.append(el('span', 'tray-name', folderName));
+    if (folderGit) gitParts(chip); // git
+    chip.append(removeButton(`Disconnect folder ${folderName}`, onDisconnectFolder));
+    return chip;
   }
 
   // gitlab: "team/app · main", the GitLab project connected to this chat.
@@ -98,7 +135,12 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     branch.append(el('span', 'git-branch', gitlabProject.ref), el('span', 'gitlab-caret', '▾'));
     branch.setAttribute('aria-label', `Branch ${gitlabProject.ref}, pick another`);
     branch.addEventListener('click', () => onPickGitlabBranch?.(chip));
-    chip.append(el('span', 'tray-name', gitlabProject.path), el('span', 'git-sep', '·'), branch, removeButton(`Disconnect GitLab project ${gitlabProject.path}`, onDisconnectGitlab));
+    chip.append(
+      el('span', 'tray-name', gitlabProject.path),
+      el('span', 'git-sep', '·'),
+      branch,
+      removeButton(`Disconnect GitLab project ${gitlabProject.path}`, onDisconnectGitlab),
+    );
     return chip;
   }
 
@@ -107,16 +149,34 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     const chip = el('span', 'tray-chip m365');
     chip.title = 'Microsoft 365 (read-only): the model can search and read your mail, Teams messages and files';
     chip.innerHTML = M365_ICON;
-    chip.append(el('span', 'tray-name', 'Microsoft 365'), removeButton('Turn off Microsoft 365 for this chat', () => { onToggleM365(); input.focus(); }));
+    chip.append(
+      el('span', 'tray-name', 'Microsoft 365'),
+      removeButton('Turn off Microsoft 365 for this chat', () => {
+        onToggleM365();
+        input.focus();
+      }),
+    );
     return chip;
   }
 
   // sandbox: "Sandbox", on for this chat. Its box peeks out while code runs.
   function sandboxChip() {
-    const chip = el('span', `tray-chip sandbox${sandbox === 'running' ? ' running' : ''}`);
-    chip.title = sandbox === 'running' ? 'Sandbox: running code' : 'Sandbox: the model can run JavaScript here, with no network, page or storage';
+    let className = 'tray-chip sandbox';
+    if (sandbox === 'running') className += ' running';
+    const chip = el('span', className);
+    if (sandbox === 'running') {
+      chip.title = 'Sandbox: running code';
+    } else {
+      chip.title = 'Sandbox: the model can run JavaScript here, with no network, page or storage';
+    }
     chip.innerHTML = PEEK_ICON;
-    chip.append(el('span', 'tray-name', 'Sandbox'), removeButton('Turn off the sandbox', () => { onToggleSandbox(); input.focus(); }));
+    chip.append(
+      el('span', 'tray-name', 'Sandbox'),
+      removeButton('Turn off the sandbox', () => {
+        onToggleSandbox();
+        input.focus();
+      }),
+    );
     return chip;
   }
 
@@ -125,7 +185,13 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     const chip = el('span', 'tray-chip mcp');
     chip.title = server.title;
     chip.innerHTML = server.icon ?? MCP_ICON; // openapi: an API has its own
-    chip.append(el('span', 'tray-name', server.name), removeButton(`Turn off ${server.name}`, () => { onToggleMcp(server.key); input.focus(); }));
+    chip.append(
+      el('span', 'tray-name', server.name),
+      removeButton(`Turn off ${server.name}`, () => {
+        onToggleMcp(server.key);
+        input.focus();
+      }),
+    );
     return chip;
   }
 
@@ -134,18 +200,71 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     const chip = el('span', 'tray-chip paste');
     chip.title = `Pasted text, ${f.lines.toLocaleString('en-US')} lines. Kept in this tab only; the model searches and reads it as needed.`;
     chip.innerHTML = DOC_ICON;
-    chip.append(el('span', 'tray-name', f.name), removeButton(`Remove pasted text (${f.name})`, () => { files.splice(i, 1); renderTray(); input.focus(); }));
+    chip.append(
+      el('span', 'tray-name', f.name),
+      removeButton(`Remove pasted text (${f.name})`, () => {
+        files.splice(i, 1);
+        renderTray();
+        input.focus();
+      }),
+    );
     return chip;
   }
 
+  function renderTray() {
+    // Attachments count as something to send.
+    drawSend();
+    tray.hidden = (
+      !files.length
+      && !folderName
+      && !gitlabProject // gitlab
+      && !sandbox // sandbox
+      && !m365 // m365
+      && !mcpServers.length // mcp
+    );
+    const chips = [];
+    if (folderName) chips.push(folderChip());
+    if (gitlabProject) chips.push(gitlabChip()); // gitlab
+    if (m365) chips.push(m365Chip()); // m365
+    if (sandbox) chips.push(sandboxChip()); // sandbox
+    chips.push(...mcpServers.map(mcpChip)); // mcp
+    chips.push(...files.map((f, i) => {
+      if (f.kind === 'paste') return pasteChip(f, i); // paste
+      const chip = el('span', 'tray-chip');
+      if (f.kind === 'image') {
+        const img = el('img');
+        img.src = f.dataUrl;
+        img.alt = '';
+        chip.append(img);
+      }
+      chip.append(
+        el('span', 'tray-name', f.name),
+        removeButton(`Remove ${f.name}`, () => {
+          files.splice(i, 1);
+          renderTray();
+          input.focus();
+        }),
+      );
+      return chip;
+    }));
+    tray.replaceChildren(...chips);
+  }
+
+  // ---- attach ----
   async function add(list) {
     for (const file of list) {
       try {
         if (file.type.startsWith('image/')) {
-          if (file.size > MAX_IMAGE) { notify(`${file.name} is larger than 10 MB.`); continue; }
+          if (file.size > MAX_IMAGE) {
+            notify(`${file.name} is larger than 10 MB.`);
+            continue;
+          }
           files.push({ kind: 'image', name: file.name || 'pasted-image.png', dataUrl: await readAs(file, 'url') });
         } else if (file.type.startsWith('text/') || TEXT_EXT.test(file.name)) {
-          if (file.size > MAX_TEXT) { notify(`${file.name} is larger than 512 KB.`); continue; }
+          if (file.size > MAX_TEXT) {
+            notify(`${file.name} is larger than 512 KB.`);
+            continue;
+          }
           files.push({ kind: 'text', name: file.name, text: await readAs(file, 'text') });
         } else {
           notify(`${file.name} can't be attached: only images and text files are supported.`);
@@ -157,14 +276,8 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     renderTray();
   }
 
-  function hasDraft() { return Boolean(input.value.trim() || files.length); }
-  // The button says what Enter does now: Stop only while a reply is being written and the box is empty.
-  function drawSend() {
-    const stop = busy && !hasDraft();
-    send.classList.toggle('stop', stop);
-    send.setAttribute('aria-label', stop ? 'Stop' : busy ? 'Send, into the reply being written' : 'Send');
-  }
-
+  // ---- send ----
+  // Named: the form's submit and Enter in the box both send.
   function submit() {
     if (busy && !hasDraft()) return onStop();
     const text = input.value.trim();
@@ -177,8 +290,14 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     drawSend();
   }
 
-  form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
-  input.addEventListener('input', () => { autosize(); drawSend(); });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submit();
+  });
+  input.addEventListener('input', () => {
+    autosize();
+    drawSend();
+  });
   input.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
     e.preventDefault();
@@ -191,39 +310,52 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
       const text = e.clipboardData?.getData('text/plain') ?? '';
       if (!isBigPaste(text)) return;
       e.preventDefault();
-      try { files.push(createPaste(text)); } catch (err) { notify(err.message); }
+      try {
+        files.push(createPaste(text));
+      } catch (err) {
+        notify(err.message);
+      }
       renderTray();
       return;
     }
     if (!e.clipboardData.types.includes('text/plain')) e.preventDefault();
     add(pasted);
   });
-  // The menu opens when it has more than "Attach files" to offer (folders, GitLab); otherwise the button picks files.
-  if (!onConnectFolder) for (const item of menu.querySelectorAll('[data-action^="folder"]')) item.hidden = true;
-  const hasMenu = () => [...menu.querySelectorAll('button[data-action]')].some((b) => b.dataset.action !== 'files' && !b.hidden);
-  attach.addEventListener('click', () => {
-    if (!hasMenu()) return fileInput.click();
-    if (menu.hidden) openMenu();
-    else closeMenu();
-  });
-  fileInput.addEventListener('change', () => { add([...fileInput.files]); fileInput.value = ''; });
 
-  let stopOutside = null;
-  function openMenu() {
-    const r = attach.getBoundingClientRect();
-    menu.style.left = `${r.left}px`;
-    menu.style.bottom = `${attach.ownerDocument.defaultView.innerHeight - r.top + 6}px`;
-    menu.hidden = false;
-    attach.setAttribute('aria-expanded', 'true');
-    menu.querySelector('button').focus();
-    stopOutside = onClickOutside([menu, attach], closeMenu);
+  // ---- menu ----
+  // The menu opens when it has more than "Attach files" to offer (folders, GitLab); otherwise the button picks files.
+  if (!onConnectFolder) {
+    for (const item of menu.querySelectorAll('[data-action^="folder"]')) item.hidden = true;
   }
+  const hasMenu = () => [...menu.querySelectorAll('button[data-action]')]
+    .some((b) => b.dataset.action !== 'files' && !b.hidden);
+  let stopOutside = null;
+  // Named: a click outside, Escape, a width change and the menu's own items all close it.
   function closeMenu() {
     menu.hidden = true;
     attach.setAttribute('aria-expanded', 'false');
     stopOutside?.();
     stopOutside = null;
   }
+  attach.addEventListener('click', () => {
+    if (!hasMenu()) return fileInput.click();
+    if (menu.hidden) {
+      const r = attach.getBoundingClientRect();
+      menu.style.left = `${r.left}px`;
+      menu.style.bottom = `${attach.ownerDocument.defaultView.innerHeight - r.top + 6}px`;
+      menu.hidden = false;
+      attach.setAttribute('aria-expanded', 'true');
+      menu.querySelector('button').focus();
+      stopOutside = onClickOutside([menu, attach], closeMenu);
+    } else {
+      closeMenu();
+    }
+  });
+  fileInput.addEventListener('change', () => {
+    add([...fileInput.files]);
+    fileInput.value = '';
+  });
+
   // The button's label says what it does now: open the menu, or just pick files.
   const labelAttach = () => {
     if (hasMenu()) {
@@ -237,29 +369,43 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     }
   };
   labelAttach();
-  {
-    menu.addEventListener('click', (e) => {
-      const item = e.target.closest('button[data-action]');
-      if (!item) return;
-      if (item.dataset.action === 'sandbox') return onToggleSandbox?.(); // sandbox: a switch, so the menu stays open and shows it change
-      if (item.dataset.action === 'm365') return onToggleM365?.(); // m365: a switch too
-      if (item.dataset.action === 'mcp') return onToggleMcp?.(item.dataset.server); // mcp: a switch too
+  menu.addEventListener('click', (e) => {
+    const item = e.target.closest('button[data-action]');
+    if (!item) return;
+    if (item.dataset.action === 'sandbox') return onToggleSandbox?.(); // sandbox: a switch, so the menu stays open and shows it change
+    if (item.dataset.action === 'm365') return onToggleM365?.(); // m365: a switch too
+    if (item.dataset.action === 'mcp') return onToggleMcp?.(item.dataset.server); // mcp: a switch too
+    closeMenu();
+    if (item.dataset.action === 'files') fileInput.click();
+    else if (item.dataset.action === 'gitlab') onConnectGitlab?.(); // gitlab
+    else onConnectFolder();
+  });
+  menu.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
       closeMenu();
-      if (item.dataset.action === 'files') fileInput.click();
-      else if (item.dataset.action === 'gitlab') onConnectGitlab?.(); // gitlab
-      else onConnectFolder();
-    });
-    menu.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeMenu(); attach.focus(); }
-    });
-    onWidthChange(closeMenu);
-  }
+      attach.focus();
+    }
+  });
+  onWidthChange(closeMenu);
 
+  // ---- drag and drop ----
   const hasFiles = (e) => e.dataTransfer?.types?.includes('Files');
   let depth = 0;
-  dropZone.addEventListener('dragenter', (e) => { if (hasFiles(e)) { depth++; overlay.hidden = false; } });
-  dropZone.addEventListener('dragleave', (e) => { if (hasFiles(e) && --depth <= 0) { depth = 0; overlay.hidden = true; } });
-  dropZone.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+  dropZone.addEventListener('dragenter', (e) => {
+    if (hasFiles(e)) {
+      depth++;
+      overlay.hidden = false;
+    }
+  });
+  dropZone.addEventListener('dragleave', (e) => {
+    if (hasFiles(e) && --depth <= 0) {
+      depth = 0;
+      overlay.hidden = true;
+    }
+  });
+  dropZone.addEventListener('dragover', (e) => {
+    if (hasFiles(e)) e.preventDefault();
+  });
   dropZone.addEventListener('drop', (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
@@ -277,9 +423,18 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     },
     focus: () => input.focus(),
     text: () => input.value,
-    setText(text) { input.value = text; autosize(); drawSend(); },
-    fit: autosize, // after a theme change
-    setGitlab(project) { gitlabProject = project || null; renderTray(); labelAttach(); }, // gitlab
+    setText(text) {
+      input.value = text;
+      autosize();
+      drawSend();
+    },
+    // After a theme change.
+    fit: autosize,
+    setGitlab(project) { // gitlab
+      gitlabProject = project || null; // gitlab
+      renderTray(); // gitlab
+      labelAttach(); // gitlab
+    }, // gitlab
     setM365(on) { // m365
       m365 = Boolean(on);
       menu.querySelector('[data-action="m365"]')?.setAttribute('aria-checked', String(m365));
@@ -294,13 +449,16 @@ export function createComposer({ form, input, send, attach, fileInput, tray, dro
     },
     setMcp(list) { // mcp
       mcpServers = list;
-      for (const item of menu.querySelectorAll('[data-action="mcp"]')) item.setAttribute('aria-checked', String(list.some((s) => s.key === item.dataset.server)));
+      for (const item of menu.querySelectorAll('[data-action="mcp"]')) {
+        item.setAttribute('aria-checked', String(list.some((s) => s.key === item.dataset.server)));
+      }
       renderTray();
       labelAttach();
     },
     setFolder(name, git = null) {
       folderName = name || null;
-      folderGit = name ? git : null; // git
+      folderGit = null; // git
+      if (name) folderGit = git; // git
       renderTray();
     },
   };
