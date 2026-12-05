@@ -2,7 +2,7 @@
 // to use), connecting with a token that may only read, a project per chat, the four read-only
 // tools, and refusing a token that could write. Runs against a fake GitLab (startGitlab).
 import { startGitlab } from '../servers.mjs';
-import { openApp, send, idle, stepsLine } from '../helpers.mjs';
+import { openApp, send, idle, stepsLine, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const gitlab = await startGitlab();
@@ -28,7 +28,8 @@ export default async function ({ browser, site, mock, check }) {
   check('the steps link straight to that GitLab\'s applications page', (await p.getAttribute('.gitlab-steps a', 'href')) === `${gitlab.url}/-/user_settings/applications`);
   check('and show the exact redirect URI and which boxes to tick', (await p.textContent('.gitlab-values')).includes(`${site}/`) && (await p.textContent('.gitlab-ticks')) === 'openidread_apiConfidential');
   await p.fill('#gitlab-client-id', 'my-app');
-  await p.waitForTimeout(300); // leaving the address box checks it again
+  // Kept: leaving the address box checks it again, and the check is that nothing changed, so it waits that out.
+  await p.waitForTimeout(300);
   check('typing the Application ID leaves the address as it was, still found', (await p.inputValue('#gitlab-url')) === gitlab.url && (await p.inputValue('#gitlab-client-id')) === 'my-app' && (await box()).includes('GitLab found') && await connectShown());
   await p.click('#gitlab-settings button:text-is("Connect GitLab")');
   await p.waitForFunction(() => document.querySelector('#gitlab-settings')?.textContent.includes('Connected as'));
@@ -103,7 +104,7 @@ export default async function ({ browser, site, mock, check }) {
 
   await p.fill('#input', 'slowgitlab: search');
   await p.press('#input', 'Enter');
-  for (let i = 0; i < 100 && !gitlab.searches; i++) await p.waitForTimeout(50); // until GitLab has the search
+  await until(() => gitlab.searches, 5000); // until GitLab has the search
   await p.click('#send-btn');
   await idle(p);
   check('Stop ends a GitLab request that never answers', !(await p.evaluate(() => document.getElementById('send-btn').classList.contains('stop'))));
