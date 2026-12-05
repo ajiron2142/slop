@@ -81,6 +81,8 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#settings-btn');
   await p.selectOption('#set-theme', 'bauhaus');
   check('a theme applies at once', (await p.getAttribute('html', 'data-theme')) === 'bauhaus');
+  // Kept: saving to the browser's storage finishes just after; nothing on the page shows when.
+  await p.waitForTimeout(300);
   await p.reload();
   check('and is kept', (await p.getAttribute('html', 'data-theme')) === 'bauhaus');
   await p.click('#chat-list li .open');
@@ -95,6 +97,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#close-settings');
 
   // Deleting.
+  await p.hover('#chat-list li');
   await p.click('#chat-list li .remove');
   check('a chat can be deleted', await until(async () => (await p.$$('#chat-list li')).length === 0));
 

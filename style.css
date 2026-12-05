@@ -105,8 +105,11 @@ input, textarea, select {
   border: 0;
   cursor: pointer;
 }
-.chat-list .remove { visibility: hidden; }
-.chat-list li:hover .remove { visibility: visible; }
+/* × shows on hover and on the open chat where there's a mouse; a touch screen always shows it. */
+@media (hover: hover) {
+  .chat-list .remove { visibility: hidden; }
+  .chat-list li:hover .remove, .chat-list li.active .remove, .chat-list .remove:focus { visibility: visible; }
+}
 #menu-btn { display: none; }
 
 /* Narrow screens: the sidebar slides over the chat. */
