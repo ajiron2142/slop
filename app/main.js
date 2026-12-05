@@ -127,14 +127,6 @@ function today(d = new Date()) {
   return `Today is ${date}. The user's time zone is ${zone} (UTC${sign}${hours}:${minutes}).`;
 }
 
-const originOf = (url) => {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return '';
-  }
-};
-
 // ---- unsent drafts ----
 
 // What you've typed but not sent is kept per chat (and for the next new one) while this tab is open,
@@ -238,14 +230,6 @@ async function refreshModels() {
   const s = state.settings;
   const run = ++refreshing;
   const ready = Boolean(s.baseUrl && canAuth());
-  let proxy;
-  if (ready) {
-    proxy = originOf(s.baseUrl);
-  } else {
-    proxy = '';
-  }
-  // boot.js starts connecting to it on the next load.
-  rememberForBoot({ proxy });
   state.models = [];
   showModels();
   render();

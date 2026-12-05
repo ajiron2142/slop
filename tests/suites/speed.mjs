@@ -110,14 +110,6 @@ async function quickStart({ browser, site, mock, check }) {
   await idle(p);
   check('a message sent before the list arrives waits for it, and never goes to a model the proxy dropped', mock.requests.at(-1).model !== 'gone-model' && (await p.textContent('#model-picker .model')) !== 'gone-model');
   await p.unroute(`${mock.url}/v1/models`);
-
-  // The next load starts connecting to the proxy before the app has loaded (https only).
-  check('the proxy\'s address is kept for the next load', await p.evaluate((origin) => JSON.parse(localStorage.getItem('chat-boot')).proxy === origin, new URL(mock.url).origin));
-  await p.evaluate(() => localStorage.setItem('chat-boot', JSON.stringify({ ...JSON.parse(localStorage.getItem('chat-boot')), proxy: 'https://litellm.example.com' })));
-  await p.route('**/app/main.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' })); // only boot.js runs
-  await p.reload({ waitUntil: 'domcontentloaded' });
-  check('an https proxy is connected to while the page loads', await p.evaluate(() => document.querySelector('link[rel="preconnect"]')?.href === 'https://litellm.example.com/'));
-  await p.unroute('**/app/main.js');
   if (errors.length) console.log('    ', errors.join('\n     '));
   await context.close();
 }
