@@ -15,6 +15,22 @@ const PROMPT = 'Write a title for this conversation: at most 5 words and about 3
 const MAX_WORDS = 8;
 const MAX_CHARS = 60;
 
+// The rule: the first non-empty line, without wrapping quotes or trailing punctuation, of at most
+// 8 words and 60 characters. Anything else is refused, and the chat keeps its first-message title.
+export function titleFrom(text) {
+  const line = text.split('\n').find((l) => l.trim()) ?? '';
+  const title = line
+    .trim()
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .replace(/[.!?:;,]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (title && title.length <= MAX_CHARS && title.split(' ').length <= MAX_WORDS) {
+    return title;
+  }
+  return null;
+}
+
 // The title for a chat from its first message and reply (null keeps the one it has), the request's
 // token usage, so the chat's cost includes it, and whether the provider took the request but never
 // reported its usage (missed), so the cost is shown as a lower bound.
@@ -32,7 +48,8 @@ export async function autoTitle(settings, messages) {
         { role: 'system', content: PROMPT },
         { role: 'user', content: `User: ${first.content.slice(0, 1500)}\n\nAssistant: ${reply.content.slice(0, 1500)}` },
       ],
-      maxTokens: 100, // room for models that think first; the title itself is a few words
+      // Room for models that think first; the title itself is a few words.
+      maxTokens: 100,
       onOpen: () => { open = true; },
       onDelta: (delta) => { text += delta; },
     }));
@@ -40,12 +57,4 @@ export async function autoTitle(settings, messages) {
     return { title: null, usage: null, missed: open };
   }
   return { title: titleFrom(text), usage, missed: !usage };
-}
-
-// The rule: the first non-empty line, without wrapping quotes or trailing punctuation, of at most
-// 8 words and 60 characters. Anything else is refused, and the chat keeps its first-message title.
-export function titleFrom(text) {
-  const line = text.split('\n').find((l) => l.trim()) ?? '';
-  const title = line.trim().replace(/^["'`]+|["'`]+$/g, '').replace(/[.!?:;,]+$/, '').replace(/\s+/g, ' ').trim();
-  return title && title.length <= MAX_CHARS && title.split(' ').length <= MAX_WORDS ? title : null;
 }
