@@ -456,7 +456,11 @@ $('save-settings').addEventListener('click', async () => {
   $('settings-status').textContent = 'Saved.';
   refreshModels();
 });
-$('set-theme').addEventListener('change', () => applyTheme($('set-theme').value));
+// A theme is seen and kept at once, like any choice in a list; the other fields wait for Save.
+$('set-theme').addEventListener('change', () => {
+  applyTheme($('set-theme').value);
+  ctx.saveSettings({ theme: $('set-theme').value });
+});
 
 $('export-btn').addEventListener('click', async () => {
   const blob = new Blob([JSON.stringify(await store.exportAll(), null, 1)], { type: 'application/json' });

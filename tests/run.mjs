@@ -48,7 +48,9 @@ for (const [name, suite] of Object.entries(SUITES)) {
     await suite({ browser, site: site.url, mock, check });
   } catch (e) {
     bad++;
-    lines.push(`  FAIL  stopped early: ${e.message.split('\n')[0]}`);
+    // Playwright's message says what it was waiting for on a later line.
+    const waiting = e.message.split('\n').find((l) => l.includes('waiting for')) ?? '';
+    lines.push(`  FAIL  stopped early: ${e.message.split('\n')[0]} ${waiting.trim()}`);
   }
   let status = 'ok  ';
   let failedNote = '';

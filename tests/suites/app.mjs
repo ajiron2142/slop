@@ -50,7 +50,7 @@ export default async function ({ browser, site, mock, check }) {
   check('while replying, the button is Stop and a status line shows', (await p.textContent('#send')) === 'Stop');
   await p.click('#send');
   await idle(p);
-  check('Stop ends the reply and says so', (await ending()).includes('Stopped by you'));
+  check('Stop ends the reply and says so', await until(async () => (await ending()).includes('Stopped by you')));
   const before = mock.requests.length;
   await p.click('.msg.assistant:last-of-type button:text-is("Retry")');
   await idle(p);
