@@ -35,17 +35,8 @@ export default async function ({ browser, site, mock, check }) {
   }));
   await p.keyboard.press('Escape');
 
-  // In the mini window it opens there, not in the tab.
+  // Back to the usual size for the rest.
   await p.setViewportSize({ width: 1280, height: 800 });
-  await p.click('#mini-btn');
-  await p.waitForFunction(() => documentPictureInPicture.window?.document.querySelector('.file-thumb'));
-  const inMini = await p.evaluate(() => {
-    const doc = documentPictureInPicture.window.document;
-    doc.querySelector('.file-thumb').click();
-    return Boolean(doc.querySelector('dialog.viewer[open]')) && !document.querySelector('dialog.viewer');
-  });
-  check('in the mini window it opens there', inMini);
-  await p.evaluate(() => documentPictureInPicture.window.close());
 
   // An image sent with no words goes without an empty text part, which Anthropic refuses.
   await p.setInputFiles('#file-input', [{ name: 'screen.png', mimeType: 'image/png', buffer: picture }]);

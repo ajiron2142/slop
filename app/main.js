@@ -24,7 +24,6 @@ import { createSettings } from './components/settings.js';
 import { loadConfig, defaultsFrom } from './config.js';
 import { createMeter } from './components/meter.js';
 import { PASTE_TOOLS, hasPastes, isPasteTool, runPasteTool, pasteText } from './paste/paste.js'; // paste
-import { miniSupported, createMini } from './mini/mini.js'; // mini
 import { createViewer } from './viewer/viewer.js'; // viewer
 import { createAuth, renderSignIn } from './oidc.js'; // sign-in
 import { autoTitle } from './titles/titles.js'; // titles
@@ -91,7 +90,7 @@ const deletedIds = new Set();
 // ---- helpers ----
 
 const notice = $('notice');
-// Looked up once, like the rest, because the mini window moves the header out of this page.
+// Looked up once, like the rest.
 const chatName = $('chat-name');
 
 // Requests can go out with a pasted API key or, when sign-in is set up, while signed in.
@@ -1237,13 +1236,6 @@ const settings = createSettings({
 });
 
 createViewer($('chat')); // viewer
-if (miniSupported) { // mini
-  createMini({ // mini
-    button: $('mini-btn'), // mini
-    chat: $('chat'), // mini
-    sidebar: document.querySelector('.sidebar'), // mini
-  }); // mini
-} // mini
 
 // ---- page events ----
 

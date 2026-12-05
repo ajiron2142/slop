@@ -136,7 +136,6 @@ app/                  behaviour; the core is the files here, each add-on is a fo
   m365/               Microsoft 365, read-only: mail, Teams chats, calendar and files, and cleaning what it reads
   mcp/                MCP servers, read-only: connect any server in Settings, switch it on per chat
   openapi/            OpenAPI specs as read-only (GET) tools, on top of mcp
-  mini/               mini window: pops the chat into a floating always-on-top window (Chrome/Edge)
   paste/              smart paste: long pastes stay in the tab and the model searches them
   patch/              git patches in replies: review per file, Copy for terminal
   sandbox/            runs the model's JavaScript in a hidden, sandboxed iframe with no network, page or storage
