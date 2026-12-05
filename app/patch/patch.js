@@ -1,4 +1,4 @@
-import { el } from './dom.js';
+import { el } from '../dom.js';
 
 // Patches (optional add-on): when a folder or GitLab project is connected, the model is asked to
 // answer change requests with one git patch in a ```diff block. A valid patch shows as a block to
@@ -15,8 +15,8 @@ import { el } from './dom.js';
 // command is always `git apply --recount --stat --summary --apply` with the patch between
 // <<'END_OF_PATCH' and END_OF_PATCH, so the shell treats the patch as data and runs nothing in it.
 //
-// To remove it: delete this file, styles/components/patch.css and tests/suites/patch.mjs, their
-// lines in index.html and tests/run.mjs, and the lines marked "patch" in main.js and messages.js.
+// To remove it: delete app/patch/ and tests/suites/patch.mjs, and every line tagged "patch" (main.js,
+// components/messages.js, index.html, tests/run.mjs).
 
 export const MARKER = 'END_OF_PATCH';
 const COPY_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
