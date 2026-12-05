@@ -139,7 +139,7 @@ export function createAuth(oidc, { name = 'oidc', allowedScopes = null } = {}) {
   }
 
   return {
-    label: oidc.label || 'Sign in',
+    label: 'Sign in',
     signedIn: () => Boolean(read(KEY)),
     scopes: () => read(KEY)?.scope ?? '',
     // "Signed in as …": from the ID token, for display only (its signature isn't checked here; the API

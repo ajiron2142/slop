@@ -72,7 +72,6 @@ Instead of pasting an API key, people can sign in with your organisation's ident
 {
   "baseUrl": "https://llm.example.com",
   "oidc": {
-    "label": "Sign in",
     "issuer": "https://idp.example.com",
     "clientId": "CLIENT_ID",
     "scope": "openid profile offline_access API_SCOPE",
@@ -84,7 +83,6 @@ Instead of pasting an API key, people can sign in with your organisation's ident
 - `baseUrl` is the LiteLLM base URL's default, like any other default above.
 - `issuer` is the provider's address; the app reads `{issuer}/.well-known/openid-configuration` to find the rest.
 - `token` is the token sent to LiteLLM: `"access"` (the default) or `"id"`, whichever your LiteLLM accepts.
-- `label` is the button's text.
 
 **Register the app with your provider** as a single-page application (a *public* client: no secret), with the redirect URI set to the exact address people open, including the trailing slash (e.g. `https://chat.example.com/`).
 

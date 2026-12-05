@@ -15,7 +15,7 @@ export default async function ({ browser, site, mock, check }) {
 
   const idp = await startIdp();
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, bypassCSP: true });
-  const config = { baseUrl: mock.url, oidc: { label: 'Sign in with Example', issuer: idp.url, clientId: 'slop-test', scope: 'openid profile offline_access api' } };
+  const config = { baseUrl: mock.url, oidc: { issuer: idp.url, clientId: 'slop-test', scope: 'openid profile offline_access api' } };
   await context.route('**/config.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(config) }));
   const p = await context.newPage();
   const errors = [];
@@ -25,7 +25,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.goto(site);
   await p.waitForSelector('#settings[open]');
   check('config.json fills in the base URL', (await p.inputValue('#set-base-url')) === mock.url);
-  check('the welcome asks you to sign in, with the configured label', (await p.textContent('#settings-status')).includes('Sign in with Example to start') && (await p.textContent('#signin button')) === 'Sign in with Example');
+  check('the welcome asks you to sign in', (await p.textContent('#settings-status')).includes('Sign in to start') && (await p.textContent('#signin button')) === 'Sign in');
 
   await p.click('#signin button');
   await until(() => bearer() === 'Bearer at-1', 5000); // to the provider and back
@@ -58,7 +58,7 @@ export default async function ({ browser, site, mock, check }) {
 
   await p.click('#settings-btn');
   await p.click('#signin button:text-is("Sign out")');
-  check('Sign out goes back to Sign in', (await p.textContent('#signin button')) === 'Sign in with Example' && !(await p.evaluate(() => sessionStorage.getItem('oidc-tokens'))));
+  check('Sign out goes back to Sign in', (await p.textContent('#signin button')) === 'Sign in' && !(await p.evaluate(() => sessionStorage.getItem('oidc-tokens'))));
   await p.click('#close-settings');
 
   // A refusal for the sign-in this tab started (its state matches) says why.
