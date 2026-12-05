@@ -33,8 +33,8 @@ const pause = (ms, signal) => new Promise((resolve, reject) => {
   signal?.addEventListener('abort', done, { once: true });
 });
 
-// Accept the base URL with or without a trailing slash or "/v1".
-const endpoint = (baseUrl, path) => baseUrl.trim().replace(/\/+$/, '').replace(/\/v1$/, '') + path;
+// The base URL exactly as given, like https://litellm.example.com (no "/v1", no trailing slash).
+const endpoint = (baseUrl, path) => baseUrl + path;
 
 // sign-in: when signed in, the token comes from here instead of the pasted API key.
 let signedInToken = null;
