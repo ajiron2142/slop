@@ -1,17 +1,17 @@
 // Chat titles (optional add-on): after the first reply, one short request names the chat; once per
 // chat, never again; and the first-message title stays when it fails or the answer breaks the rule.
-import { openApp, send } from '../helpers.mjs';
+import { openApp, send, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
   const title = () => p.textContent('#chat-list li.active .chat-open');
+  // Kept for the checks that a title does NOT change: a poll would pass before a late title could land.
   const settle = () => p.waitForTimeout(300);
   const before = mock.titles.length; // the fake LiteLLM is shared with the other suites
   const mine = () => mock.titles.slice(before);
 
   await send(p, 'echo how do I raise the route timeout');
-  await settle();
-  check('after the first reply the chat gets a short title from the model', (await title()) === 'Mock chat title');
+  check('after the first reply the chat gets a short title from the model', await until(async () => (await title()) === 'Mock chat title'));
   check('the request is small: first message and reply, a low output cap', mine().length === 1 && mine()[0].about.startsWith('User: echo how do I') && mine()[0].maxTokens === 100);
   await send(p, 'echo and another thing');
   await settle();
