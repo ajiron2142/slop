@@ -25,8 +25,7 @@ const readAs = (file, how) => new Promise((resolve, reject) => {
 
 // The message box: Enter to send, Shift+Enter for a new line, Send/Stop button,
 // and attachments from the button, paste or drag-and-drop (all the same path).
-// While a reply is being written the button is Stop, until there's something in the box to send:
-// then it's Send again, and what you send goes into the reply (main.js decides when).
+// While a reply is being written the button is Stop, and Enter stops it too; what you've typed stays.
 // The + button opens a menu (Attach files, Connect folder, …) when it has more than files to offer.
 export function createComposer({
   form,
@@ -65,21 +64,11 @@ export function createComposer({
   // A font that loads late changes the line height.
   document.fonts?.ready.then(autosize);
 
-  function hasDraft() {
-    return Boolean(input.value.trim() || files.length);
-  }
-  // The button says what Enter does now: Stop only while a reply is being written and the box is empty.
+  // The button says what Enter does now.
   function drawSend() {
-    const stop = busy && !hasDraft();
-    send.classList.toggle('stop', stop);
-    let label;
-    if (stop) {
-      label = 'Stop';
-    } else if (busy) {
-      label = 'Send, into the reply being written';
-    } else {
-      label = 'Send';
-    }
+    send.classList.toggle('stop', busy);
+    let label = 'Send';
+    if (busy) label = 'Stop';
     send.setAttribute('aria-label', label);
   }
 
@@ -255,7 +244,7 @@ export function createComposer({
   // ---- send ----
   // Named: the form's submit and Enter in the box both send.
   function submit() {
-    if (busy && !hasDraft()) return onStop();
+    if (busy) return onStop();
     const text = input.value.trim();
     if (!text && !files.length) return;
     if (onSend({ text, files }) === false) return;

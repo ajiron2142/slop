@@ -64,7 +64,7 @@ const state = {
   draftGitlab: null, // gitlab: project connected before a new chat's first message
   draftM365: false, // m365: turned on before a new chat's first message
   draftMcp: [], // mcp: servers turned on before a new chat's first message
-  // { chat, msg, controller, toolsRunning, notes }
+  // { chat, msg, controller }
   streaming: null,
   auth: null, // sign-in, when config.json sets it up
 };
@@ -322,23 +322,21 @@ async function nameChat(chat) {
 
 // ---- the reply ----
 
-// `carried`: when the reply goes on from one that was interrupted, everything that one sent and got
-// back (its tool calls and their results too), up to and including the messages that interrupted it.
-async function complete(chat, carried = null) {
+async function complete(chat) {
   // ---- start ----
   const s = state.settings;
   const folder = chat.folder;
   let tools;
   // A reply with no text (it only ran tools, or the model finished empty) has nothing to send back; some
   // providers refuse one.
-  const history = carried ?? blockedOut(withoutErrors(chat.messages))
+  const history = blockedOut(withoutErrors(chat.messages))
     .filter((m) => m.role !== 'assistant' || m.content)
     .map((m) => ({ role: m.role, content: toApiContent(m) }));
 
   const msg = { role: 'assistant', content: '', ts: Date.now() };
   chat.messages.push(msg);
   const controller = new AbortController();
-  state.streaming = { chat, msg, controller, toolsRunning: false, notes: [] };
+  state.streaming = { chat, msg, controller };
   const act = activity.start(chat.meta.id, msg, s.model); // activity
   render({ toBottom: true });
 
@@ -540,7 +538,6 @@ async function complete(chat, carried = null) {
       } // activity
       // The round's calls all start at once (they only read, so none waits on another); their results
       // go back in the order the model asked for them.
-      state.streaming.toolsRunning = true;
       enter('tools');
       // In the same order as toolCalls, which skip unused indexes too.
       const starts = callStarts.filter((t) => t != null);
@@ -567,17 +564,11 @@ async function complete(chat, carried = null) {
         stepDone(run.label, run.result); // activity
         return run;
       }));
-      state.streaming.toolsRunning = false;
       toolCalls.forEach((call, i) => {
         const { label, result } = done[i];
         (msg.tools ??= []).push(label);
         history.push({ role: 'tool', tool_call_id: call.id, content: result });
       });
-      // The next break: these tools are done.
-      if (state.streaming.notes.length) {
-        finish = 'interrupted';
-        break;
-      }
       if (msg.content) msg.content += '\n\n';
       if (state.active === chat) render();
     }
@@ -588,13 +579,7 @@ async function complete(chat, carried = null) {
     // Stopped or failed mid-answer: the provider may bill it, but never said how much.
     if (unreported) used.missed++;
     if (e.name === 'AbortError') {
-      if (state.streaming.notes.length) {
-        finish = 'interrupted';
-      } else {
-        finish = 'stopped';
-      }
-      // What it wrote before the interruption.
-      if (text) history.push({ role: 'assistant', content: text });
+      finish = 'stopped';
     } else {
       finish = null;
       chat.messages.push({ role: 'error', content: e.message });
@@ -611,9 +596,9 @@ async function complete(chat, carried = null) {
 
   // ---- the reply's stats ----
   msg.content = msg.content.trimEnd();
-  // An empty reply goes away only when you stopped or interrupted it or it failed; one the model finished
+  // An empty reply goes away only when you stopped it or it failed; one the model finished
   // empty stays, and says so. A reply that failed still shows what its finished rounds used.
-  if (!msg.content && !msg.tools && (!finish || finish === 'stopped' || finish === 'interrupted')) {
+  if (!msg.content && !msg.tools && (!finish || finish === 'stopped')) {
     chat.messages.splice(chat.messages.indexOf(msg), 1);
   } else if (finish || used.context > 0) {
     const info = state.modelInfo[model];
@@ -643,17 +628,7 @@ async function complete(chat, carried = null) {
   // Kept with the chat, not the reply: a reply stopped before it wrote anything is removed, and its call
   // still counts.
   if (used.missed) chat.meta.missed = (chat.meta.missed ?? 0) + used.missed;
-  const { notes } = state.streaming;
   state.streaming = null;
-  for (const note of notes) delete note.waiting;
-  // Messages sent meanwhile: the reply goes on at once, before anything else can start, with them added.
-  // (After a failure they stay unanswered, under the error.)
-  if (notes.length && finish && !chat.deleted) {
-    complete(chat, [
-      ...history.filter((m) => m.role !== 'system'),
-      ...notes.map((m) => ({ role: 'user', content: toApiContent(m) })),
-    ]);
-  }
   // Spend changed, so refresh the budget in the background.
   getKeyInfo(s).then((key) => {
     state.keyInfo = key;
@@ -678,33 +653,9 @@ function sent(chat) {
   saveDrafts();
 }
 
-// A message sent while a reply is being written goes in at the reply's next break, and the model
-// carries on with it. While the model is writing (or about to), the break is now: the reply stops,
-// what it wrote so far stays, marked "Interrupted". While its tools run, the break is when they've
-// finished, so their work isn't lost; until then the message shows as waiting.
-function addNote(text, files) {
-  const s = state.streaming;
-  if (s.chat !== state.active) {
-    notify('A reply is being written in another chat. Wait for it to finish, or stop it there.');
-    return false;
-  }
-  const note = {
-    role: 'user',
-    content: text,
-    ts: Date.now(),
-    ...(files.length && { files }),
-    ...(s.toolsRunning && { waiting: true }),
-  };
-  s.chat.messages.push(note);
-  s.notes.push(note);
-  if (!s.toolsRunning) s.controller.abort();
-  render({ toBottom: true });
-  sent(s.chat);
-  return true;
-}
-
 function send({ text, files }) {
-  if (state.streaming) return addNote(text, files);
+  // One reply at a time: Stop it first.
+  if (state.streaming) return false;
   const s = state.settings;
   if (!s.baseUrl || !canAuth()) {
     if (state.auth) {
@@ -754,13 +705,8 @@ function send({ text, files }) {
   return true;
 }
 
-// Stop ends the reply; a message waiting for its next break stays in the chat, unanswered.
 function stop() {
-  const s = state.streaming;
-  if (!s) return;
-  for (const note of s.notes) delete note.waiting;
-  s.notes = [];
-  s.controller.abort();
+  state.streaming?.controller.abort();
 }
 
 function retry() {

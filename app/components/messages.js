@@ -24,7 +24,6 @@ const FINISH = {
   content_filter: ['Blocked by the provider\'s content filter', 'bad'],
   unfinished: ['Didn\'t finish: the connection ended', 'bad'],
   stopped: ['Stopped by you', 'odd'],
-  interrupted: ['Interrupted by your message', 'odd'],
   failed: ['Failed: see the error below', 'bad'],
 };
 const PHASES = [
@@ -251,7 +250,6 @@ function fillBody(body, msg, streaming = false) {
 function messageNode(msg, streaming, openStats, act) {
   let className = `msg ${msg.role}`;
   if (streaming) className += ' streaming';
-  if (msg.waiting) className += ' waiting';
   const node = el('article', className);
   node.dataset.ts = msg.ts;
   const who = el('span', 'who', LABEL[msg.role]);
@@ -269,10 +267,6 @@ function messageNode(msg, streaming, openStats, act) {
   if (own) node.append(own);
 
   // ---- notes ----
-  if (msg.waiting) node.append(el('div', 'reply-note', 'Goes in when this step finishes.'));
-  if (msg.role === 'assistant' && msg.stats?.finish === 'interrupted') {
-    node.append(el('div', 'reply-note', 'Interrupted.'));
-  }
   if (msg.role === 'assistant' && !streaming && msg.stats?.finish === 'content_filter') {
     node.append(el(
       'div',
@@ -295,7 +289,7 @@ function messageNode(msg, streaming, openStats, act) {
     msg.role === 'assistant'
     && !streaming
     && msg.stats
-    && !['stopped', 'interrupted', 'failed'].includes(msg.stats.finish)
+    && !['stopped', 'failed'].includes(msg.stats.finish)
     && !msg.content
   ) {
     let reasoning = '';
