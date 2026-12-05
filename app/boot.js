@@ -6,7 +6,9 @@
   var saved = {};
   try {
     saved = JSON.parse(localStorage.getItem('chat-boot')) || {};
-  } catch (e) {}
+  } catch {
+    // A broken or missing copy just means the defaults show until main.js loads.
+  }
   var link = saved.theme && document.querySelector('link[data-theme="' + saved.theme + '"]');
   if (link) {
     link.media = 'all';

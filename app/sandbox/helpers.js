@@ -10,6 +10,7 @@
 //
 // Every picture is drawn for white: slop shows pictures on white in every theme.
 
+/* exported sandboxHelpers */ // runner.js uses it
 function sandboxHelpers(self) {
   const INK = '#1f2328';
   const MUTED = '#59636e';
