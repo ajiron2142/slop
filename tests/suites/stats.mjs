@@ -37,14 +37,8 @@ export default async function ({ browser, site, mock, check }) {
   const used = await tokens('.stats-card');
   check('the tokens headline is sent plus written, as the bar splits it', used.parts.some(([k]) => k === 'written') && used.total === used.parts.reduce((a, [, n]) => a + n, 0));
   check('and says how many calls to the model the reply took', used.calls === '1 call to the model');
-  // The time breakdown: every part from send to the end, so the parts add up to the total.
-  const timing = async (sel) => p.$eval(sel, (c) => ({
-    total: parseFloat(c.querySelector('.stats-nums').textContent.match(/([\d.]+) stotal/)[1]),
-    parts: [...c.querySelectorAll('.stats-part')].map((x) => [x.querySelector('.stats-part-name').textContent, parseFloat(x.querySelector('.stats-part-time').textContent)]),
-  }));
-  const quick = await timing('.stats-card');
-  check('the time breakdown has waiting and writing, adding up to the total', quick.parts.map(([n]) => n).join() === 'Waiting,Writing'
-    && Math.abs(quick.parts.reduce((a, [, t]) => a + t, 0) - quick.total) <= 0.1 * quick.parts.length);
+  const quick = await p.textContent('.stats-card .stats-nums');
+  check('the time is the total and the writing speed, with no breakdown', /[\d.]+ stotal/.test(quick) && /\d+tok\/s/.test(quick) && !(await p.$('.stats-card .stats-time')));
 
   await pickModel(p, 'llama');
   await send(p, 'a second, longer reply');
@@ -150,8 +144,6 @@ export default async function ({ browser, site, mock, check }) {
   await send(p, 'thinkonly what is this repo');
   check('a reply with only reasoning says so under it', (await p.textContent('.msg.assistant:last-of-type .reply-note')) === 'No answer: the model finished without writing anything (it sent only its reasoning, which isn\'t shown).');
   check('and still has its stats, but nothing to copy', await p.isVisible('.msg.assistant:last-of-type .stats-btn') && !(await p.$('.msg.assistant:last-of-type .copy-reply')));
-  await p.click('.msg.assistant:last-of-type .stats-btn');
-  check('reasoning counts as thinking time', (await timing('.msg.assistant:last-of-type .stats-card')).parts.some(([n]) => n === 'Thinking'));
   await send(p, 'blank');
   await send(p, 'echo after that');
   check('an empty reply isn\'t sent back to the model (some providers refuse it)', mock.requests.at(-1).text.startsWith('echo after') && !mock.requests.at(-1).emptyAssistant);
@@ -181,7 +173,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#chat-list li:first-child .chat-open');
   check('stats and the setting survive a reload', await until(async () => (await p.$$('.stats-btn')).length >= 3 && !(await p.isHidden('#meter-row'))));
   await p.click('.msg.assistant:last-of-type .stats-btn');
-  check('the time breakdown is saved with the reply', (await p.$$('.msg.assistant:last-of-type .stats-part')).length > 0);
+  check('the total time is saved with the reply', (await p.textContent('.msg.assistant:last-of-type .stats-nums')).includes('total'));
 
   await p.fill('#input', 'a long one to stop');
   await p.press('#input', 'Enter');

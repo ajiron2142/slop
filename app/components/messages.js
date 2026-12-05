@@ -26,14 +26,6 @@ const FINISH = {
   stopped: ['Stopped by you', 'odd'],
   failed: ['Failed: see the error below', 'bad'],
 };
-const PHASES = [
-  ['wait', 'Waiting'],
-  ['think', 'Thinking'],
-  ['tools', 'Tools'],
-  ['write', 'Writing'],
-];
-// px: the narrowest a part of the time bar gets, so its label above fits
-const MIN_PHASE = 72;
 
 let blockHook = () => null; // patch
 let mineHook = () => null; // edit
@@ -62,7 +54,8 @@ function statsNodes(s, open) {
   card.append(head);
 
   // ---- quick numbers ----
-  // On top, the quick numbers: all the tokens this reply used (sent and written), total time, cost.
+  // On top, the quick numbers: all the tokens this reply used (sent and written), total time, writing
+  // speed (from the first word to the end), cost.
   const nums = el('div', 'stats-nums');
   const num = (n, unit) => {
     const span = el('span', null, n);
@@ -71,6 +64,8 @@ function statsNodes(s, open) {
   };
   if (s.input != null) num(fmt.int(s.input + s.output), 'tokens');
   num(fmt.secs(s.ms), 'total');
+  const speed = s.input != null && speedOf(s);
+  if (speed) num(String(Math.round(speed)), 'tok/s');
   if (s.input != null) {
     let price = 'Price unknown';
     if (s.cost) {
@@ -79,32 +74,6 @@ function statsNodes(s, open) {
     num(price);
   }
   card.append(nums);
-
-  // ---- time ----
-  // Below, the details, one section each. Time: each part's name, time and share sit above its piece
-  // of the bar. Replies saved before slop recorded the parts have only the total.
-  let parts = [];
-  if (s.time) {
-    parts = PHASES.filter(([k]) => s.time[k] > 0);
-  }
-  if (parts.length) {
-    const total = parts.reduce((sum, [k]) => sum + s.time[k], 0);
-    const bar = el('div', 'stats-time');
-    bar.style.gridTemplateColumns = parts.map(([k]) => `minmax(${MIN_PHASE}px, ${s.time[k]}fr)`).join(' ');
-    for (const [k, name] of parts) {
-      const part = el('div', `stats-part ${k}`);
-      const time = el('div', 'stats-part-time', fmt.secs(s.time[k]));
-      time.append(el('small', null, `${Math.round((s.time[k] / total) * 100)}%`));
-      part.append(el('div', 'stats-part-name', name), time, el('div', 'stats-seg'));
-      bar.append(part);
-    }
-    const speed = s.input != null && speedOf(s);
-    let writing = '';
-    if (speed) {
-      writing = `writing at ${Math.round(speed)} tok/s`;
-    }
-    card.append(statsSection('Time', writing, bar));
-  }
 
   if (s.input != null) {
     // ---- tokens ----

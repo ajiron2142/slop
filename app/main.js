@@ -358,15 +358,6 @@ async function complete(chat) {
   // The provider took this round's request and its token report hasn't come yet.
   let unreported = false;
   const started = performance.now();
-  // Where the time went: always in exactly one phase, from send to the end, so the four add up to the total.
-  const time = { wait: 0, think: 0, tools: 0, write: 0 };
-  let phase = 'wait';
-  let phaseAt = started;
-  const enter = (next, t = performance.now()) => {
-    time[phase] += t - phaseAt;
-    phase = next;
-    phaseAt = t;
-  };
   let firstAt = null;
   let finish = null;
   // In the last round.
@@ -446,7 +437,6 @@ async function complete(chat) {
       // ---- ask the model ----
       text = '';
       const callStarts = []; // activity: when the model started writing each of this round's calls, by index
-      enter('wait');
       used.calls++;
       act.asking(); // activity
       const { toolCalls, usage, finish: why, reasoning } = await streamChat({
@@ -460,12 +450,9 @@ async function complete(chat) {
         signal: controller.signal,
         onOpen: () => { unreported = true; },
         onReasoning: (delta) => {
-          if (phase !== 'think') enter('think');
           act.thinking(delta); // activity
         },
         onToolCall: (index) => {
-          // Writing a call is writing, not thinking.
-          if (phase !== 'write') enter('write');
           callStarts[index] = act.calling(); // activity
         },
         onRetry: (e, wait) => {
@@ -476,7 +463,6 @@ async function complete(chat) {
           }
         },
         onDelta: (delta) => {
-          if (phase !== 'write') enter('write');
           act.writing(); // activity
           firstAt ??= performance.now();
           text += delta;
@@ -538,7 +524,6 @@ async function complete(chat) {
       } // activity
       // The round's calls all start at once (they only read, so none waits on another); their results
       // go back in the order the model asked for them.
-      enter('tools');
       // In the same order as toolCalls, which skip unused indexes too.
       const starts = callStarts.filter((t) => t != null);
       const done = await Promise.all(toolCalls.map(async (call, i) => {
@@ -588,7 +573,6 @@ async function complete(chat) {
 
   // ---- end ----
   const ended = performance.now();
-  enter(null, ended);
   act.end(finish); // activity
   cancelAnimationFrame(frame);
   clearTimeout(frame);
@@ -610,7 +594,6 @@ async function complete(chat) {
       ...(!msg.content && reasoned && { reasoned }),
       ms: Math.round(ended - started),
       firstMs: firstAt && Math.round(firstAt - started),
-      time: Object.fromEntries(Object.entries(time).map(([k, v]) => [k, Math.round(v)])),
       ...(counted && {
         input: used.input,
         output: used.output,
