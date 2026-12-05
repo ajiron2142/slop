@@ -1042,10 +1042,6 @@ const settings = createSettings({
     await refreshModels();
     return ['Saved.', 'ok'];
   },
-  async onTest(form) {
-    const models = await listModels({ ...state.settings, ...form });
-    return [`Connected. ${models.length} model(s) available.`, 'ok'];
-  },
   async onForgetKey() {
     state.settings.apiKey = '';
     await store.saveSettings(state.settings);
