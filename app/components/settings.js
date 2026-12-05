@@ -4,37 +4,22 @@ import { listThemes, applyTheme, warmFonts } from '../theme.js';
 import { defaultNote, defaultNoteFor } from './default-note.js';
 
 // The settings dialog: connection, system prompt, theme, and local data.
-export function createSettings({ getSettings, onSave, onTest, onForgetKey, onDeleteAll, onExport, onImport }) {
+export function createSettings({
+  getSettings,
+  onSave,
+  onTest,
+  onForgetKey,
+  onDeleteAll,
+  onExport,
+  onImport,
+}) {
   const dialog = $('settings');
-  const fields = { baseUrl: $('set-base-url'), apiKey: $('set-api-key'), systemPrompt: $('set-system') };
+  const fields = {
+    baseUrl: $('set-base-url'),
+    apiKey: $('set-api-key'),
+    systemPrompt: $('set-system'),
+  };
   const status = $('settings-status');
-  $('key-form').addEventListener('submit', (e) => e.preventDefault()); // Enter in the key box submits nothing
-
-  const showStats = $('set-stats');
-  showStats.addEventListener('change', () => onSave({ showStats: showStats.checked }, { quiet: true }));
-
-  const setTheme = async (id) => { applyTheme(id); await onSave({ theme: id }, { quiet: true }); themeNote.update(); };
-  const themes = createPicker($('theme-picker'), {
-    label: 'Theme',
-    onOpen: warmFonts,
-    onSelect: setTheme,
-  });
-
-  // A note beside each setting config.json gives a default for; Reset saves the default at once.
-  const notes = [
-    defaultNoteFor(fields.baseUrl, 'baseUrl', { save: (value) => run(() => onSave({ baseUrl: value })) }),
-    defaultNoteFor(fields.systemPrompt, 'systemPrompt', { trim: false, save: (value) => onSave({ systemPrompt: value }, { quiet: true }) }),
-  ];
-  fields.baseUrl.after(notes[0].node);
-  fields.systemPrompt.after(notes[1].node);
-  const themeNote = defaultNote('theme', { value: () => getSettings().theme, reset: async (id) => { await setTheme(id); themes.set(listThemes(), id); } });
-  $('theme-picker').after(themeNote.node);
-
-  const read = () => ({
-    baseUrl: fields.baseUrl.value.trim(),
-    apiKey: fields.apiKey.value.trim(),
-    systemPrompt: fields.systemPrompt.value,
-  });
 
   function setStatus(text, kind = '') {
     status.textContent = text;
@@ -42,12 +27,68 @@ export function createSettings({ getSettings, onSave, onTest, onForgetKey, onDel
   }
 
   async function run(fn) {
-    try { setStatus(...(await fn())); } catch (e) { setStatus(e.message, 'bad'); }
+    try {
+      setStatus(...(await fn()));
+    } catch (e) {
+      setStatus(e.message, 'bad');
+    }
   }
+
+  // Enter in the key box submits nothing.
+  $('key-form').addEventListener('submit', (e) => e.preventDefault());
+
+  const showStats = $('set-stats');
+  showStats.addEventListener('change', () => onSave({ showStats: showStats.checked }, { quiet: true }));
+
+  // ---- theme ----
+
+  // Named: the picker and the theme's Reset both use it.
+  const setTheme = async (id) => {
+    applyTheme(id);
+    await onSave({ theme: id }, { quiet: true });
+    themeNote.update();
+  };
+  const themes = createPicker($('theme-picker'), {
+    label: 'Theme',
+    onOpen: warmFonts,
+    onSelect: setTheme,
+  });
+
+  // ---- default notes ----
+
+  // A note beside each setting config.json gives a default for; Reset saves the default at once.
+  const notes = [
+    defaultNoteFor(fields.baseUrl, 'baseUrl', { save: (value) => run(() => onSave({ baseUrl: value })) }),
+    defaultNoteFor(fields.systemPrompt, 'systemPrompt', {
+      trim: false,
+      save: (value) => onSave({ systemPrompt: value }, { quiet: true }),
+    }),
+  ];
+  fields.baseUrl.after(notes[0].node);
+  fields.systemPrompt.after(notes[1].node);
+  const themeNote = defaultNote('theme', {
+    value: () => getSettings().theme,
+    reset: async (id) => {
+      await setTheme(id);
+      themes.set(listThemes(), id);
+    },
+  });
+  $('theme-picker').after(themeNote.node);
+
+  // ---- buttons ----
+
+  const read = () => ({
+    baseUrl: fields.baseUrl.value.trim(),
+    apiKey: fields.apiKey.value.trim(),
+    systemPrompt: fields.systemPrompt.value,
+  });
 
   $('save-settings').addEventListener('click', () => run(() => onSave(read())));
   $('test-conn').addEventListener('click', () => run(() => onTest(read())));
-  $('forget-key').addEventListener('click', () => { fields.apiKey.value = ''; run(onForgetKey); });
+  $('forget-key').addEventListener('click', () => {
+    fields.apiKey.value = '';
+    run(onForgetKey);
+  });
   $('delete-all').addEventListener('click', () => run(onDeleteAll));
   $('export-btn').addEventListener('click', () => run(onExport));
   $('import-btn').addEventListener('click', () => $('import-file').click());
