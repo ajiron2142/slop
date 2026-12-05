@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.56.1-noble # the browser the tests expect, already installed
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: npm ci
       - run: npx eslint .
       - run: npm test
@@ -35,7 +35,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy-again.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Collect the app's files
         run: mkdir _site && cp -r index.html app styles fonts vendor _site/
       # The name changes on each re-run, so a re-run never finds an earlier attempt's copy as well.
