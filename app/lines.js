@@ -1,14 +1,27 @@
 // Line helpers shared by the folder tools and smart paste: grep-style matching and numbered ranges.
 
-export const MAX_LINES = 1000; // lines per read
-export const MAX_CHARS = 100_000; // characters per read, for minified files with huge lines
+// Lines per read.
+export const MAX_LINES = 1000;
+// Characters per read, for minified files with huge lines.
+export const MAX_CHARS = 100_000;
 
 // Case-insensitive unless the query has capitals; literal unless `regex` is set.
 export function queryRegex(query, regex) {
   if (!query) throw new Error('no query given');
-  const flags = /[A-Z]/.test(query) ? '' : 'i';
+  let flags;
+  if (/[A-Z]/.test(query)) {
+    flags = '';
+  } else {
+    flags = 'i';
+  }
   try {
-    return new RegExp(regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
+    let source;
+    if (regex) {
+      source = query;
+    } else {
+      source = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+    return new RegExp(source, flags);
   } catch (e) {
     throw new Error(`bad regular expression: ${e.message}`);
   }
@@ -26,7 +39,9 @@ export function excerpt(line, re) {
   const text = line.trim();
   if (text.length <= 160) return text;
   const at = Math.max(0, (text.search(re) || 0) - 60);
-  return `${at ? '…' : ''}${text.slice(at, at + 160)}…`;
+  let cut = '';
+  if (at) cut = '…';
+  return `${cut}${text.slice(at, at + 160)}…`;
 }
 
 // A long text's first `head` and last `tail` lines, numbered, for logs, whose failure is usually at
@@ -34,11 +49,14 @@ export function excerpt(line, re) {
 export function headAndTail(lines, head, tail) {
   const part = (from, to) => {
     let body = '';
-    for (let n = from; n <= to && body.length < MAX_CHARS / 2; n++) body += `${n}\t${lines[n - 1].slice(0, 2000)}\n`;
+    for (let n = from; n <= to && body.length < MAX_CHARS / 2; n++) {
+      body += `${n}\t${lines[n - 1].slice(0, 2000)}\n`;
+    }
     return body;
   };
   const start = lines.length - tail + 1;
-  return `${part(1, head)}… (lines ${head + 1}–${start - 1} left out; read them with start_line ${head + 1})\n${part(start, lines.length)}(lines 1–${head} and ${start}–${lines.length} of ${lines.length})`;
+  return `${part(1, head)}… (lines ${head + 1}–${start - 1} left out; read them with start_line ${head + 1})\n` +
+    `${part(start, lines.length)}(lines 1–${head} and ${start}–${lines.length} of ${lines.length})`;
 }
 
 // Lines start_line..end_line, numbered, at most MAX_LINES at a time, with a note saying what's left.
@@ -47,7 +65,14 @@ export function numberedRange(lines, start, end) {
   const to = Math.min(lines.length, end ?? Infinity, from + MAX_LINES - 1);
   let body = '';
   let last = from - 1;
-  for (let n = from; n <= to && body.length < MAX_CHARS; n++, last++) body += `${n}\t${lines[n - 1].slice(0, MAX_CHARS)}\n`;
-  const note = last < lines.length ? `(lines ${from}–${last} of ${lines.length}; next: start_line ${last + 1})` : `(lines ${from}–${last} of ${lines.length})`;
+  for (let n = from; n <= to && body.length < MAX_CHARS; n++, last++) {
+    body += `${n}\t${lines[n - 1].slice(0, MAX_CHARS)}\n`;
+  }
+  let note;
+  if (last < lines.length) {
+    note = `(lines ${from}–${last} of ${lines.length}; next: start_line ${last + 1})`;
+  } else {
+    note = `(lines ${from}–${last} of ${lines.length})`;
+  }
   return { from, last, text: body + note };
 }
