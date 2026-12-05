@@ -1,7 +1,7 @@
 // config.json defaults: a setting it gives fills in until you change it, your own value wins, Reset goes
 // back to it, only your own changes are saved (so an edit to config.json reaches everyone who hasn't
 // changed that setting), and keys it may not hold, like an API key, are refused with a message.
-import { openApp } from '../helpers.mjs';
+import { openApp, until } from '../helpers.mjs';
 
 // What this browser has saved as settings, straight from IndexedDB.
 const saved = (p) => p.evaluate(() => new Promise((res) => {
@@ -53,13 +53,15 @@ export default async function ({ browser, site, mock, check }) {
   check('your own value wins over a changed default', (await p.inputValue('#set-system')) === 'Be long.' && (await noteText(p, '#set-system')) === 'Reset to default');
 
   await p.click('#set-system + .default-note .default-reset');
-  await p.waitForTimeout(200);
-  s = await saved(p);
-  check('Reset puts the default back and forgets your value', (await p.inputValue('#set-system')) === 'Be kind.' && (await noteText(p, '#set-system')) === 'Default' && !('systemPrompt' in s));
+  check('Reset puts the default back and forgets your value', await until(async () => {
+    s = await saved(p);
+    return (await p.inputValue('#set-system')) === 'Be kind.' && (await noteText(p, '#set-system')) === 'Default' && !('systemPrompt' in s);
+  }));
 
   // Typing the default yourself is the same as never changing it.
   await p.fill('#set-system', 'Be kind.');
   await p.click('#save-settings');
+  // Kept: Reset already left nothing saved, so this proves saving does NOT store it again; it has to wait.
   await p.waitForTimeout(200);
   check('a value equal to the default isn\'t kept, so it follows the default', !('systemPrompt' in (await saved(p))));
 
