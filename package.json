@@ -1,11 +1,10 @@
 {
   "name": "chat-tests",
   "private": true,
-  "description": "Browser tests and a speed benchmark for the chat app. Only for development: nothing here is part of the deployed app.",
+  "description": "Browser tests for the chat app. Only for development: nothing here is part of the deployed app.",
   "type": "module",
   "scripts": {
     "test": "node tests/run.mjs",
-    "bench": "node tests/bench.mjs",
     "vendor": "node scripts/vendor.mjs"
   },
   "devDependencies": {

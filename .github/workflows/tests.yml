@@ -18,3 +18,12 @@ jobs:
       - run: npm ci
       - run: npx eslint .
       - run: npm test
+        env:
+          SHOTS: '1'
+      # Pictures of the app the tests took, to look at.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: tests/shots/
+          if-no-files-found: ignore

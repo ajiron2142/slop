@@ -8,44 +8,12 @@ import { dirname } from 'node:path';
 import { startSite, startMock } from './servers.mjs';
 import app from './suites/app.mjs';
 import folder from './suites/folder.mjs';
-import config from './suites/config.mjs';
-import stats from './suites/stats.mjs';
-import speed from './suites/speed.mjs';
-import edit from './suites/edit.mjs'; // edit
-import git from './suites/git.mjs'; // git
-import paste from './suites/paste.mjs'; // paste
-import patch from './suites/patch.mjs'; // patch
-import activity from './suites/activity.mjs'; // activity
-import flow from './suites/flow.mjs'; // flow
-import viewer from './suites/viewer.mjs'; // viewer
-import signin from './suites/signin.mjs'; // sign-in
-import titles from './suites/titles.mjs'; // titles
-import gitlab from './suites/gitlab.mjs'; // gitlab
-import m365 from './suites/m365.mjs'; // m365
-import mcp from './suites/mcp.mjs'; // mcp
-import openapi from './suites/openapi.mjs'; // openapi
+import paste from './suites/paste.mjs';
+import gitlab from './suites/gitlab.mjs';
+import m365 from './suites/m365.mjs';
+import mcp from './suites/mcp.mjs';
 
-// An add-on's suite is tagged like the add-on's other lines, so removing the add-on removes it too.
-const SUITES = {
-  app,
-  edit, // edit
-  folder,
-  git, // git
-  paste, // paste
-  patch, // patch
-  activity, // activity
-  flow, // flow
-  viewer, // viewer
-  config,
-  signin, // sign-in
-  titles, // titles
-  gitlab, // gitlab
-  m365, // m365
-  mcp, // mcp
-  openapi, // openapi
-  stats,
-  speed,
-};
+const SUITES = { app, folder, paste, gitlab, m365, mcp };
 
 const args = process.argv.slice(2);
 const all = args.includes('--all'); // print every check, not just the failures

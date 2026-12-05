@@ -1,309 +1,205 @@
-import { pasteNote } from './paste/paste.js'; // paste
+// Talking to LiteLLM: the model list, model info (context limits and prices), and streaming a reply.
 
-export class ApiError extends Error {
-  constructor(message, kind, status) {
-    super(message);
-    // 'cors' | 'auth' | 'http'
-    this.kind = kind;
-    this.status = status;
-  }
-}
+// ---- one request ----
 
-// ---- requests ----
-
-// A reply the provider turns down for being busy or rate-limited, before anything has streamed, is asked
-// for again: at most twice, after 2 s and then 5 s. Nothing
-// else is retried. Returns the wait in ms, or null for "don't".
-const BUSY = new Set([429, 500, 502, 503, 504, 529]);
+// Turned down as busy before anything streamed: asked again after 2 s, then after 5 s.
+const BUSY = [429, 500, 502, 503, 504, 529];
 const WAITS = [2000, 5000];
-function retryWait(e, attempt) {
-  if (e.kind !== 'http' || !BUSY.has(e.status) || attempt >= WAITS.length) return null;
-  return WAITS[attempt];
-}
-const pause = (ms, signal) => new Promise((resolve, reject) => {
-  // Named because the timer removes it once the wait is over.
-  const done = () => {
-    clearTimeout(timer);
-    reject(new DOMException('Stopped', 'AbortError'));
-  };
-  const timer = setTimeout(() => {
-    signal?.removeEventListener('abort', done);
-    resolve();
-  }, ms);
-  signal?.addEventListener('abort', done, { once: true });
-});
 
-// The base URL exactly as given, like https://litellm.example.com (no "/v1", no trailing slash).
-const endpoint = (baseUrl, path) => baseUrl + path;
-
-// sign-in: when signed in, the token comes from here instead of the pasted API key.
-let signedInToken = null;
-export const useSignIn = (getToken) => {
-  signedInToken = getToken;
-};
-
-async function request(settings, path, init = {}, retried = false) {
-  const token = signedInToken && await signedInToken({ force: retried }); // sign-in
+async function request(settings, path, init = {}) {
   let res;
   try {
-    res = await fetch(endpoint(settings.baseUrl, path), {
+    res = await fetch(settings.baseUrl + path, {
       ...init,
-      headers: { Authorization: `Bearer ${token || settings.apiKey}`, ...init.headers },
+      headers: { Authorization: `Bearer ${settings.apiKey}`, ...init.headers },
     });
   } catch (e) {
     if (e.name === 'AbortError') throw e;
-    throw new ApiError(
-      'No response arrived. The browser doesn\'t say why: the URL may be wrong, the host unreachable, ' +
-        'or the host may not allow this site (CORS).',
-      'cors',
-    );
-  }
-  // sign-in: a 401 while signed in gets one fresh token and one more try, then asks you to sign in again.
-  if (res.status === 401 && token) {
-    if (!retried) return request(settings, path, init, true);
-    throw new ApiError('Your sign-in has expired. Sign in again in Settings.', 'auth', 401);
+    throw new Error('No response arrived. The URL may be wrong, the host unreachable, ' +
+      'or the host may not allow this site (CORS).');
   }
   if (!res.ok) {
-    let msg = res.statusText || 'Request failed';
-    try {
-      const body = await res.json();
-      const m = body?.error?.message ?? body?.message ?? body?.detail;
-      if (m) {
-        if (typeof m === 'string') {
-          msg = m;
-        } else {
-          msg = JSON.stringify(m);
-        }
-      }
-    } catch {}
-    let kind = 'http';
-    if (res.status === 401 || res.status === 403) kind = 'auth';
-    throw new ApiError(`HTTP ${res.status}: ${msg}`, kind, res.status);
+    const body = await res.json().catch(() => ({}));
+    let message = body?.error?.message ?? body?.message ?? body?.detail ?? res.statusText;
+    if (typeof message !== 'string') message = JSON.stringify(message);
+    const e = new Error(`HTTP ${res.status}: ${message || 'Request failed'}`);
+    e.status = res.status;
+    throw e;
   }
   return res;
 }
 
-// ---- messages and models ----
-
-// A stored message becomes API content: text files are inlined, images become image parts.
-export function toApiContent(msg) {
-  const files = msg.files ?? [];
-  let text = msg.content;
-  for (const f of files) {
-    if (f.kind === 'text') text += `\n\n<file name="${f.name.replace(/"/g, '')}">\n${f.text}\n</file>`;
-    if (f.kind === 'paste') text += `\n\n${pasteNote(f)}`; // paste
-  }
-  const images = files.filter((f) => f.kind === 'image');
-  if (!images.length) return text;
-  const parts = [];
-  // An image sent on its own has no text part: Anthropic refuses an empty one.
-  if (text) parts.push({ type: 'text', text });
-  return [...parts, ...images.map((f) => ({ type: 'image_url', image_url: { url: f.dataUrl } }))];
+// Waits `ms`, or rejects at once when Stop fires.
+function pause(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(new DOMException('Stopped', 'AbortError'));
+    }, { once: true });
+  });
 }
 
+// ---- models ----
+
 export async function listModels(settings) {
-  const res = await request(settings, '/v1/models');
-  const body = await res.json();
+  const body = await (await request(settings, '/v1/models')).json();
   return [...new Set((body.data ?? []).map((m) => m.id).filter(Boolean))].sort();
 }
 
-// A fixed stop, so a proxy that says thousands of pages can't hold the app up.
-const MAX_INFO_PAGES = 50;
-
-// Context limits and prices per model from LiteLLM's /v2/model/info, or /model/info on proxies
-// where that's the one with data. Optional: if the proxy allows neither, the meter just shows
-// tokens without limits or costs.
+// Context limits and prices by model name, from /v2/model/info (or /model/info), every page of it.
+// Optional: {} when the proxy allows neither.
 export async function getModelInfo(settings) {
   for (const path of ['/v2/model/info', '/model/info']) {
     try {
       const first = await (await request(settings, path)).json();
-      // Newer LiteLLM pages the list (total_pages, size): the rest come at once, every page up to the last.
-      const pages = Math.min(Number(first.total_pages) || 1, MAX_INFO_PAGES);
+      const pages = Math.min(Number(first.total_pages) || 1, 50);
       let size = '';
       if (first.size) size = `&size=${first.size}`;
       const rest = await Promise.all(Array.from({ length: pages - 1 }, async (_, i) => {
-        const page = await request(settings, `${path}?page=${i + 2}${size}`);
-        return page.json();
+        return (await request(settings, `${path}?page=${i + 2}${size}`)).json();
       }));
       const info = {};
       for (const m of [first, ...rest].flatMap((body) => body.data ?? [])) {
         if (m.model_name && !info[m.model_name]) info[m.model_name] = m.model_info ?? {};
       }
       if (Object.keys(info).length) return info;
-    } catch {}
+    } catch {
+      // Try the other path.
+    }
   }
   return {};
 }
 
-// Your key's budget from LiteLLM's /key/info: spend, max_budget and budget_reset_at.
-// Optional: null when the proxy doesn't allow it or the key has no budget.
-export async function getKeyInfo(settings) {
-  try {
-    const info = (await (await request(settings, '/key/info')).json())?.info;
-    if (info?.max_budget != null) return info;
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 // ---- prompt caching ----
 
-// Prompt caching, for providers that cache only what they're told to (Claude through LiteLLM):
-// every request marks the system prompt (the tools come before it, so they're covered too) and its
-// newest message, so the next request reuses everything up to there. Two of the four marks Anthropic
-// allows. A mark goes on a message's last part, so plain text becomes a one-part list to carry it; a
-// message with nothing in it gets none. A tool result is the exception: its mark goes on the message
-// itself, which LiteLLM puts on the tool_result block Anthropic reads (Bedrock: a cache point after
-// it); a mark on its text would land inside that block instead. LiteLLM drops the marks for other
-// providers. The messages passed in are left as they are.
+// Providers that cache only what they're told to (Claude through LiteLLM) get two marks: on the system
+// prompt and on the newest message, so the next request reuses everything up to there. A mark goes on a
+// message's last part; a tool result carries it on the message itself.
 const MARK = { type: 'ephemeral' };
 function marked(m) {
   if (m.role === 'tool') {
     if (m.content) return { ...m, cache_control: MARK };
     return m;
   }
-  let parts;
-  if (typeof m.content === 'string') {
-    parts = [];
-    if (m.content) parts = [{ type: 'text', text: m.content }];
-  } else {
-    parts = m.content ?? [];
-  }
+  let parts = m.content ?? [];
+  if (typeof m.content === 'string') parts = [{ type: 'text', text: m.content }];
+  if (!m.content) parts = [];
   if (!parts.length) return m;
   return { ...m, content: [...parts.slice(0, -1), { ...parts.at(-1), cache_control: MARK }] };
 }
-const withCacheMarks = (messages) => messages.map((m, i) => {
-  if ((i === 0 && m.role === 'system') || i === messages.length - 1) return marked(m);
-  return m;
-});
-
-// ---- streaming ----
-
-// Token counts, including how much input the provider served from its cache (cached) and how much it
-// wrote to its cache (written); LiteLLM counts both inside prompt_tokens.
-const readUsage = (u) => ({
-  input: u.prompt_tokens ?? 0,
-  output: u.completion_tokens ?? 0,
-  cached: u.prompt_tokens_details?.cached_tokens ?? u.cache_read_input_tokens ?? 0,
-  written: u.cache_creation_input_tokens ?? u.prompt_tokens_details?.cache_creation_tokens ?? 0,
-});
-
-// Streams a reply, calling onDelta with each piece of text. Resolves with any tool calls
-// the model made (only possible when tools are sent), the token usage the server reports
-// at the end, and why the reply finished ("stop", "length", "tool_calls"). `maxTokens` caps how
-// much the model may write; without it the provider's own default applies. `onOpen` is called once
-// the provider has taken the request and starts answering: from then on it may bill for it.
-export async function streamChat({
-  settings,
-  messages,
-  tools,
-  noMoreTools,
-  maxTokens,
-  signal,
-  onDelta,
-  onReasoning,
-  onRetry,
-  onToolCall,
-  onOpen,
-}) {
-  // ---- send, retrying while the provider is busy ----
-  const body = JSON.stringify({
-    model: settings.model,
-    messages: withCacheMarks(messages),
-    stream: true,
-    stream_options: { include_usage: true },
-    ...(tools && { tools }),
-    // The last round: answer with what's been found.
-    ...(tools && noMoreTools && { tool_choice: 'none' }),
-    ...(maxTokens && { max_tokens: maxTokens }),
+function withCacheMarks(messages) {
+  return messages.map((m, i) => {
+    if ((i === 0 && m.role === 'system') || i === messages.length - 1) return marked(m);
+    return m;
   });
+}
+
+// ---- streaming a reply ----
+
+// Streams one request. Calls onText with each piece of the answer and onThink with each piece of
+// reasoning. Resolves with the tool calls the model made, the token usage and how it finished
+// ("stop", "length", "tool_calls"…, or null when the stream just ended: a lost connection).
+export async function streamChat({ settings, messages, tools, lastRound, maxTokens, signal, on = {} }) {
+  const body = { model: settings.model, messages: withCacheMarks(messages), stream: true };
+  body.stream_options = { include_usage: true };
+  if (tools) body.tools = tools;
+  if (tools && lastRound) body.tool_choice = 'none';
+  if (maxTokens) body.max_tokens = maxTokens;
+
+  // ---- send, asking again while the provider is busy ----
   let res;
   for (let attempt = 0; ; attempt++) {
     try {
       res = await request(settings, '/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body,
+        body: JSON.stringify(body),
         signal,
       });
       break;
     } catch (e) {
-      const wait = retryWait(e, attempt);
-      if (wait == null) throw e;
-      // Shown until the next try's answer.
-      onRetry?.(e, wait);
-      await pause(wait, signal);
+      if (!BUSY.includes(e.status) || attempt >= WAITS.length) throw e;
+      on.busy?.(e, WAITS[attempt]);
+      await pause(WAITS[attempt], signal);
     }
   }
-  if (onRetry) onRetry(null, 0);
-  onOpen?.();
+  on.busy?.(null);
+  on.open?.();
 
-  // ---- read the stream ----
+  // ---- read the stream, line by line ----
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   const calls = [];
   let usage = null;
-  // How the provider says it ended; null if the stream just stopped (a lost connection).
   let finish = null;
-  // What the model reasoned (not shown in the reply), whatever it then wrote.
-  let reasoning = '';
   let buffer = '';
-  read: for (;;) {
-    const { done, value } = await reader.read();
-    if (done) {
-      buffer += decoder.decode();
-    } else {
-      buffer += decoder.decode(value, { stream: true });
-    }
+  for (let done = false; !done;) {
+    const chunk = await reader.read();
+    done = chunk.done;
+    buffer += decoder.decode(chunk.value, { stream: !done });
     const lines = buffer.split('\n');
-    // At the end, the last line counts even without a line break.
-    if (done) {
-      buffer = '';
-    } else {
-      buffer = lines.pop();
-    }
-    for (const raw of lines) {
-      const line = raw.trim();
-      if (!line.startsWith('data:')) continue;
-      const data = line.slice(5).trim();
-      // [DONE] is also the provider saying it's done.
+    buffer = '';
+    if (!done) buffer = lines.pop();
+    for (const line of lines) {
+      if (!line.trim().startsWith('data:')) continue;
+      const data = line.trim().slice(5).trim();
       if (data === '[DONE]') {
         finish ??= 'stop';
-        break read;
+        done = true;
+        break;
       }
-      let chunk;
+      let part;
       try {
-        chunk = JSON.parse(data);
+        part = JSON.parse(data);
       } catch {
         continue;
       }
-      if (chunk.error) throw new ApiError(chunk.error.message || 'Stream error', 'http');
-      if (chunk.usage) usage = readUsage(chunk.usage);
-      finish = chunk.choices?.[0]?.finish_reason ?? finish;
-      const delta = chunk.choices?.[0]?.delta;
-      if (delta?.content) onDelta(delta.content);
-      const thought = delta?.reasoning_content || delta?.reasoning;
-      if (typeof thought === 'string' && thought) {
-        reasoning += thought;
-        onReasoning?.(thought); // activity: shown there
-      }
-      // Tool calls arrive in pieces; join them up by index.
-      for (const part of delta?.tool_calls ?? []) {
-        const index = part.index ?? 0;
-        if (!calls[index]) onToolCall?.(index); // activity: the model started writing this call
-        const call = (calls[index] ??= { id: '', type: 'function', function: { name: '', arguments: '' } });
-        if (part.id) call.id = part.id;
-        if (part.function?.name) call.function.name += part.function.name;
-        if (part.function?.arguments) call.function.arguments += part.function.arguments;
+      if (part.error) throw new Error(part.error.message || 'Stream error');
+      if (part.usage) usage = readUsage(part.usage);
+      const choice = part.choices?.[0];
+      finish = choice?.finish_reason ?? finish;
+      const delta = choice?.delta ?? {};
+      if (delta.content) on.text?.(delta.content);
+      const thought = delta.reasoning_content || delta.reasoning;
+      if (typeof thought === 'string' && thought) on.think?.(thought);
+      // Tool calls arrive in pieces; joined up by index.
+      for (const piece of delta.tool_calls ?? []) {
+        const index = piece.index ?? 0;
+        if (!calls[index]) on.call?.();
+        calls[index] ??= { id: '', type: 'function', function: { name: '', arguments: '' } };
+        const call = calls[index];
+        if (piece.id) call.id = piece.id;
+        if (piece.function?.name) call.function.name += piece.function.name;
+        if (piece.function?.arguments) call.function.arguments += piece.function.arguments;
       }
     }
-    if (done) break;
   }
+  const toolCalls = calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${i}` }));
+  return { toolCalls, usage, finish };
+}
+
+// Token counts; LiteLLM counts cached input inside prompt_tokens.
+function readUsage(u) {
   return {
-    toolCalls: calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${i}` })),
-    usage,
-    finish,
-    reasoning,
+    input: u.prompt_tokens ?? 0,
+    output: u.completion_tokens ?? 0,
+    cached: u.prompt_tokens_details?.cached_tokens ?? u.cache_read_input_tokens ?? 0,
+    written: u.cache_creation_input_tokens ?? u.prompt_tokens_details?.cache_creation_tokens ?? 0,
   };
+}
+
+// ---- prices ----
+
+// Past 200k input tokens some models charge more for the whole call (LiteLLM's *_above_200k_tokens).
+// Cost of one call in dollars, or null when LiteLLM gives no price.
+export function costOf(info, { input, output, cached = 0, written = 0 }) {
+  let price = (name) => info?.[name];
+  if (input > 200_000) price = (name) => info?.[`${name}_above_200k_tokens`] ?? info?.[name];
+  const perInput = price('input_cost_per_token');
+  const perOutput = price('output_cost_per_token');
+  if (typeof perInput !== 'number' || typeof perOutput !== 'number') return null;
+  const perCached = price('cache_read_input_token_cost') ?? perInput;
+  const perWritten = price('cache_creation_input_token_cost') ?? perInput;
+  return (input - cached - written) * perInput + cached * perCached + written * perWritten + output * perOutput;
 }

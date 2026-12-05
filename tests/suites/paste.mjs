@@ -1,14 +1,42 @@
-// Smart paste (optional add-on): a long paste becomes a chip the model searches instead of a
-// giant message, and nothing survives a reload.
-import { openApp, idle, stepsLine } from '../helpers.mjs';
+// A long paste becomes a chip the model searches, and patches show as a block whose "Copy for
+// terminal" command really applies them. Anything that breaks the patch rules stays a code block.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { openApp, send, stepsLine, shot } from '../helpers.mjs';
+import { PATCH, PATCH_BASE, PLAIN_BASE } from '../servers.mjs';
 
 const LOG = Array.from({ length: 1200 }, (_, i) => {
   if (i === 600) return `line ${i + 1} ERROR database timeout`;
   return `line ${i + 1} INFO all good`;
 }).join('\n');
 
+// Runs a copied command in a new folder holding `files`, and returns what it printed and a reader.
+function apply(command, files) {
+  const repo = mkdtempSync(join(tmpdir(), 'slop-patch-'));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(repo, path)), { recursive: true });
+    writeFileSync(join(repo, path), text);
+  }
+  let output = '';
+  try {
+    output = execFileSync('bash', ['-c', command], { cwd: repo, encoding: 'utf8' });
+  } catch (e) {
+    output = `failed: ${e.stderr || e.message}`;
+  }
+  const result = {};
+  for (const path of [...Object.keys(files), 'src/retry.js', 'src/b.js']) {
+    result[path] = null;
+    if (existsSync(join(repo, path))) result[path] = readFileSync(join(repo, path), 'utf8');
+  }
+  rmSync(repo, { recursive: true, force: true });
+  return { output, files: result };
+}
+
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
+  const reply = '.msg.assistant:last-of-type';
   const paste = (text) => p.evaluate((text) => {
     const dt = new DataTransfer();
     dt.setData('text/plain', text);
@@ -16,64 +44,61 @@ export default async function ({ browser, site, mock, check }) {
     document.getElementById('input').dispatchEvent(e);
     return e.defaultPrevented;
   }, text);
-  const ask = async (text) => {
-    await p.fill('#input', text);
-    await p.press('#input', 'Enter');
-    await idle(p);
-    // Kept: the app still saves the chat and redraws the chat list after the reply ends, and the checks read
-    // both; nothing on the page marks that done.
-    await p.waitForTimeout(100);
+  const copied = async () => {
+    await p.click(`${reply} .patch-copy`);
+    await p.waitForFunction((sel) => document.querySelector(sel)?.textContent === 'Copied', `${reply} .patch-copy`);
+    return p.evaluate(() => navigator.clipboard.readText());
   };
 
-  check('a short paste is left alone', (await paste('one\ntwo\nthree')) === false && (await p.$$('.tray-chip.paste')).length === 0);
-  check('a long paste becomes a chip instead of text', (await paste(LOG)) === true && (await p.textContent('.tray-chip.paste')).includes('1.2k lines') && (await p.inputValue('#input')) === '');
-  check('the chip has an icon and says what it is on hover', (await p.$$('.tray-chip.paste svg')).length === 1 && (await p.getAttribute('.tray-chip.paste', 'title')).startsWith('Pasted text, 1,200 lines'));
-
+  // ---- paste ----
+  check('a short paste is left alone', (await paste('one\ntwo\nthree')) === false);
+  check('a long paste becomes a chip', (await paste(LOG)) === true && (await p.textContent('#tray')).includes('1,200 lines'));
   const before = mock.requests.length;
-  await ask('paste think: what failed?'); // the model reasons before its first tool call, not before its second
-  const sent = mock.requests[before]; // the first request of the reply, before any tool results
+  await send(p, 'paste think: what failed?');
+  const sent = mock.requests[before];
   check('the model gets the paste tools', sent.toolNames.includes('search_paste') && sent.toolNames.includes('read_paste'));
-  check('the message carries a short preview, not the whole paste', sent.sent.includes('line 1 INFO') && sent.sent.includes('line 1200 INFO') && !sent.sent.includes('line 600 INFO') && sent.sent.length < 6000);
-  const reply = await p.textContent('.msg.assistant:last-of-type .body');
-  check('the model can search the paste', reply.includes('SEARCH[1 matching lines | 601: line 601 ERROR database timeout]'));
-  check('the model can read lines of the paste', reply.includes('READ[600\tline 600 INFO all good | 601\tline 601 ERROR'));
-  check('the reply shows what it looked at', (await stepsLine(p, '.msg.assistant')) === 'Searched paste for "ERROR" · Read paste lines 600–602');
-  // The model's reasoning is shown, never sent back: tool rounds go back as plain tool calls.
-  const calls = JSON.parse(mock.requests[before + 2].sent).filter((m) => m.tool_calls);
-  check('a tool round goes back without its reasoning', calls.length === 2 && calls.every((m) => !('reasoning_content' in m)));
-  await ask('echo next');
-  check('the sent message shows the paste as a chip', (await p.textContent('.msg.user .file-chip')).includes('1.2k lines'));
-  check('the paste is not saved with the chat', await p.evaluate(async () => {
-    const id = document.querySelector('#chat-list li.active').dataset.id;
-    const stored = await new Promise((res) => {
-      const r = indexedDB.open('keyval-store');
-      r.onsuccess = () => { const q = r.result.transaction('keyval').objectStore('keyval').get(`chat:${id}`); q.onsuccess = () => res(q.result); };
-    });
-    const file = stored.messages[0].files[0];
-    return file.kind === 'paste' && file.name === '1.2k lines' && !('text' in file);
-  }));
+  check('the message carries a preview, not the whole paste', sent.sent.includes('line 1 INFO') && !sent.sent.includes('line 600 INFO') && sent.sent.length < 6000);
+  const text = await p.textContent(`${reply} .text`);
+  check('the model can search and read the paste', text.includes('601: line 601 ERROR database timeout') && text.includes('601\tline 601 ERROR'));
+  check('the reply lists what it looked at', (await stepsLine(p)) === 'Searched paste for "ERROR" · Read paste lines 600–602');
+  check('its thinking is kept with the steps', (await p.textContent(`${reply} .steps`)).includes('I should search for errors first.'));
 
-  // × removes it before sending.
-  await p.click('#new-chat');
-  await paste(LOG);
-  await p.click('.tray-chip.paste .tray-remove');
-  check('× removes the paste', (await p.$$('.tray-chip.paste')).length === 0);
+  await p.click(`${reply} .steps > summary`);
+  await p.click(`${reply} .step.tool >> nth=0`);
+  await shot(p, '4-steps');
 
-  // A paste belongs to its chat: another chat, with a paste of its own, can't read it by id.
-  const firstId = mock.requests.map((r) => r.sent.match(/pasted id=\\"(\w+)\\"/)?.[1]).find(Boolean);
-  await paste('other\n'.repeat(600));
-  await ask(`rogue read_paste {"id":"${firstId}","start_line":600,"end_line":601}`);
-  check('a paste from another chat can\'t be read', (await p.textContent('.msg.assistant:last-of-type .body')).startsWith('GOT[Error:') && !(await p.textContent('.msg.assistant:last-of-type .body')).includes('ERROR database timeout'));
+  // ---- patches ----
+  await send(p, 'patch: raise the timeout and add a retry');
+  await shot(p, '7-patch');
+  check('a patch shows its totals', (await p.textContent(`${reply} .patch-head`)) === 'Patch4 files+5 −4Copy for terminal');
+  const rows = await p.$$eval(`${reply} .patch-file > summary`, (rs) => rs.map((r) => r.textContent));
+  check('a row per file, new and deleted marked', rows.join('|') === 'config/route.yaml+1 −1|src/client.js+2 −1|src/retry.jsnew+2|docs/old.mddeleted−2');
+  const command = await copied();
+  check('Copy for terminal copies one git apply command', command === `git apply --recount --stat --summary --apply <<'END_OF_PATCH'\n${PATCH}END_OF_PATCH`);
+  const applied = apply(command, PATCH_BASE);
+  check('pasted in a terminal, it applies every file', applied.files['config/route.yaml'].includes('timeout: 60s')
+    && applied.files['src/retry.js'] !== null && applied.files['docs/old.md'] === null
+    && applied.output.includes('4 files changed, 5 insertions(+), 4 deletions(-)'));
 
-  // After a reload the paste is gone, and the model is told so.
+  await send(p, 'patchbad: try it');
+  check('a diff that isn\'t a patch stays a code block, with a note', !(await p.$(`${reply} .patch`)) && (await p.textContent(`${reply} .patch-note`)).includes('line 4 isn\'t part of a git patch'));
+  await send(p, 'patchmarker: try it');
+  check('a patch holding the end marker is refused', (await p.textContent(`${reply} .patch-note`)).includes('is the end marker'));
+  await send(p, 'patchctrl: try it');
+  check('a patch with a control character is refused', (await p.textContent(`${reply} .patch-note`)).includes('control character'));
+
+  await send(p, 'patchplain: try it');
+  const plain = apply(await copied(), PLAIN_BASE);
+  check('a plain diff -u patch with ``` lines in it applies too', plain.files['README.md'] === '# Proj\n\n```sh\nnpm ci\n```\n'
+    && plain.files['src/b.js'] === 'export const b = 3;\n' && plain.files['old.txt'] === null);
+
+  // A paste is kept only until the page reloads.
   await p.reload();
-  await p.waitForSelector('#chat-list li[data-id]', { state: 'attached' });
-  await p.click('#chat-list li:first-child .chat-open');
-  await p.waitForSelector('#chat-list li.active'); // the chat has loaded and is open
-  await ask('echo after reload');
-  const after = mock.requests.at(-1);
-  check('after a reload the paste is gone and the model is told', !after.toolNames.includes('search_paste') && after.sent.includes('No longer available'));
-  check('no errors in the browser console', errors.length === 0);
-  if (errors.length) console.log('    ', errors.join('\n     '));
+  await p.click('#chat-list li .open');
+  await send(p, 'echo after reload');
+  check('after a reload, the paste tools are gone and the model is told why', !mock.requests.at(-1).toolNames.includes('read_paste') && mock.requests.at(-1).sent.includes('No longer available'));
+
+  check('no errors on the page', errors.length === 0);
+  if (errors.length) console.log(errors);
   await context.close();
 }

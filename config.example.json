@@ -6,11 +6,5 @@
   "gitlabUrl": "https://gitlab.example.com",
   "gitlabClientId": "GITLAB_APPLICATION_ID",
   "m365Tenant": "TENANT_ID",
-  "m365ClientId": "CLIENT_ID",
-  "oidc": {
-    "issuer": "https://idp.example.com",
-    "clientId": "CLIENT_ID",
-    "scope": "openid profile offline_access API_SCOPE",
-    "token": "access"
-  }
+  "m365ClientId": "CLIENT_ID"
 }

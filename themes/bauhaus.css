@@ -1,0 +1,33 @@
+/* Bauhaus: circle, square, triangle; hard edges, primary colours. */
+html[data-theme="bauhaus"] {
+  --bg: #f1ece1;
+  --surface: #fbf8f1;
+  --ink: #1b1b1b;
+  --muted: #77706a;
+  --line: #1b1b1b;
+  --accent: #d23f2a;
+  --on-accent: #f7f2e7;
+  --user-bg: #d23f2a;
+  --user-ink: #f7f2e7;
+  --code-bg: #e6dfcf;
+  --font-body: "Jost", "Futura", system-ui, sans-serif;
+  --text: 15.5px;
+  --radius: 0;
+  --bubble-radius: 0 0 0 32px;
+}
+html[data-theme="bauhaus"] .chat > header { border-bottom: 2px solid var(--ink); }
+html[data-theme="bauhaus"] #chat-title { font-size: 23px; text-transform: lowercase; }
+/* The three shapes before the chat's name. */
+html[data-theme="bauhaus"] #chat-title::before {
+  content: "";
+  display: inline-block;
+  width: 52px;
+  height: 14px;
+  margin-right: 12px;
+  background:
+    radial-gradient(circle at 7px 7px, #d23f2a 6.5px, transparent 7.2px),
+    linear-gradient(#24509e, #24509e) 19px 0 / 14px 14px no-repeat,
+    linear-gradient(to top right, transparent 50%, #efb225 50%) 38px 0 / 14px 14px no-repeat;
+}
+html[data-theme="bauhaus"] .msg.assistant .markdown { padding-left: 16px; border-left: 3px solid #24509e; }
+html[data-theme="bauhaus"] .composer { border-top: 2px solid var(--ink); }

@@ -30,7 +30,7 @@ export async function openApp({ browser, site, mock }, {
     await page.fill('#set-base-url', mock.url);
     await page.fill('#set-api-key', 'sk-test');
     await page.click('#save-settings');
-    await page.waitForSelector('#model-picker .model:not([disabled])');
+    await page.waitForSelector('#model option[value]:not([value=""])', { state: 'attached' });
     await page.click('#close-settings');
   }
   return { page, context, errors };
@@ -49,12 +49,8 @@ export async function send(page, text) {
   await page.waitForTimeout(100);
 }
 
-export async function pickModel(page, query) {
-  await page.click('#model-picker .model');
-  await page.keyboard.type(query);
-  await page.keyboard.press('Enter');
-  // Picking closes the list and redraws the page in the same step, so a closed list means the pick is in.
-  await until(() => page.isHidden('#model-picker .picker-pop'));
+export async function pickModel(page, name) {
+  await page.selectOption('#model', name);
 }
 
 // Asks `test` again and again until it answers true or `ms` runs out, and returns its last answer.
@@ -75,9 +71,16 @@ export async function until(test, ms = 3000) {
   }
 }
 
-// A real 1×1 PNG, for attachment tests.
-// What a reply lists as done: its activity steps this tab (each tool's label), or the saved "Read …" line.
-export const stepsLine = (page, sel = '.msg.assistant:last-of-type') => page.$eval(sel, (m) => m.querySelector('.tool-log')?.textContent
-  ?? [...m.querySelectorAll('.act-step')].map((r) => r.dataset.label).filter(Boolean).join(' · '));
+// What a reply did, as one line: each tool step's label, in order.
+export const stepsLine = (page, sel = '.msg.assistant:last-of-type') => page.$eval(sel, (m) =>
+  [...m.querySelectorAll('.step.tool > summary')].map((s) => s.textContent).join(' · '));
 
+// A real 1×1 PNG, for attachment tests.
 export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+// With SHOTS set (the branch workflow sets it), saves a picture of the page in tests/shots/ to look at.
+export async function shot(page, name) {
+  if (!process.env.SHOTS) return;
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `tests/shots/${name}.png` });
+}

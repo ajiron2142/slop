@@ -6,9 +6,9 @@ A lean, static chat UI for a LiteLLM proxy. These are the musts. Read them befor
 
 - **Small and simple.** Add a feature only if it brings a lot of value. Prefer removing to adding.
 - **No backend.** Everything runs in the browser from static files (nginx serves them). No server code, no storage service.
-- **Ephemeral.** Keep only what must be kept (chats, settings). Pastes and a reply's activity live in memory and are gone after a reload.
+- **Ephemeral.** Keep only what must be kept (chats, settings). Pastes live in memory and are gone after a reload.
 - **Read-only, everywhere.** slop never writes files or changes anything elsewhere. Changes are suggested as git patches the user reviews and applies themselves.
-- **Connections are optional and self-service.** The core app works on its own with just a LiteLLM URL and key. Anything that connects elsewhere (sign-in, GitLab, …) is opt-in, set up by each person for themselves, read-only where possible, and needs no one to manage it.
+- **Connections are optional and self-service.** The core app works on its own with just a LiteLLM URL and key. Anything that connects elsewhere (GitLab, Microsoft 365, MCP) is opt-in, set up by each person for themselves, read-only where possible, and needs no one to manage it.
 - **Ask before anything heavy or anything that changes how the app works.** Show a mockup (an artifact that also works on a phone, plus a desktop screenshot) before design changes.
 - **No emojis in the UI.** Text symbols like ⓘ ⇡ ⇣ ↶ are fine.
 
@@ -40,12 +40,20 @@ A small linter checks three of these by machine: no ternaries, lines under 120 c
   - The context limit comes only from LiteLLM's `max_input_tokens`; prices only from `input_cost_per_token` and `output_cost_per_token` (0 is free). A missing value is shown as unknown.
   - What the folder tools leave out comes only from the folder's `.gitignore` files; no built-in skip lists.
   - Thresholds are fixed numbers (a paste over 500 lines or 40,000 characters becomes a chip).
-- **Flat tool inputs.** slop's own tools take only plain strings, numbers, yes/no, or one choice from a short list (`kind`: `"mail"`, `"chats"`, `"all"`); no lists or nested objects, so every model calls them right the first time. MCP and OpenAPI tools pass their servers' own inputs through unchanged.
-- **Modular, like Legos: a folder per feature.** Each optional feature lives in its own folder, `app/<feature>/`, with its scripts and its styles. Every line outside that folder that hooks it in is tagged with a comment naming the feature (`// gitlab`, `<!-- gitlab -->`, `/* gitlab */`). Removing a feature means deleting its folder, its suite, and every line with its tag; nothing else. Removing one must never touch the others. No plug-in system.
-- **Connectors stand alone.** No connector uses another's code, state or results; what they share lives in the core (`lines.js`, `oidc.js`). The model may use several in one chat, but none relies on another.
+- **Flat tool inputs.** slop's own tools take only plain strings, numbers, yes/no, or one choice from a short list (`kind`: `"mail"`, `"chats"`, `"all"`); no lists or nested objects, so every model calls them right the first time. MCP tools pass their servers' own inputs through unchanged.
+- **Connectors are plain objects with one shape.** Each connector is one file in `app/tools/`, made by `createX(ctx)`, and listed once in `main.js`. Removing one means deleting its file, its line in that list, and its suite. Every part is optional:
+  - `menu(chat)`: its items in the + menu, `[{ label, checked?, run() }]`
+  - `chips(chat)`: what shows over the message box, `[{ label, title?, remove() }]`
+  - `tools(chat)`: the tools it offers this chat
+  - `prompt(chat)`: its line in the system prompt
+  - `run(name, args, chat, signal)`: runs one of its tools, giving `{ label, result }`
+  - `settings()`: its part of Settings, as an element
+  - `start()`: runs once on load, giving a sign-in message or `''`
+  - `ready(chat)`: throws when this chat can't use it yet
+  - `ctx` gives `settings()`, `saveSettings(changes)`, `changed(chat?)` and `notify(text)`.
+- **Connectors stand alone.** No connector uses another's code, state or results; what they share lives in the core (`read.js`, `signin.js`, `patch.js`). The model may use several in one chat, but none relies on another.
 - **No dependencies.** Plain ES modules, no build step. The only libraries are vendored in `vendor/` (see its README), and new ones need a very good reason.
-- **Components** are a `.js` + `.css` pair with the same name. Components use theme tokens, never fixed colours; themes only set tokens and overrides, never layout.
-- **One look for "chosen" or "on"**: the row is tinted, like the open chat, and the name in its `.mark` span turns semibold (`base.css`). No underlines; where the keyboard is gets a thin outline instead.
+- **One stylesheet.** `style.css` holds the whole look, built on tokens (`var(--ink)`, `var(--line)`, …). A theme in `themes/` only sets tokens and a few overrides, never layout.
 - **Match the surrounding code**: its comment density, naming and idiom.
 
 ## Checks
@@ -57,7 +65,6 @@ A small linter checks three of these by machine: no ternaries, lines under 120 c
   - Passing means "nothing we know of is broken", not "it's all good": look at the real UI too, and turn what you find into checks.
   - A check that fails at random is fixed straight away, so a red result always means something real.
 - **Tests stay on Node and Playwright.** New checks come only from real flows and real bugs.
-- **Speed claims use numbers:** `npm run bench` before and after.
-- **Tests are Legos too.** Each feature's checks live in its own suite, `tests/suites/<feature>.mjs`, named like its folder and never inside `app/`, so tests never ship. It is removed along with the feature; a core suite never touches an add-on, while an add-on's suite may rely on the core.
+- **Tests are Legos too.** Each connector's checks live in its own suite, `tests/suites/<connector>.mjs`, named like its file and never inside `app/`, so tests never ship. It is removed along with the feature; a core suite never touches an add-on, while an add-on's suite may rely on the core.
 - **Check rules, not looks.** A check earns its place when it guards a rule or behaviour we'd hate to lose (paths outside the folder are refused, a paste's text never goes into an export). Avoid pinning details that may change on purpose; keep timing limits generous so they don't flake. Extra checks in an existing scenario are nearly free; a new scenario (reload, connect, wait for a reply) costs seconds per run.
 - Look at the real UI (screenshots at desktop size) after visual changes, in more than one theme.

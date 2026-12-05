@@ -1,7 +1,6 @@
-// The Worker that runs searches (see searchTexts in lines.js), so a regular expression that never
-// finishes can be stopped instead of freezing the page.
-
-import { matchLines } from './lines.js';
+// The Worker that runs searches (searchTexts in read.js), so a pattern that never finishes can be
+// stopped instead of freezing the page.
+import { matchLines } from './read.js';
 
 onmessage = ({ data: { source, flags, texts, keep } }) => {
   const re = new RegExp(source, flags);

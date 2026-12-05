@@ -695,6 +695,8 @@ export async function startGitlab() {
     }
     if (p === '/projects') return json(res, projects.filter((x) => x.path_with_namespace.includes(q.get('search') ?? ''))), true;
     if (p.startsWith('/projects/7/repository/') && q.get('ref')) gitlab.refs.push(q.get('ref')); // the files' branch
+    // Looked up by its path, as typed in the app.
+    if (p === '/projects/platform%2Froute-service') return json(res, { ...projects[0] }), true;
     if (p === '/projects/7') return json(res, { id: 7, path_with_namespace: 'platform/route-service', created_at: '2024-03-01T09:00:00Z', ...(q.get('statistics') && { statistics: { commit_count: 412 } }) }), true;
     if (p === '/projects/7/repository/branches') {
       const found = branches.filter((b) => b.name.includes(q.get('search') ?? ''));

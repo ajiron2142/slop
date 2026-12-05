@@ -7,112 +7,76 @@
   <title>Chat</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="fonts/fonts.css">
-  <link rel="stylesheet" href="styles/base.css">
-  <link rel="stylesheet" href="styles/components/sidebar.css">
-  <link rel="stylesheet" href="styles/components/messages.css">
-  <link rel="stylesheet" href="styles/components/composer.css">
-  <link rel="stylesheet" href="styles/components/picker.css">
-  <link rel="stylesheet" href="styles/components/settings.css">
-  <link rel="stylesheet" href="styles/components/default-note.css">
-  <link rel="stylesheet" href="styles/components/meter.css">
-  <link rel="stylesheet" href="app/git/git.css"><!-- git -->
-  <link rel="stylesheet" href="app/viewer/viewer.css"><!-- viewer -->
-  <link rel="stylesheet" href="app/gitlab/gitlab.css"><!-- gitlab -->
-  <link rel="stylesheet" href="app/m365/m365.css"><!-- m365 -->
-  <link rel="stylesheet" href="app/mcp/mcp.css"><!-- mcp -->
-  <link rel="stylesheet" href="app/patch/patch.css"><!-- patch -->
-  <link rel="stylesheet" href="app/activity/activity.css"><!-- activity -->
-  <link rel="stylesheet" href="app/flow/flow.css"><!-- flow -->
-  <link rel="stylesheet" href="app/edit/edit.css"><!-- edit -->
-  <!-- Themes: one line each. Add a theme by adding its file and a line here.
-       media="not all" lets them download without delaying the first paint; the chosen one is switched on. -->
-  <link rel="stylesheet" href="styles/themes/linen.css" media="not all" data-theme="linen" data-name="Linen">
-  <link rel="stylesheet" href="styles/themes/bauhaus.css" media="not all" data-theme="bauhaus" data-name="Bauhaus">
+  <link rel="stylesheet" href="style.css">
+  <!-- Themes: a file and a line here each. Only the chosen one is switched on. -->
+  <link rel="stylesheet" href="themes/linen.css" media="not all" data-theme="linen">
+  <link rel="stylesheet" href="themes/bauhaus.css" media="not all" data-theme="bauhaus">
+  <script src="app/boot.js"></script>
   <script type="module" src="app/main.js"></script>
 </head>
 <body>
-  <div class="app" id="app">
-    <aside class="sidebar themed" aria-label="Chats">
-      <div class="sidebar-top">
-        <button id="collapse-btn" class="icon-btn collapse-btn" aria-label="Collapse sidebar" aria-expanded="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
-        <button id="new-chat" class="btn primary" aria-label="New chat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="label">New chat</span></button>
-      </div>
-      <input id="search" class="search" type="search" placeholder="Search chats" aria-label="Search chats">
-      <ul id="chat-list" class="chat-list"></ul>
-      <button id="settings-btn" class="btn settings-btn" aria-label="Settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="label">Settings</span></button>
-    </aside>
-    <div class="scrim" id="scrim"></div>
+  <aside class="sidebar" aria-label="Chats">
+    <button id="new-chat" class="btn primary">New chat</button>
+    <input id="search" type="search" placeholder="Search chats" aria-label="Search chats">
+    <ul id="chat-list" class="chat-list"></ul>
+    <button id="settings-btn" class="btn">Settings</button>
+  </aside>
 
-    <section class="chat themed" id="chat">
-      <header class="chat-header">
-        <button id="menu-btn" class="icon-btn menu-btn" aria-label="Show chats"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-        <h1 class="chat-title">Chat</h1>
-        <!-- The usage meter sits with the model it describes. -->
-        <div id="meter-row" class="meter-row" hidden>
-          <div class="meter-anchor">
-            <div id="meter-pop" class="meter-pop" role="dialog" aria-label="Usage for this chat" hidden></div>
-            <button type="button" id="meter-btn" class="meter" aria-expanded="false" aria-controls="meter-pop" aria-label="Usage for this chat"></button>
-          </div>
-        </div>
-        <div class="picker" id="model-picker"></div>
-      </header>
-      <p id="notice" class="notice" role="status" hidden></p>
-      <div id="messages" class="messages"></div>
-      <div id="tray" class="tray" hidden></div>
-      <form id="composer" class="composer">
-        <button type="button" id="attach-btn" class="icon-btn attach" aria-label="Attach images or text files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-        <input type="file" id="file-input" multiple hidden>
-        <textarea id="input" rows="1" placeholder="Write a message…" aria-label="Message"></textarea>
-        <button type="submit" id="send-btn" class="send" aria-label="Send">Send</button>
-      </form>
-      <div id="drop" class="drop" hidden>Drop images or text files to attach</div>
-      <div id="attach-menu" class="attach-menu" role="menu" hidden>
-        <button type="button" role="menuitem" data-action="files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>Attach files</button>
-        <button type="button" role="menuitem" data-action="folder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Connect folder (read-only)</button>
-        <button type="button" role="menuitem" data-action="gitlab" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21l-9-7 3-10 3 7h6l3-7 3 10z"/></svg>Connect GitLab project…</button><!-- gitlab -->
-        <button type="button" role="menuitemcheckbox" aria-checked="false" data-action="m365" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v8H3zM3 5l6 4.5L15 5M13 15h8v5h-3l-2 2v-2h-3z"/></svg><span class="mark">Microsoft 365</span></button><!-- m365 -->
-        <div id="mcp-menu" class="mcp-menu" role="none"></div><!-- mcp: a switch per server, filled by app/mcp/mcp.js -->
-      </div>
-    </section>
-  </div>
+  <main id="chat" class="chat">
+    <header>
+      <button id="menu-btn" class="icon" aria-label="Show chats">☰</button>
+      <h1 id="chat-title">Chat</h1>
+      <span id="usage" class="usage" title="Context the last reply filled, and what this chat has cost"></span>
+      <select id="model" aria-label="Model"></select>
+    </header>
+    <p id="notice" class="notice" role="status" hidden></p>
+    <div id="messages" class="messages"></div>
+    <div id="tray" class="tray" hidden></div>
+    <form id="composer" class="composer">
+      <button type="button" id="attach-btn" class="icon" aria-label="Attach or connect">+</button>
+      <div id="attach-menu" class="menu" role="menu" hidden></div>
+      <input type="file" id="file-input" multiple hidden>
+      <textarea id="input" rows="1" placeholder="Write a message…" aria-label="Message"></textarea>
+      <button type="submit" id="send" class="btn primary">Send</button>
+    </form>
+  </main>
 
-  <dialog id="settings" class="settings themed">
-    <button id="close-settings" class="icon-btn settings-close" aria-label="Close settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <dialog id="settings" class="settings">
+    <button id="close-settings" class="icon close" aria-label="Close settings">×</button>
     <h2>Settings</h2>
     <label>LiteLLM base URL
-      <input id="set-base-url" type="url" autofocus placeholder="https://litellm.example.com" autocomplete="off" spellcheck="false">
+      <input id="set-base-url" type="url" placeholder="https://litellm.example.com" autocomplete="off" spellcheck="false">
     </label>
-    <div id="signin" class="signin" hidden></div><!-- sign-in: filled by app/oidc.js when config.json sets it up -->
-    <!-- The key has a form and a username of its own, so a password manager that offers to save it
-         never takes another box (like the model search) as its username. -->
-    <form id="key-form" class="key-form">
-      <input type="text" name="username" autocomplete="username" value="LiteLLM API key" hidden>
-      <label>API key
-        <input id="set-api-key" type="password" placeholder="sk-..." autocomplete="current-password" spellcheck="false">
-      </label>
-    </form>
+    <label>API key
+      <input id="set-api-key" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false">
+    </label>
     <label>System prompt (optional)
       <textarea id="set-system" rows="3"></textarea>
     </label>
-    <div id="gitlab-settings" class="gitlab-settings"></div><!-- gitlab: filled by app/gitlab/gitlab.js -->
-    <div id="m365-settings" class="m365-settings"></div><!-- m365: filled by app/m365/m365.js -->
-    <div id="mcp-settings" class="mcp-settings"></div><!-- mcp: filled by app/mcp/mcp.js -->
-    <div class="field">Theme <div class="picker block" id="theme-picker"></div></div>
-    <label class="check"><input type="checkbox" id="set-stats"> Show detailed stats <span>Adds a Stats button to each reply.</span></label>
-    <p id="settings-status" class="settings-status" role="status"></p>
+    <label>Theme
+      <select id="set-theme">
+        <option value="">Default</option>
+        <option value="linen">Linen</option>
+        <option value="bauhaus">Bauhaus</option>
+      </select>
+    </label>
     <div class="row">
       <button id="save-settings" class="btn primary">Save</button>
+      <span id="settings-status" class="note" role="status"></span>
     </div>
+    <div id="connectors"></div>
     <div class="row">
       <button id="export-btn" class="btn">Export chats</button>
       <button id="import-btn" class="btn">Import chats</button>
       <input type="file" id="import-file" accept=".json,application/json" hidden>
-    </div>
-    <div class="row">
       <button id="delete-all" class="btn danger">Delete all local data</button>
     </div>
-    <p class="hint">Your key and chats are stored only in this browser. Requests go only to the base URL above.</p>
+    <p class="hint">Your key and chats are kept only in this browser. Requests go only to the base URL above and to what you connect.</p>
   </dialog>
-  <script src="app/boot.js"></script>
+
+  <dialog id="viewer" class="viewer">
+    <form method="dialog"><button class="icon close" aria-label="Close">×</button></form>
+    <img id="viewer-img" alt="">
+  </dialog>
 </body>
 </html>

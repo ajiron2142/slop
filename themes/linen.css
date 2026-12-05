@@ -1,0 +1,22 @@
+/* Linen: warm paper, a serif title, dark bubbles for your messages. */
+html[data-theme="linen"] {
+  --bg: #f4f1eb;
+  --surface: #fffdf9;
+  --ink: #2b2824;
+  --muted: #9b958b;
+  --line: #e6dfd3;
+  --accent: #2b2824;
+  --on-accent: #f4f1eb;
+  --user-bg: #2b2824;
+  --user-ink: #f4f1eb;
+  --code-bg: #ebe6dc;
+  --font-body: "Instrument Sans", system-ui, sans-serif;
+  --font-title: "Instrument Serif", Georgia, serif;
+  --leading: 1.62;
+  --radius: 14px;
+  --bubble-radius: 20px;
+}
+html[data-theme="linen"] .chat > header { border-bottom: 0; }
+html[data-theme="linen"] #chat-title { font-size: 27px; font-weight: 400; }
+html[data-theme="linen"] .composer textarea { border-radius: 22px; padding-inline: 16px; background: var(--surface); }
+html[data-theme="linen"] #send { border-radius: 22px; }
