@@ -23,7 +23,7 @@ spec:
             # The slop version to serve: a full commit ID from main. Changing it rolls out new pods.
             - name: SLOP_COMMIT
               value: bda5ce9c5bf9a5633795b4ff2c0a1893f4daef58
-          # Only the app's own files are copied, the same set as the Dockerfile. codeload.github.com is
+          # Only the app's own files are copied, the same set GitHub Pages publishes. codeload.github.com is
           # where GitHub's download links lead, so it's the one host the pod needs to reach.
           command:
             - sh
