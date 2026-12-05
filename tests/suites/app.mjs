@@ -1,6 +1,6 @@
 // The core app: settings, model picker, streaming, markdown and code blocks, attachments,
 // chats and search, themes, the collapsible sidebar and the phone layout.
-import { openApp, idle, send, PNG } from '../helpers.mjs';
+import { openApp, idle, send, until, PNG } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock }, { connect: false });
@@ -29,8 +29,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.keyboard.type('mini');
   check('search filters the model list', (await p.$$('#model-picker .picker-option')).length === 10);
   await p.keyboard.press('Enter');
-  await p.waitForTimeout(100);
-  check('model picked by keyboard', (await p.textContent('#model-picker .model')).includes('mini'));
+  check('model picked by keyboard', await until(async () => (await p.textContent('#model-picker .model')).includes('mini')));
   await p.click('#model-picker .model');
   check('recent models listed first', (await p.textContent('#model-picker .picker-list')).startsWith('Recent'));
   const chosen = await p.$$eval('#model-picker .picker-option', (lis) => lis.map((li) => [li.getAttribute('aria-selected'), getComputedStyle(li.querySelector('.mark')).fontWeight, getComputedStyle(li).backgroundColor, getComputedStyle(li.querySelector('.mark'), '::after').content]));
@@ -41,8 +40,7 @@ export default async function ({ browser, site, mock, check }) {
   // Streaming and markdown.
   await p.fill('#input', 'show me tricky markdown');
   await p.press('#input', 'Enter');
-  await p.waitForTimeout(150);
-  check('send turns into stop while streaming', await p.evaluate(() => document.getElementById('send-btn').classList.contains('stop')));
+  check('send turns into stop while streaming', await until(() => p.evaluate(() => document.getElementById('send-btn').classList.contains('stop'))));
   await idle(p);
   const md = await p.evaluate(() => {
     const last = [...document.querySelectorAll('.msg.assistant')].at(-1);
@@ -87,6 +85,7 @@ export default async function ({ browser, site, mock, check }) {
 
   // Model output can never run code here: every known trick is stripped before it's shown (DOMPurify).
   await send(p, 'xss: try everything');
+  // Kept: this proves no trick ever runs, and some (a broken image's onerror) would fire a moment later.
   await p.waitForTimeout(300);
   const safe = await p.$eval('.msg.assistant:last-of-type .body', (b) => ({
     ran: window.__xss ?? 0,
@@ -124,26 +123,22 @@ export default async function ({ browser, site, mock, check }) {
 
   // Sidebar collapse.
   await p.click('#collapse-btn');
-  await p.waitForTimeout(200);
-  check('sidebar collapses to a rail', await p.evaluate(() => document.querySelector('.sidebar').getBoundingClientRect().width < 70));
+  check('sidebar collapses to a rail', await until(() => p.evaluate(() => document.querySelector('.sidebar').getBoundingClientRect().width < 70)));
   await p.click('#collapse-btn');
-  await p.waitForTimeout(200);
-  check('sidebar expands again', await p.evaluate(() => document.querySelector('.sidebar').getBoundingClientRect().width > 200));
+  check('sidebar expands again', await until(() => p.evaluate(() => document.querySelector('.sidebar').getBoundingClientRect().width > 200)));
 
   // Attachments: button, paste, drop, size and type checks.
   await p.setInputFiles('#file-input', [
     { name: 'pic.png', mimeType: 'image/png', buffer: PNG },
     { name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from('# Notes\nsome text') },
   ]);
-  await p.waitForTimeout(200);
-  check('attach button adds two chips', (await p.$$('.tray-chip')).length === 2);
+  check('attach button adds two chips', await until(async () => (await p.$$('.tray-chip')).length === 2));
   await p.evaluate(() => {
     const dt = new DataTransfer();
     dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], 'pasted.png', { type: 'image/png' }));
     document.getElementById('input').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   });
-  await p.waitForTimeout(200);
-  check('pasting an image attaches it', (await p.$$('.tray-chip')).length === 3);
+  check('pasting an image attaches it', await until(async () => (await p.$$('.tray-chip')).length === 3));
   const drop = (name, type, text) => p.evaluate(([name, type, text]) => {
     const dt = new DataTransfer();
     dt.items.add(new File([text], name, { type }));
@@ -151,9 +146,9 @@ export default async function ({ browser, site, mock, check }) {
     for (const t of ['dragenter', 'dragover', 'drop']) chat.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true }));
   }, [name, type, text]);
   await drop('data.csv', 'text/csv', 'a,b\n1,2');
-  await p.waitForTimeout(200);
-  check('dropping a file attaches it', (await p.$$('.tray-chip')).length === 4);
+  check('dropping a file attaches it', await until(async () => (await p.$$('.tray-chip')).length === 4));
   await drop('doc.pdf', 'application/pdf', 'x');
+  // Kept: the PDF must stay out of the tray, and a poll would pass before it could be added.
   await p.waitForTimeout(200);
   check('unsupported files are refused with a notice', (await p.$$('.tray-chip')).length === 4 && (await p.textContent('#notice')).includes('doc.pdf'));
   await p.click('.tray-chip:nth-child(3) .tray-remove');
@@ -181,10 +176,10 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#new-chat');
   await p.fill('#input', 'second chat');
   await p.press('#input', 'Enter');
-  await p.waitForTimeout(300);
+  // Stop is pressed mid-reply, once some of it has arrived.
+  await p.waitForFunction(() => document.querySelector('.msg.assistant.streaming .body')?.textContent.length > 0);
   await p.click('#send-btn');
-  await p.waitForTimeout(300);
-  check('Stop ends streaming', !(await p.evaluate(() => document.getElementById('send-btn').classList.contains('stop'))));
+  check('Stop ends streaming', await until(async () => !(await p.evaluate(() => document.getElementById('send-btn').classList.contains('stop')))));
 
   // Sending while a reply is being written: it stops where it is, stays, and goes on with your message.
   const isStop = () => p.evaluate(() => document.getElementById('send-btn').classList.contains('stop'));
@@ -219,17 +214,18 @@ export default async function ({ browser, site, mock, check }) {
   await p.press('#input', 'Enter');
   await p.waitForFunction(() => document.getElementById('notice').textContent.includes('Trying again'));
   await p.click('#send-btn');
-  await p.waitForTimeout(2500);
+  await p.waitForTimeout(2500); // kept: proves no retry happens, so it outlasts the 2 s the retry would wait
   check('Stop during the wait cancels the retry', tries('busy1 then stop') === 1 && !(await p.evaluate(() => document.getElementById('send-btn').classList.contains('stop'))) && (await p.isHidden('#notice')));
   check('both chats are listed', (await p.$$('#chat-list li')).length === 2);
   await p.fill('#search', 'deliberately long');
+  // Kept: both chats may match, so the found list can look like the full one and a poll would pass at once.
   await p.waitForTimeout(400);
   check('search finds chats by message text', (await p.$$('#chat-list li[data-id]')).length >= 1);
   await p.fill('#search', 'zzzz');
-  await p.waitForTimeout(400);
-  check('search shows when nothing matches', (await p.textContent('#chat-list')).includes('No matches'));
+  check('search shows when nothing matches', await until(async () => (await p.textContent('#chat-list')).includes('No matches')));
   await p.fill('#search', '');
-  await p.waitForTimeout(400);
+  // The full list is back before the next steps pick chats from it.
+  await p.waitForFunction(() => !document.getElementById('chat-list').textContent.includes('No matches'));
 
   // Renaming: double-click a title.
   const names = () => p.$$eval('#chat-list .chat-open', (xs) => xs.map((x) => x.textContent));
@@ -254,8 +250,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#theme-picker .model');
   await p.keyboard.type('mono');
   await p.keyboard.press('Enter');
-  await p.waitForTimeout(200);
-  check('theme applies to sidebar, chat and settings', await p.evaluate(() => [...document.querySelectorAll('.themed')].every((n) => n.classList.contains('theme-monokai'))));
+  check('theme applies to sidebar, chat and settings', await until(() => p.evaluate(() => [...document.querySelectorAll('.themed')].every((n) => n.classList.contains('theme-monokai')))));
   await p.click('#close-settings');
   await send(p, 'echo a second message');
   const bars = await p.$$eval('.msg.user .body', (bodies) => bodies.map((b) => getComputedStyle(b).borderRightColor));
@@ -268,6 +263,7 @@ export default async function ({ browser, site, mock, check }) {
     await p.keyboard.type(theme);
     await p.keyboard.press('Enter');
     await p.click('#close-settings');
+    // Kept: the sizes below are measured, and the new theme's fonts and transitions may still be settling.
     await p.waitForTimeout(200);
     const fresh = await p.$eval('#input', (t) => t.getBoundingClientRect().height);
     await p.fill('#input', 'a');
@@ -289,6 +285,7 @@ export default async function ({ browser, site, mock, check }) {
   const open = await spots();
   // The chat takes its new width the moment the sidebar starts to slide, so it doesn't rewrap as it moves.
   const atClick = await p.evaluate(() => { document.getElementById('collapse-btn').click(); return document.getElementById('chat').getBoundingClientRect().width; });
+  // Kept: the slide must be over before measuring; early on, a chat that never took its width would match too.
   await p.waitForTimeout(300);
   const settled = await p.evaluate(() => ({ width: document.getElementById('chat').getBoundingClientRect().width, held: document.getElementById('chat').style.width }));
   check('the chat takes its new width at once while the sidebar slides, then lets go', Math.abs(atClick - settled.width) < 1 && settled.held === '');
@@ -297,6 +294,7 @@ export default async function ({ browser, site, mock, check }) {
     b.click();
     setTimeout(() => { b.click(); done(chat.getBoundingClientRect().width); }, 60);
   }));
+  // Kept: the buttons must be in place once the slide is over, not just at some moment during it.
   await p.waitForTimeout(300);
   check('and clicked again halfway, it takes the width it ends with', Math.abs(twice - settled.width) < 1);
   check('New chat\'s +, the sidebar button and the settings gear stay in the same place when the sidebar closes', (await spots()) === open);
@@ -309,16 +307,16 @@ export default async function ({ browser, site, mock, check }) {
 
   // Phone layout.
   await p.setViewportSize({ width: 390, height: 844 });
-  await p.waitForTimeout(200);
+  await p.waitForSelector('#menu-btn', { state: 'visible' });
   await p.click('#menu-btn');
-  await p.waitForTimeout(300);
-  check('menu button opens the chat list on a phone', await p.evaluate(() => document.getElementById('app').classList.contains('sidebar-open')));
+  check('menu button opens the chat list on a phone', await until(() => p.evaluate(() => document.getElementById('app').classList.contains('sidebar-open'))));
   const isOpen = () => p.evaluate(() => document.getElementById('app').classList.contains('sidebar-open'));
   await p.click('#collapse-btn');
+  // Kept: the wide-window setting must stay as it is, which a poll can't show.
   await p.waitForTimeout(300);
   check('the sidebar\'s own button closes it, and leaves the wide-window setting alone', !(await isOpen()) && await p.evaluate(() => document.getElementById('app').classList.contains('collapsed')));
   await p.click('#menu-btn');
-  await p.waitForTimeout(300);
+  await p.waitForFunction(() => document.getElementById('app').classList.contains('sidebar-open'));
   await p.keyboard.press('Escape');
   check('Escape closes it too', !(await isOpen()));
   check('nothing scrolls sideways on a phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -326,7 +324,11 @@ export default async function ({ browser, site, mock, check }) {
   // Unsent drafts: kept per chat, and for the next new one, through switching chats and reloads.
   await p.setViewportSize({ width: 1280, height: 800 }); // back to a wide window, with the chat list in view
   if (await p.evaluate(() => document.getElementById('app').classList.contains('collapsed'))) await p.click('#collapse-btn');
-  await p.waitForTimeout(200);
+  // The sidebar has finished sliding open, so the chat list can be clicked.
+  await p.waitForFunction(() => {
+    const app = document.getElementById('app');
+    return !app.classList.contains('collapsed') && !app.getAnimations().length;
+  });
   const box = () => p.inputValue('#input');
   const openFirst = async () => { // and wait until it has loaded
     await p.click('#chat-list li:nth-child(1) .chat-open');
@@ -399,7 +401,7 @@ async function onAPhone({ browser, site, mock, check }) {
   check('near the bottom of the screen, a picker opens upward, all of it in view', pop.y >= 0 && pop.y + pop.height <= (await p.locator('#theme-picker .model').boundingBox()).y);
   check('a picker opens without bringing up the keyboard', await p.isVisible('#theme-picker .picker-pop') && !(await p.$eval('#theme-picker .picker-search', (s) => s === document.activeElement)));
   await p.setViewportSize({ width: 390, height: 300 });
-  await p.waitForTimeout(100);
+  await p.waitForTimeout(100); // kept: proves the picker stays open, so it must give it time to close
   check('it stays open when the keyboard changes the height', await p.isVisible('#theme-picker .picker-pop'));
   await p.setViewportSize({ width: 390, height: 560 }); // the keyboard goes away
   const before = await p.textContent('#theme-picker .model');
@@ -407,8 +409,7 @@ async function onAPhone({ browser, site, mock, check }) {
   check('and a theme can be picked', await p.isHidden('#theme-picker .picker-pop') && (await p.textContent('#theme-picker .model')) !== before);
   await p.tap('#theme-picker .model');
   await p.setViewportSize({ width: 600, height: 560 });
-  await p.waitForTimeout(100);
-  check('a picker still closes when the width changes', await p.isHidden('#theme-picker .picker-pop'));
+  check('a picker still closes when the width changes', await until(() => p.isHidden('#theme-picker .picker-pop')));
   await p.tap('#close-settings');
   await p.tap('#attach-btn');
   await p.tap('#attach-btn');
