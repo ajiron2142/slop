@@ -8,28 +8,51 @@ import { dirname } from 'node:path';
 import { startSite, startMock } from './servers.mjs';
 import app from './suites/app.mjs';
 import folder from './suites/folder.mjs';
+import config from './suites/config.mjs';
 import stats from './suites/stats.mjs';
 import speed from './suites/speed.mjs';
-import paste from './suites/paste.mjs';
-import mini from './suites/mini.mjs';
-import viewer from './suites/viewer.mjs';
-import signin from './suites/signin.mjs';
-import config from './suites/config.mjs';
-import titles from './suites/titles.mjs';
-import gitlab from './suites/gitlab.mjs';
-import git from './suites/git.mjs';
-import activity from './suites/activity.mjs';
-import patch from './suites/patch.mjs';
-import flow from './suites/flow.mjs';
-import sandbox from './suites/sandbox.mjs'; // sandbox
 import edit from './suites/edit.mjs'; // edit
+import git from './suites/git.mjs'; // git
+import paste from './suites/paste.mjs'; // paste
+import patch from './suites/patch.mjs'; // patch
+import activity from './suites/activity.mjs'; // activity
+import flow from './suites/flow.mjs'; // flow
+import sandbox from './suites/sandbox.mjs'; // sandbox
+import mini from './suites/mini.mjs'; // mini
+import viewer from './suites/viewer.mjs'; // viewer
+import signin from './suites/signin.mjs'; // sign-in
+import titles from './suites/titles.mjs'; // titles
+import gitlab from './suites/gitlab.mjs'; // gitlab
 import m365 from './suites/m365.mjs'; // m365
-
 import mcp from './suites/mcp.mjs'; // mcp
 import openapi from './suites/openapi.mjs'; // openapi
 import bauhaus3d from './suites/bauhaus3d.mjs'; // bauhaus-3d
 
-const SUITES = { app, edit, folder, git, paste, patch, activity, flow, sandbox, mini, viewer, config, signin, titles, gitlab, m365, mcp, openapi, bauhaus3d, stats, speed }; // mcp, openapi, bauhaus-3d
+// An add-on's suite is tagged like the add-on's other lines, so removing the add-on removes it too.
+const SUITES = {
+  app,
+  edit, // edit
+  folder,
+  git, // git
+  paste, // paste
+  patch, // patch
+  activity, // activity
+  flow, // flow
+  sandbox, // sandbox
+  mini, // mini
+  viewer, // viewer
+  config,
+  signin, // sign-in
+  titles, // titles
+  gitlab, // gitlab
+  m365, // m365
+  mcp, // mcp
+  openapi, // openapi
+  bauhaus3d, // bauhaus-3d
+  stats,
+  speed,
+};
+
 const args = process.argv.slice(2);
 const all = args.includes('--all'); // print every check, not just the failures
 const only = args.filter((a) => a !== '--all'); // e.g. `npm test -- stats` runs one suite
