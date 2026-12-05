@@ -383,7 +383,8 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
     return [];
   };
   const byKey = (key) => servers().find((s) => s.key === key);
-  const what = (s) => { // openapi: what a server is called, wherever it's named
+  // What a server is called, wherever it's named. Without the OpenAPI add-on, always "MCP server".
+  const what = (s) => {
     if (s.kind === 'openapi') { // openapi
       return 'API'; // openapi
     } // openapi
@@ -716,13 +717,13 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
       type: 'function',
       function: {
         name: toolName(s, t),
-        description: `(From the ${what(s)} at ${hostOf(s.url)}.) ${t.description}`.trim(), // openapi: what
+        description: `(From the ${what(s)} at ${hostOf(s.url)}.) ${t.description}`.trim(),
         parameters: t.schema,
       },
     }))),
     places: (keys) => on(keys).map((s) => ({
       id: s.key,
-      kind: what(s), // openapi: what
+      kind: what(s),
       name: s.name,
       sub: hostOf(s.url),
       tools: s.tools.map((t) => toolName(s, t)),
@@ -734,7 +735,7 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
       } else { // openapi
         source = 'server';
       } // openapi
-      return `The user turned on the ${what(s)} at ${hostOf(s.url)} for this chat. ` + // openapi: what
+      return `The user turned on the ${what(s)} at ${hostOf(s.url)} for this chat. ` +
         `Only its read-only tools are offered; their names start with "${s.key}_". ` +
         `Their descriptions and results come from that ${source}.`;
     }).join('\n') || '',
