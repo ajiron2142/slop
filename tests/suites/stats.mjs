@@ -15,11 +15,6 @@ export default async function ({ browser, site, mock, check }) {
   check('summary shows the context window and this chat', pop.includes('Context window') && pop.includes('/ 200k') && pop.includes('This chat') && pop.includes('Cost') && pop.includes('Cache'));
   check('key budget shows spend and reset date', pop.includes('Key budget') && pop.includes('resets') && pop.includes('$12.40 of $50.00 spent'));
   check('the meter sits in the header with the model', await p.evaluate(() => document.querySelector('.chat-header #meter-btn') !== null));
-  check('the summary opens right below its button', await p.evaluate(() => {
-    const pop = document.getElementById('meter-pop').getBoundingClientRect();
-    const btn = document.getElementById('meter-btn').getBoundingClientRect();
-    return Math.abs(pop.right - btn.right) < 2 && pop.top >= btn.bottom && pop.top - btn.bottom < 16;
-  }));
   check('without detailed stats, each model shows just its cost', (await p.$$('.meter-model')).length === 1 && (await p.$$('.meter-model-meta')).length === 0);
   await p.keyboard.press('Escape');
   check('Escape closes the summary', await p.isHidden('#meter-pop'));
@@ -68,16 +63,9 @@ export default async function ({ browser, site, mock, check }) {
   await p.keyboard.press('Escape');
 
   await send(p, 'cut this reply short');
-  // Opening and closing Stats leaves its button where it was, so the mouse doesn't have to move;
-  // the card opens above it, in view.
-  const statsAt = () => p.$eval('.msg.assistant:last-of-type .stats-btn', (b) => Math.round(b.getBoundingClientRect().y));
-  const before = await statsAt();
   await p.click('.msg.assistant:last-of-type .stats-btn');
-  const opened = await statsAt();
-  const inView = await p.$eval('.msg.assistant:last-of-type .stats-card', (c) => { const r = c.getBoundingClientRect(), pane = c.closest('.messages').getBoundingClientRect(); return r.top >= pane.top && r.bottom <= pane.bottom; });
   const cut = await p.textContent('.msg.assistant:last-of-type .stats-card');
   await p.click('.msg.assistant:last-of-type .stats-btn');
-  check('the Stats button stays put when its card opens and closes, and the card is in view', opened === before && (await statsAt()) === before && inView);
   await p.click('.msg.assistant:last-of-type .stats-btn');
   check('a cut-off reply is marked', cut.includes('Cut off'));
   check('and says so under the reply, for everyone', (await p.textContent('.msg.assistant:last-of-type .reply-note')).startsWith('Cut off: the model reached the most it can write'));

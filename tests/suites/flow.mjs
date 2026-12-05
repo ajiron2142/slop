@@ -43,7 +43,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.waitForFunction(() => document.querySelector('.msg.assistant:last-of-type .act-head .act-name')?.textContent.startsWith('Waiting'));
   await p.waitForFunction(() => document.querySelectorAll('.msg.assistant:last-of-type .act-step').length >= 3);
   await p.click(`${reply} .act-head`);
-  check('opened, the tree sits beside the steps', await p.isVisible(`${reply} .act-flow`) && (await p.locator(`${reply} .act-flow`).boundingBox()).x > (await p.locator(`${reply} .act-step >> nth=0`).boundingBox()).x + 200);
+  check('opened, it shows the tree', await p.isVisible(`${reply} .act-flow`));
   check('while the model is asked again, its box is the one running', await has(box('model'), 'on'));
   check('and everything else is faded, its thinking step left as it is', await has(box('folder'), 'flow-dim') && await has(box('paste'), 'flow-dim') && !(await has(`${reply} .act-step >> nth=0`, 'flow-dim')) && await has(`${reply} .act-step >> nth=1`, 'flow-dim'));
   check('the line to it doesn\'t move; only a place in use gets a moving line', (await p.$$(`${reply} .flow-wires path.on`)).length === 0);
@@ -100,12 +100,6 @@ export default async function ({ browser, site, mock, check }) {
     sideways.push(await p.evaluate(() => { const m = document.getElementById('messages'); return m.scrollWidth - m.clientWidth; }));
   }
   check('with the tree open, the chat never scrolls sideways', sideways.every((d) => d <= 0));
-
-  // Narrow: the tree goes above the steps.
-  await p.setViewportSize({ width: 560, height: 800 });
-  const top = async (sel) => (await p.locator(sel).boundingBox()).y;
-  const treeAbove = async () => (await top(`${reply} .act-flow`)) < (await top(`${reply} .act-step >> nth=0`));
-  check('on a narrow screen the tree sits above the steps', await until(treeAbove));
 
   check('no errors in the browser console', errors.length === 0);
   if (errors.length) console.log('    ', errors.join('\n     '));

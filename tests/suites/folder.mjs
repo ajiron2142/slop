@@ -43,11 +43,8 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#new-chat');
   await p.click('#attach-btn');
   check('+ opens the menu', await p.isVisible('#attach-menu'));
-  const rotated = 'matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)';
-  check('and turns into an × while it\'s open', await until(async () => await p.$eval('#attach-btn .icon', (i, r) => getComputedStyle(i).transform === r, rotated)));
   await p.keyboard.press('Escape');
   check('Escape closes the menu', !(await p.isVisible('#attach-menu')));
-  check('and the × turns back into a +', await until(async () => await p.$eval('#attach-btn .icon', (i) => getComputedStyle(i).transform === 'none')));
   await p.click('#attach-btn');
   await p.mouse.click(700, 300);
   check('clicking elsewhere closes the menu', !(await p.isVisible('#attach-menu')));

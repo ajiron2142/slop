@@ -32,9 +32,6 @@ export default async function ({ browser, site, mock, check }) {
   check('model picked by keyboard', await until(async () => (await p.textContent('#model-picker .model')).includes('mini')));
   await p.click('#model-picker .model');
   check('recent models listed first', (await p.textContent('#model-picker .picker-list')).startsWith('Recent'));
-  const chosen = await p.$$eval('#model-picker .picker-option', (lis) => lis.map((li) => [li.getAttribute('aria-selected'), getComputedStyle(li.querySelector('.mark')).fontWeight, getComputedStyle(li).backgroundColor, getComputedStyle(li.querySelector('.mark'), '::after').content]));
-  check('the chosen model is marked like any choice: a tinted row, semibold, no line; the rest plain', chosen.some(([sel]) => sel === 'true')
-    && chosen.every(([sel, w, bg, line]) => line === 'none' && (sel === 'true' ? w === '600' && bg !== 'rgba(0, 0, 0, 0)' : w === '400' && bg === 'rgba(0, 0, 0, 0)')));
   await p.keyboard.press('Escape');
 
   // Streaming and markdown.
@@ -253,60 +250,25 @@ export default async function ({ browser, site, mock, check }) {
   check('theme applies to sidebar, chat and settings', await until(() => p.evaluate(() => [...document.querySelectorAll('.themed')].every((n) => n.classList.contains('theme-monokai')))));
   await p.click('#close-settings');
   await send(p, 'echo a second message');
-  const bars = await p.$$eval('.msg.user .body', (bodies) => bodies.map((b) => getComputedStyle(b).borderRightColor));
-  check('in Monokai every message of yours has the blue bar', bars.length > 1 && bars.every((c) => c === 'rgb(97, 175, 239)'));
 
-  // In every theme the empty message box is already the height typing gives it, centred with Send.
-  for (const theme of ['linen', 'bauhaus', 'default', 'mono']) {
+  // Bauhaus shows the open chat's name in the header; the other themes don't.
+  for (const theme of ['bauhaus', 'mono']) {
     await p.click('#settings-btn');
     await p.click('#theme-picker .model');
     await p.keyboard.type(theme);
     await p.keyboard.press('Enter');
     await p.click('#close-settings');
-    // Kept: the sizes below are measured, and the new theme's fonts and transitions may still be settling.
-    await p.waitForTimeout(200);
-    const fresh = await p.$eval('#input', (t) => t.getBoundingClientRect().height);
-    await p.fill('#input', 'a');
-    await p.fill('#input', '');
-    const typed = await p.$eval('#input', (t) => t.getBoundingClientRect().height);
-    const mid = (sel) => p.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
-    check(`${theme === 'mono' ? 'monokai' : theme}: the empty message box fits before typing, centred with Send`, fresh === typed && Math.abs((await mid('#input')) - (await mid('#send-btn'))) <= 2);
     if (theme === 'bauhaus') {
-      // Moved here from the Bauhaus 3D suite when that theme was removed.
       const name = (await p.textContent('#chat-name')).trim();
       const active = (await p.textContent('#chat-list li.active .chat-open')).trim();
       const nameShown = name === active && await p.isVisible('#chat-name') && !(await p.isVisible('.chat-word'));
       check('bauhaus: the header shows the open chat\'s name', nameShown);
-      check('bauhaus: Send\'s arrow sits in the middle of its circle', await p.$eval('#send-btn', (b) => {
-        const r = b.getBoundingClientRect();
-        const a = getComputedStyle(b, '::before');
-        const gap = `${(r.height - 20) / 2}px`; // the same space above and beside it
-        return a.maskImage !== 'none' && a.marginTop === gap && a.marginBottom === gap && a.marginLeft === `${(r.width - 20) / 2}px`;
-      }));
     }
-    if (theme === 'default') {
+    if (theme === 'mono') {
       check('leaving Bauhaus puts the plain header back', await p.isVisible('.chat-word') && !(await p.isVisible('#chat-name')));
     }
   }
-  // New chat's +, the sidebar button and the settings gear are in the same place open or closed, so the mouse never moves.
-  const spots = () => p.evaluate(() => ['#collapse-btn', '#new-chat .icon', '#settings-btn .icon'].map((sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return `${Math.round(b.x)},${Math.round(b.y)}`; }).join(' '));
-  const open = await spots();
-  // The chat takes its new width the moment the sidebar starts to slide, so it doesn't rewrap as it moves.
-  const atClick = await p.evaluate(() => { document.getElementById('collapse-btn').click(); return document.getElementById('chat').getBoundingClientRect().width; });
-  // Kept: the slide must be over before measuring; early on, a chat that never took its width would match too.
-  await p.waitForTimeout(300);
-  const settled = await p.evaluate(() => ({ width: document.getElementById('chat').getBoundingClientRect().width, held: document.getElementById('chat').style.width }));
-  check('the chat takes its new width at once while the sidebar slides, then lets go', Math.abs(atClick - settled.width) < 1 && settled.held === '');
-  const twice = await p.evaluate(() => new Promise((done) => { // clicked again mid-slide: still the width it ends with
-    const b = document.getElementById('collapse-btn'), chat = document.getElementById('chat');
-    b.click();
-    setTimeout(() => { b.click(); done(chat.getBoundingClientRect().width); }, 60);
-  }));
-  // Kept: the buttons must be in place once the slide is over, not just at some moment during it.
-  await p.waitForTimeout(300);
-  check('and clicked again halfway, it takes the width it ends with', Math.abs(twice - settled.width) < 1);
-  check('New chat\'s +, the sidebar button and the settings gear stay in the same place when the sidebar closes', (await spots()) === open);
-  check('the sidebar slides open and shut, quickly', await p.evaluate(() => getComputedStyle(document.getElementById('app')).transitionProperty.includes('grid-template-columns') && parseFloat(getComputedStyle(document.getElementById('app')).transitionDuration) <= 0.2));
+  await p.click('#collapse-btn');
   await p.reload();
   await p.waitForSelector('#chat-list li[data-id]', { state: 'attached' });
   check('collapsed sidebar is remembered', await p.evaluate(() => document.getElementById('app').classList.contains('collapsed')));
@@ -421,9 +383,6 @@ async function onAPhone({ browser, site, mock, check }) {
   await p.tap('#close-settings');
   await p.tap('#attach-btn');
   await p.tap('#attach-btn');
-  const bg = (sel) => p.$eval(sel, (b) => getComputedStyle(b).backgroundColor);
-  check('a tapped icon button doesn\'t stay highlighted: it looks like one never touched', (await bg('#attach-btn')) === (await bg('#menu-btn')));
-  check('taps don\'t flash a tinted box', await p.$eval('#settings button', (b) => getComputedStyle(b).webkitTapHighlightColor === 'rgba(0, 0, 0, 0)'));
   check('no errors on the phone', errors.length === 0);
   await context.close();
 

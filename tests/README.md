@@ -1,6 +1,6 @@
 # Tests
 
-Browser tests for the whole app: about 610 checks covering chatting, markdown and code blocks, attachments, the model picker, chats and search, themes, folder access, git, patches, smart paste, the image viewer, config.json defaults, sign-in (against a fake identity provider), chat titles, GitLab (against a fake GitLab), Microsoft 365, MCP servers and OpenAPI tools, the usage meter and stats, the speed work, editing a sent message, and adding to a reply while it's written. They run against a fake LiteLLM, so no real server or API key is needed, and take about two minutes.
+Browser tests for the whole app: about 590 checks covering chatting, markdown and code blocks, attachments, the model picker, chats and search, themes, folder access, git, patches, smart paste, the image viewer, config.json defaults, sign-in (against a fake identity provider), chat titles, GitLab (against a fake GitLab), Microsoft 365, MCP servers and OpenAPI tools, the usage meter and stats, the speed work, editing a sent message, and adding to a reply while it's written. They run against a fake LiteLLM, so no real server or API key is needed, and take about two minutes.
 
 Nothing here is part of the deployed app: the Dockerfile only copies the app's own files.
 
