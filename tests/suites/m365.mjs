@@ -4,7 +4,7 @@
 // they read, Microsoft's errors, and refusing a token that could do more than read. Runs against a
 // fake Microsoft 365 answered inside the browser (fakeMicrosoft).
 import { fakeMicrosoft } from '../servers.mjs';
-import { openApp, send, idle, stepsLine } from '../helpers.mjs';
+import { openApp, send, idle, stepsLine, until } from '../helpers.mjs';
 
 const TENANT = 'contoso.onmicrosoft.com';
 const CLIENT = '1b2c3d4e-0000-4a5b-8c9d-0123456789ab';
@@ -159,7 +159,7 @@ export default async function ({ browser, site, mock, check }) {
   // Stop ends a search that never answers.
   await p.fill('#input', 'm365 hang');
   await p.press('#input', 'Enter');
-  for (let i = 0; i < 100 && !ms.hold.length; i++) await p.waitForTimeout(50);
+  await until(() => ms.hold.length, 5000); // the search has reached the fake Microsoft and hangs there
   await p.click('#send-btn');
   await idle(p);
   check('Stop ends a Microsoft 365 request that never answers', ms.hold.length === 1 && !(await p.evaluate(() => document.getElementById('send-btn').classList.contains('stop'))));
