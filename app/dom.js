@@ -24,7 +24,10 @@ export function onWidthChange(fn, view = window) {
 export function onClickOutside(inside, close) {
   const nodes = [].concat(inside);
   const doc = nodes[0].ownerDocument;
-  const down = (e) => { if (!nodes.some((n) => n.contains(e.target))) close(); };
+  // Named so the function returned below can remove it.
+  const down = (e) => {
+    if (!nodes.some((n) => n.contains(e.target))) close();
+  };
   doc.addEventListener('pointerdown', down);
   return () => doc.removeEventListener('pointerdown', down);
 }
