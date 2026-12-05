@@ -22,7 +22,7 @@ import { miniSupported, createMini } from './mini/mini.js'; // mini
 import { createViewer } from './viewer/viewer.js'; // viewer
 import { createAuth, renderSignIn } from './oidc.js'; // sign-in
 import { autoTitle } from './titles/titles.js'; // titles
-import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab.js'; // gitlab
+import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab/gitlab.js'; // gitlab
 import { createM365, isM365Tool } from './m365.js'; // m365
 import { createMcp } from './mcp.js'; // mcp
 import { createActivity } from './activity/activity.js'; // activity

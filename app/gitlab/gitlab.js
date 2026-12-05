@@ -11,15 +11,14 @@
 // request, then the tool says it didn't answer. Settings (address and Application ID) are stored with
 // the other settings; the token lives in this tab only, like sign-in's.
 //
-// To remove it: delete this file, styles/components/gitlab.css and tests/suites/gitlab.mjs, their
-// lines in index.html and tests/run.mjs (including the "gitlab" menu item and the Settings slot),
-// and the lines marked "gitlab" in main.js and composer.js.
+// To remove it: delete app/gitlab/ and tests/suites/gitlab.mjs, and every line tagged "gitlab" (main.js,
+// components/composer.js, index.html with its menu item and Settings slot, tests/run.mjs).
 
-import { el } from './dom.js';
-import { createAuth } from './oidc.js';
-import { defaultNoteFor } from './components/default-note.js'; // config defaults
-import { globTest } from './folder.js';
-import { MAX_LINES, MAX_CHARS, splitLines, numberedRange, headAndTail } from './lines.js';
+import { el } from '../dom.js';
+import { createAuth } from '../oidc.js';
+import { defaultNoteFor } from '../components/default-note.js'; // config defaults
+import { globTest } from '../folder.js';
+import { MAX_LINES, MAX_CHARS, splitLines, numberedRange, headAndTail } from '../lines.js';
 
 const ALLOWED = ['openid', 'profile', 'email', 'read_user', 'read_api', 'read_repository'];
 const SCOPE = 'openid read_api';
