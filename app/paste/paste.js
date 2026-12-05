@@ -9,19 +9,33 @@
 import { queryRegex, splitLines, excerpt, numberedRange } from '../lines.js';
 
 const BIG_LINES = 500;
-const BIG_CHARS = 40_000; // ~10k tokens; also catches huge single-line pastes
+// ~10k tokens; also catches huge single-line pastes.
+const BIG_CHARS = 40_000;
 const MAX_PASTE = 50 * 1024 * 1024;
 const MAX_MATCHES = 100;
-const PREVIEW = 10; // lines shown from each end
+// Lines shown from each end.
+const PREVIEW = 10;
 
-const pastes = new Map(); // id -> lines; in memory only
+// id -> lines, in memory only.
+const pastes = new Map();
 
 export function isBigPaste(text) {
   if (text.length > BIG_CHARS) return true;
   let lines = 1;
-  for (let i = text.indexOf('\n'); i !== -1 && lines <= BIG_LINES; i = text.indexOf('\n', i + 1)) lines++;
+  for (let i = text.indexOf('\n'); i !== -1 && lines <= BIG_LINES; i = text.indexOf('\n', i + 1)) {
+    lines++;
+  }
   return lines > BIG_LINES;
 }
+
+// 640, 1.2k, 18.4k: short enough for a chip.
+const shortCount = (n) => {
+  if (n < 1000) {
+    return String(n);
+  } else {
+    return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  }
+};
 
 // The attachment for the message box. Its text lives in `pastes`, never on the attachment.
 export function createPaste(text) {
@@ -32,9 +46,6 @@ export function createPaste(text) {
   return { kind: 'paste', id, lines: lines.length, name: `${shortCount(lines.length)} lines` };
 }
 
-// 640, 1.2k, 18.4k: short enough for a chip.
-const shortCount = (n) => (n < 1000 ? String(n) : `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`);
-
 // What the model sees in place of the paste.
 export function pasteNote(file) {
   const lines = pastes.get(file.id);
@@ -43,17 +54,31 @@ export function pasteNote(file) {
   }
   const cut = (l) => l.slice(0, 300);
   const head = lines.slice(0, PREVIEW).map(cut).join('\n');
-  const tail = lines.length > PREVIEW * 2 ? lines.slice(-PREVIEW).map(cut).join('\n') : '';
+  let tail = '';
+  if (lines.length > PREVIEW * 2) {
+    tail = lines.slice(-PREVIEW).map(cut).join('\n');
+  }
+  let lastLines = '';
+  if (tail) {
+    lastLines = `--- last lines ---\n${tail}\n`;
+  }
   return `<pasted id="${file.id}" lines="${lines.length}">\n` +
     `The user pasted ${lines.length} lines. They are not in this message: use search_paste and read_paste with id "${file.id}" to look at them.\n` +
-    `--- first lines ---\n${head}\n${tail ? `--- last lines ---\n${tail}\n` : ''}</pasted>`;
+    `--- first lines ---\n${head}\n${lastLines}</pasted>`;
 }
 
 // A paste's whole text, or null once it's gone (after a reload).
-export const pasteText = (id) => (pastes.has(id) ? pastes.get(id).join('\n') : null);
+export const pasteText = (id) => {
+  if (pastes.has(id)) {
+    return pastes.get(id).join('\n');
+  } else {
+    return null;
+  }
+};
 
 // Whether a chat has a paste the model can still look at (the tools are only sent then).
-export const hasPastes = (messages) => messages.some((m) => m.files?.some((f) => f.kind === 'paste' && pastes.has(f.id)));
+export const hasPastes = (messages) =>
+  messages.some((m) => m.files?.some((f) => f.kind === 'paste' && pastes.has(f.id)));
 
 const str = (description) => ({ type: 'string', description });
 export const PASTE_TOOLS = [
@@ -64,7 +89,11 @@ export const PASTE_TOOLS = [
       description: 'Search text the user pasted, like grep. Returns matching lines with line numbers. Case-insensitive unless the query has capitals.',
       parameters: {
         type: 'object',
-        properties: { id: str('The paste id.'), query: str('Text to find, or a regular expression when regex is true.'), regex: { type: 'boolean', description: 'Treat query as a JavaScript regular expression.' } },
+        properties: {
+          id: str('The paste id.'),
+          query: str('Text to find, or a regular expression when regex is true.'),
+          regex: { type: 'boolean', description: 'Treat query as a JavaScript regular expression.' },
+        },
         required: ['id', 'query'],
       },
     },
@@ -76,7 +105,11 @@ export const PASTE_TOOLS = [
       description: 'Read lines of text the user pasted, up to 1000 at a time.',
       parameters: {
         type: 'object',
-        properties: { id: str('The paste id.'), start_line: { type: 'integer', description: 'First line (from 1).' }, end_line: { type: 'integer', description: 'Last line.' } },
+        properties: {
+          id: str('The paste id.'),
+          start_line: { type: 'integer', description: 'First line (from 1).' },
+          end_line: { type: 'integer', description: 'Last line.' },
+        },
         required: ['id'],
       },
     },
@@ -89,7 +122,8 @@ export const isPasteTool = (name) => name === 'search_paste' || name === 'read_p
 export function runPasteTool(name, argsJson, messages) {
   try {
     const args = JSON.parse(argsJson || '{}');
-    const mine = messages.some((m) => m.files?.some((f) => f.kind === 'paste' && f.id === String(args.id)));
+    const mine = messages.some((m) =>
+      m.files?.some((f) => f.kind === 'paste' && f.id === String(args.id)));
     const lines = mine && pastes.get(String(args.id));
     if (!lines) throw new Error('no paste with that id in this chat; it may have been lost on a reload');
     if (name === 'read_paste') {
@@ -106,7 +140,10 @@ export function runPasteTool(name, argsJson, messages) {
     }
     const label = `Searched paste for "${args.query}"`;
     if (!total) return { label, result: `No matches in ${lines.length} lines.` };
-    const more = total > out.length ? ` (showing the first ${out.length}; narrow the search or read around them)` : '';
+    let more = '';
+    if (total > out.length) {
+      more = ` (showing the first ${out.length}; narrow the search or read around them)`;
+    }
     return { label, result: `${total} matching lines${more}\n${out.join('\n')}` };
   } catch (e) {
     return { label: "Couldn't search the paste", result: `Error: ${e.message}` };
