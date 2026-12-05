@@ -12,7 +12,10 @@ const COPY_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rec
 export function svgUrl(svg) {
   const bytes = new TextEncoder().encode(svg);
   let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  // In chunks: spreading a whole large picture into one fromCharCode call would overflow the stack.
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
   return `data:image/svg+xml;base64,${btoa(bin)}`;
 }
 
@@ -20,7 +23,11 @@ export function svgUrl(svg) {
 export async function drawOnWhite(src, view = window) {
   const pic = new view.Image();
   pic.src = src;
-  try { await pic.decode(); } catch { return null; }
+  try {
+    await pic.decode();
+  } catch {
+    return null;
+  }
   const w = pic.naturalWidth || 300;
   const h = pic.naturalHeight || 150;
   const canvas = view.document.createElement('canvas');
@@ -35,19 +42,25 @@ export async function drawOnWhite(src, view = window) {
 
 // The card for one SVG, already checked to be a picture. Its title is the SVG's own <title>, else "Picture n".
 export function pictureCard(svg, n) {
-  const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement; // inert: nothing in it runs
+  // Inert: nothing parsed this way runs.
+  const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
   const title = root.querySelector(':scope > title')?.textContent.replace(/\s+/g, ' ').trim() || `Picture ${n}`;
+
+  // ---- the image and its source ----
 
   const img = el('img');
   img.src = svgUrl(svg);
   img.alt = title;
-  if (!root.hasAttribute('width')) img.classList.add('fill'); // only a viewBox: as wide as the reply
+  // Only a viewBox: as wide as the reply.
+  if (!root.hasAttribute('width')) img.classList.add('fill');
   const paper = el('div', 'picture-paper');
   paper.append(img);
   const code = el('code', 'language-svg', svg);
   const source = el('pre', 'picture-source');
   source.append(code);
   source.hidden = true;
+
+  // ---- the tabs ----
 
   const tabs = el('div', 'picture-tabs');
   tabs.setAttribute('role', 'tablist');
@@ -67,6 +80,8 @@ export function pictureCard(svg, n) {
   };
   tabs.append(tab('Image', paper), tab('SVG', source));
 
+  // ---- copy ----
+
   const copy = el('button', 'picture-copy');
   copy.type = 'button';
   copy.innerHTML = COPY_ICON;
@@ -75,8 +90,9 @@ export function pictureCard(svg, n) {
   copy.addEventListener('click', async () => {
     const view = copy.ownerDocument.defaultView;
     try {
-      if (!source.hidden) await view.navigator.clipboard.writeText(svg);
-      else {
+      if (!source.hidden) {
+        await view.navigator.clipboard.writeText(svg);
+      } else {
         const drawn = await drawOnWhite(img.src, view);
         if (!drawn) throw new Error('not drawn');
         const png = await new Promise((resolve) => drawn.canvas.toBlob(resolve, 'image/png'));
@@ -86,7 +102,9 @@ export function pictureCard(svg, n) {
     } catch {
       label.textContent = 'Copy failed';
     }
-    setTimeout(() => { label.textContent = 'Copy'; }, 1200);
+    setTimeout(() => {
+      label.textContent = 'Copy';
+    }, 1200);
   });
 
   const head = el('div', 'picture-head');
