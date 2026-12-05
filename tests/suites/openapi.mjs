@@ -43,9 +43,17 @@ export async function startApi() {
     const json = (status, body) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
     if (zone === 'auth' && !cookie) return json(401, { error: 'sign in' });
     const p = url.pathname.replace(/^\/(open|auth|nocors)/, '');
-    if (p === '/spec.json') return json(200, zone === 'auth'
-      ? { openapi: '3.1.0', info: { title: 'Signed-in API' }, servers: [{ url: '/auth/api' }], paths: { '/me': { get: { operationId: 'getMe' } } } }
-      : thingsSpec(`/${zone}/api`));
+    if (p === '/spec.json') {
+      if (zone === 'auth') {
+        return json(200, {
+          openapi: '3.1.0',
+          info: { title: 'Signed-in API' },
+          servers: [{ url: '/auth/api' }],
+          paths: { '/me': { get: { operationId: 'getMe' } } },
+        });
+      }
+      return json(200, thingsSpec(`/${zone}/api`));
+    }
     if (p === '/swagger.json') return json(200, { swagger: '2.0', info: { title: 'Old Things' }, host: api.host, basePath: '/open/v1', schemes: ['http'], paths: { '/things': { get: { operationId: 'oldThings', parameters: [{ name: 'q', in: 'query', type: 'string' }] }, delete: {} } } });
     if (p === '/spec.yaml') return res.writeHead(200, { 'Content-Type': 'application/yaml' }).end('openapi: 3.0.0\n');
     if (p === '/hello.json') return json(200, { hello: 'world' });

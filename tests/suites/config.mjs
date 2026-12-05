@@ -8,7 +8,11 @@ const saved = (p) => p.evaluate(() => new Promise((res) => {
   const r = indexedDB.open('keyval-store');
   r.onsuccess = () => { const q = r.result.transaction('keyval').objectStore('keyval').get('settings'); q.onsuccess = () => res(q.result ?? {}); };
 }));
-const noteText = (p, sel) => p.$eval(sel, (input) => { const n = input.parentElement.querySelector('.default-note'); return n && !n.hidden ? n.textContent : ''; });
+const noteText = (p, sel) => p.$eval(sel, (input) => {
+  const n = input.parentElement.querySelector('.default-note');
+  if (n && !n.hidden) return n.textContent;
+  return '';
+});
 
 export default async function ({ browser, site, mock, check }) {
   // Without config.json: no notes anywhere.

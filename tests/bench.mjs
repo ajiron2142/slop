@@ -18,7 +18,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function slowProxy(page) {
   await page.route(`${mock.url}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
-    const ms = DELAY[path] ?? (path === '/v1/chat/completions' ? 120 : 0); // time to first byte
+    let fallback = 0;
+    if (path === '/v1/chat/completions') fallback = 120;
+    const ms = DELAY[path] ?? fallback; // time to first byte
     if (ms) await wait(ms);
     await route.continue();
   });
@@ -117,7 +119,13 @@ const out = {};
     const t = await p.evaluate(() => new Promise((resolve) => {
       const t0 = performance.now();
       document.querySelector('#chat-list li[data-id="long-chat"] .chat-open').click();
-      const check = () => (document.querySelectorAll('#messages .msg').length === 120 ? requestAnimationFrame(() => resolve(Math.round(performance.now() - t0))) : requestAnimationFrame(check));
+      const check = () => {
+        if (document.querySelectorAll('#messages .msg').length === 120) {
+          requestAnimationFrame(() => resolve(Math.round(performance.now() - t0)));
+        } else {
+          requestAnimationFrame(check);
+        }
+      };
       check();
     }));
     times.push(t);
@@ -157,12 +165,18 @@ const out = {};
       const dir = await root.getDirectoryHandle(`pkg${d}`, { create: true });
       for (let f = 0; f < 15; f++) {
         const w = await (await dir.getFileHandle(`file${f}.js`, { create: true })).createWritable();
-        await w.write(`// file ${d}/${f}\n${'const x = 1;\n'.repeat(40)}${d === 150 && f === 7 ? 'const needle = 1;\n' : ''}`);
+        let needle = '';
+        if (d === 150 && f === 7) needle = 'const needle = 1;\n';
+        await w.write(`// file ${d}/${f}\n${'const x = 1;\n'.repeat(40)}${needle}`);
         await w.close();
       }
     }
     const { runTool } = await import('./app/folder.js');
-    const time = async (name, args) => { const t0 = performance.now(); await runTool(root, name, JSON.stringify(args)); return Math.round(performance.now() - t0); };
+    const time = async (name, args) => {
+      const t0 = performance.now();
+      await runTool(root, name, JSON.stringify(args));
+      return Math.round(performance.now() - t0);
+    };
     return {
       'folder: list 3,000 files (ms)': await time('list_files', { path: 'big', pattern: '*.js' }),
       'folder: first search of 3,000 files (ms)': await time('search_files', { path: 'big', query: 'needle' }),

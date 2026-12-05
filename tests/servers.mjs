@@ -15,7 +15,8 @@ const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1'
 export async function startSite(root) {
   const server = http.createServer(async (req, res) => {
     const path = normalize(join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname)));
-    const file = path.endsWith(sep) ? join(path, 'index.html') : path;
+    let file = path;
+    if (path.endsWith(sep)) file = join(path, 'index.html');
     if (!file.startsWith(root)) return res.writeHead(403).end();
     try {
       const body = await readFile(file);
@@ -162,14 +163,30 @@ deleted file mode 100644
 
 // A message as it was before its cache mark: the mark left out (on the message, or on a part), and
 // text that was put in a one-part list to carry it read as plain text again.
-function unmarked({ cache_control, ...m }) {
+function unmarked(message) {
+  const m = { ...message };
+  delete m.cache_control;
   if (!Array.isArray(m.content)) return m;
-  const parts = m.content.map(({ cache_control, ...part }) => part);
-  return { ...m, content: parts.length === 1 && parts[0].type === 'text' ? parts[0].text : parts };
+  const parts = m.content.map((part) => {
+    const copy = { ...part };
+    delete copy.cache_control;
+    return copy;
+  });
+  if (parts.length === 1 && parts[0].type === 'text') return { ...m, content: parts[0].text };
+  return { ...m, content: parts };
 }
 // Where a message carries its cache mark, as LiteLLM reads it: on the message itself (LiteLLM puts it
 // on the block it becomes, for a tool result Anthropic's tool_result), or on a part of its content.
-const markOf = (m) => (m.cache_control ? 'message' : Array.isArray(m.content) && m.content.some((part) => part.cache_control) ? 'part' : null);
+const markOf = (m) => {
+  if (m.cache_control) return 'message';
+  if (Array.isArray(m.content) && m.content.some((part) => part.cache_control)) return 'part';
+  return null;
+};
+// How a canned round ends: with its answer, or with tool calls for the app to run first.
+function finishReason(done) {
+  if (done) return 'stop';
+  return 'tool_calls';
+}
 
 export async function startMock() {
   const requests = []; // every chat request received, newest last
@@ -179,8 +196,22 @@ export async function startMock() {
   const sse = (res, data) => res.write(`data: ${JSON.stringify(data)}\n\n`);
   const usage = (body, text) => {
     const huge = String(body.messages.at(-1).content).startsWith('huge');
-    const prompt = huge ? 40000 : Math.ceil(JSON.stringify(body.messages).length / 4);
-    return { choices: [], usage: { prompt_tokens: prompt, completion_tokens: Math.ceil(text.length / 4), prompt_tokens_details: { cached_tokens: body.messages.length > 2 ? Math.floor(prompt / 2) : 0 } } };
+    let prompt;
+    if (huge) {
+      prompt = 40000;
+    } else {
+      prompt = Math.ceil(JSON.stringify(body.messages).length / 4);
+    }
+    let cached = 0;
+    if (body.messages.length > 2) cached = Math.floor(prompt / 2);
+    return {
+      choices: [],
+      usage: {
+        prompt_tokens: prompt,
+        completion_tokens: Math.ceil(text.length / 4),
+        prompt_tokens_details: { cached_tokens: cached },
+      },
+    };
   };
 
   const server = http.createServer((req, res) => {
@@ -189,17 +220,38 @@ export async function startMock() {
     if (req.method === 'OPTIONS') return res.end();
     auths.push(req.headers.authorization);
     if (rejected.has(req.headers.authorization?.slice(7))) return res.writeHead(401, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: 'token expired' } }));
-    if (req.url === '/v1/models') return res.end(JSON.stringify({ data: Array.from({ length: 40 }, (_, i) => ({ id: MODELS[i % 8] + (i >= 8 ? `-v${Math.floor(i / 8)}` : '') })) }));
+    if (req.url === '/v1/models') {
+      const data = Array.from({ length: 40 }, (_, i) => {
+        let version = '';
+        if (i >= 8) version = `-v${Math.floor(i / 8)}`;
+        return { id: MODELS[i % 8] + version };
+      });
+      return res.end(JSON.stringify({ data }));
+    }
     // Like the deployments where only the v2 endpoint has the data.
     if (req.url.split('?')[0] === '/v2/model/info') {
-      const q = new URL(req.url, 'http://x').searchParams, page = Number(q.get('page') ?? 1), size = Number(q.get('size') ?? INFO_PAGE);
-      return res.end(JSON.stringify({ data: INFO.slice((page - 1) * size, page * size), total_count: INFO.length, current_page: page, size, total_pages: Math.ceil(INFO.length / size) }));
+      const q = new URL(req.url, 'http://x').searchParams;
+      const page = Number(q.get('page') ?? 1);
+      const size = Number(q.get('size') ?? INFO_PAGE);
+      return res.end(JSON.stringify({
+        data: INFO.slice((page - 1) * size, page * size),
+        total_count: INFO.length,
+        current_page: page,
+        size,
+        total_pages: Math.ceil(INFO.length / size),
+      }));
     }
     if (req.url === '/model/info') return res.end(JSON.stringify({ data: [] }));
     // A key with a $50 monthly budget, $12.40 spent.
     if (req.url === '/key/info') {
       const day = 86400000;
-      return res.end(JSON.stringify({ info: { spend: 12.4, max_budget: 50, budget_reset_at: new Date(Date.now() + 20 * day).toISOString() } }));
+      return res.end(JSON.stringify({
+        info: {
+          spend: 12.4,
+          max_budget: 50,
+          budget_reset_at: new Date(Date.now() + 20 * day).toISOString(),
+        },
+      }));
     }
     if (req.url !== '/v1/chat/completions') return res.writeHead(404).end();
 
@@ -209,15 +261,23 @@ export async function startMock() {
       const body = JSON.parse(raw);
       // Cache marks, as LiteLLM takes them: which messages carry one, and where, is kept for the
       // checks, then every message is read as if it had none.
-      const marked = body.messages.flatMap((m, i) => (markOf(m) ? [i] : []));
-      const markedAs = body.messages.map((m) => markOf(m) && `${m.role}:${markOf(m)}:${typeof m.content === 'string' ? 'text' : 'parts'}`).filter(Boolean);
+      const marked = body.messages.flatMap((m, i) => {
+        if (markOf(m)) return [i];
+        return [];
+      });
+      const markedAs = body.messages.map((m) => {
+        let shape = 'parts';
+        if (typeof m.content === 'string') shape = 'text';
+        return markOf(m) && `${m.role}:${markOf(m)}:${shape}`;
+      }).filter(Boolean);
       body.messages = body.messages.map(unmarked);
       // A chat-title request: "Mock chat title", or an error / an answer too long to use, on request.
       if (String(body.messages[0]?.content).startsWith('Write a title')) {
         const about = body.messages[1].content;
         titles.push({ about, maxTokens: body.max_tokens });
         if (about.includes('notitle')) return res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: 'no' } }));
-        const answer = about.includes('longtitle') ? 'Here is a title for you: a very long one that keeps going on' : '"Mock chat title."';
+        let answer = '"Mock chat title."';
+        if (about.includes('longtitle')) answer = 'Here is a title for you: a very long one that keeps going on';
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
         sse(res, { choices: [{ delta: { content: answer } }] });
         sse(res, { choices: [{ delta: {}, finish_reason: 'stop' }] });
@@ -225,8 +285,11 @@ export async function startMock() {
         return res.end('data: [DONE]\n\n');
       }
       const last = body.messages.filter((m) => m.role === 'user').at(-1);
-      const parts = Array.isArray(last.content) ? last.content : [{ type: 'text', text: last.content }];
+      let parts = [{ type: 'text', text: last.content }];
+      if (Array.isArray(last.content)) parts = last.content;
       const text = parts.find((p) => p.type === 'text')?.text ?? ''; // an image sent on its own has no text part
+      let system = '';
+      if (body.messages[0].role === 'system') system = body.messages[0].content;
       requests.push({
         model: body.model,
         text,
@@ -239,7 +302,7 @@ export async function startMock() {
         marked, // which messages carried a cache mark, by index
         markedAs, // and how: "role:message|part:text|parts", in order
         roles: body.messages.map((m) => m.role),
-        system: body.messages[0].role === 'system' ? body.messages[0].content : '',
+        system,
         images: parts.filter((p) => p.type === 'image_url').length,
         emptyText: parts.some((p) => p.type === 'text' && !p.text),
         hasFile: parts.some((p) => p.type === 'text' && p.text.includes('<file name=')),
@@ -281,14 +344,21 @@ export async function startMock() {
         const results = body.messages.filter((m) => m.role === 'tool');
         if (!results.length) sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: 'r1', type: 'function', function: { name, arguments: args || '{}' } }] } }] });
         else sse(res, { choices: [{ delta: { content: `GOT[${results[0].content}]` } }] });
-        sse(res, { choices: [{ delta: {}, finish_reason: results.length ? 'stop' : 'tool_calls' }] });
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length > 0) }] });
         return res.end('data: [DONE]\n\n');
       }
       if (body.tools && text.startsWith('notools')) {
         return res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: 'litellm.UnsupportedParamsError: tools is not supported' } }));
       }
       // Like strict providers: a request carrying a tool call with broken JSON arguments is refused.
-      const broken = body.messages.flatMap((m) => m.tool_calls ?? []).find((c) => { try { JSON.parse(c.function.arguments); return false; } catch { return true; } });
+      const broken = body.messages.flatMap((m) => m.tool_calls ?? []).find((c) => {
+        try {
+          JSON.parse(c.function.arguments);
+          return false;
+        } catch {
+          return true;
+        }
+      });
       if (broken) { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'Unterminated string starting at: line 1' } })); }
       // "pastefail …": the second request fails, after a first round that searched the paste.
       if (body.tools && text.startsWith('pastefail') && body.messages.slice(body.messages.findLastIndex((m) => m.role === 'user')).some((m) => m.role === 'tool')) {
@@ -305,7 +375,7 @@ export async function startMock() {
         const answer = body.tool_choice === 'none';
         if (answer) sse(res, { choices: [{ delta: { content: `ANSWERED after ${results.length} results` } }] });
         else sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: `l${results.length}`, type: 'function', function: { name: 'search_paste', arguments: JSON.stringify({ id, query: 'ERROR' }) } }] } }] });
-        sse(res, { choices: [{ delta: {}, finish_reason: answer ? 'stop' : 'tool_calls' }] });
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(answer) }] });
         if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(100)));
         return res.end('data: [DONE]\n\n');
       }
@@ -321,12 +391,16 @@ export async function startMock() {
         const results = body.messages.filter((m) => m.role === 'tool');
         const id = JSON.stringify(body.messages).match(/pasted id=\\"(\w+)\\"/)?.[1];
         const call = (name, args) => ({ index: 0, id: `c${results.length}`, type: 'function', function: { name, arguments: JSON.stringify(args) } });
-        if (text.includes('think') && results.length !== 1) sse(res, { choices: [{ delta: { reasoning_content: results.length ? 'Line 601 has the error.' : 'I should search for errors first.' } }] });
+        if (text.includes('think') && results.length !== 1) {
+          let thought = 'I should search for errors first.';
+          if (results.length) thought = 'Line 601 has the error.';
+          sse(res, { choices: [{ delta: { reasoning_content: thought } }] });
+        }
         if (text.includes('narrate') && results.length < 2) sse(res, { choices: [{ delta: { content: `Let me look (${results.length + 1}).` } }] }); // like Haiku: a line before each tool call
         if (results.length === 0) sse(res, { choices: [{ delta: { tool_calls: [call('search_paste', { id, query: 'ERROR' })] } }] });
         else if (results.length === 1) sse(res, { choices: [{ delta: { tool_calls: [call('read_paste', { id, start_line: 600, end_line: 602 })] } }] });
         else sse(res, { choices: [{ delta: { content: `SEARCH[${results[0].content.split('\n').slice(0, 2).join(' | ')}] READ[${results[1].content.replace(/\n/g, ' | ')}]` } }] });
-        sse(res, { choices: [{ delta: {}, finish_reason: results.length < 2 ? 'tool_calls' : 'stop' }] });
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length >= 2) }] });
         if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(100)));
         return res.end('data: [DONE]\n\n');
       }
@@ -335,7 +409,7 @@ export async function startMock() {
         const results = body.messages.filter((m) => m.role === 'tool');
         if (!results.length) sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: 'b1', type: 'function', function: { name: 'search_paste', arguments: '{"id": "x", "query": "ERR' } }] } }] });
         else sse(res, { choices: [{ delta: { content: `GOT[${results[0].content.split('\n')[0]}]` } }] });
-        sse(res, { choices: [{ delta: {}, finish_reason: results.length ? 'stop' : 'tool_calls' }] });
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length > 0) }] });
         return res.end('data: [DONE]\n\n');
       }
 
@@ -348,7 +422,7 @@ export async function startMock() {
         } else {
           sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
         }
-        sse(res, { choices: [{ delta: {}, finish_reason: results.length ? 'stop' : 'tool_calls' }] });
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length > 0) }] });
         return res.end('data: [DONE]\n\n');
       }
 
@@ -378,7 +452,7 @@ export async function startMock() {
         } else {
           sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
         }
-        sse(res, { choices: [{ delta: {}, finish_reason: results.length ? 'stop' : 'tool_calls' }] });
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length > 0) }] });
         if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(100)));
         return res.end('data: [DONE]\n\n');
       }
@@ -393,7 +467,7 @@ export async function startMock() {
         } else {
           sse(res, { choices: [{ delta: { content: `LOG[${results[0].content.split('\n')[0]}] DIFF[${results[1].content.split('\n')[0]}]` } }] });
         }
-        sse(res, { choices: [{ delta: {}, finish_reason: results.length ? 'stop' : 'tool_calls' }] });
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length > 0) }] });
         if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(100)));
         return res.end('data: [DONE]\n\n');
       }
@@ -411,7 +485,7 @@ export async function startMock() {
         } else {
           sse(res, { choices: [{ delta: { content: 'Done looking.' } }] });
         }
-        sse(res, { choices: [{ delta: {}, finish_reason: results.length < 3 ? 'tool_calls' : 'stop' }] });
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length >= 3) }] });
         if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(100)));
         return res.end('data: [DONE]\n\n');
       }
@@ -432,7 +506,7 @@ export async function startMock() {
         } else {
           sse(res, { choices: [{ delta: { content: `FILES[${results[0].content.replace(/\n/g, ',')}] APP[${results[1].content}] ESCAPE[${results[2].content.slice(0, 60)}]` } }] });
         }
-        sse(res, { choices: [{ delta: {}, finish_reason: results.length < 2 ? 'tool_calls' : 'stop' }] });
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length >= 2) }] });
         if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(200)));
         return res.end('data: [DONE]\n\n');
       }
@@ -455,10 +529,22 @@ export async function startMock() {
       }
 
       if (text.startsWith('patch')) { // a reply carrying a diff block, streamed in pieces like any reply
-        const block = text.startsWith('patchbad') ? PATCH.replace('@@ -1,3 +1,3 @@', 'this line is not part of a patch') : text.startsWith('patchmarker') ? PATCH.replace(' service: route', ' service: route\nEND_OF_PATCH') : text.startsWith('patchctrl') ? PATCH.replace('+  timeout: 60s', '+  timeout: 60s\x1b[201~') : text.startsWith('patchplain') ? PLAIN_PATCH : PATCH;
-        const fence = text.startsWith('patchplain') ? '````' : '```';
+        let block = PATCH;
+        if (text.startsWith('patchbad')) {
+          block = PATCH.replace('@@ -1,3 +1,3 @@', 'this line is not part of a patch');
+        } else if (text.startsWith('patchmarker')) {
+          block = PATCH.replace(' service: route', ' service: route\nEND_OF_PATCH');
+        } else if (text.startsWith('patchctrl')) {
+          block = PATCH.replace('+  timeout: 60s', '+  timeout: 60s\x1b[201~');
+        } else if (text.startsWith('patchplain')) {
+          block = PLAIN_PATCH;
+        }
+        let fence = '```';
+        if (text.startsWith('patchplain')) fence = '````';
         const reply = `Here is the change:\n\n${fence}diff\n${block}${fence}\n\nPaste it in your repo.`;
-        for (let i = 0; i < reply.length; i += 40) sse(res, { choices: [{ delta: { content: reply.slice(i, i + 40) } }] });
+        for (let i = 0; i < reply.length; i += 40) {
+          sse(res, { choices: [{ delta: { content: reply.slice(i, i + 40) } }] });
+        }
         sse(res, { choices: [{ delta: {}, finish_reason: 'stop' }] });
         if (body.stream_options?.include_usage) sse(res, usage(body, reply));
         return res.end('data: [DONE]\n\n');
@@ -480,13 +566,18 @@ export async function startMock() {
       }
 
       const { images, hasFile } = requests.at(-1);
-      const reply = text.startsWith('echo') ? `Got ${images} image(s), file: ${hasFile}` : LONG_REPLY;
+      let reply = LONG_REPLY;
+      if (text.startsWith('echo')) reply = `Got ${images} image(s), file: ${hasFile}`;
       for (let i = 0; i < reply.length; i += 7) {
         if (res.destroyed) return;
         sse(res, { choices: [{ delta: { content: reply.slice(i, i + 7) } }] });
-        await new Promise((r) => setTimeout(r, text.startsWith('slow') ? 25 : 4)); // "slow…": about 2 s, to send into
+        let gap = 4;
+        if (text.startsWith('slow')) gap = 25; // "slow…": about 2 s, to send into
+        await new Promise((r) => setTimeout(r, gap));
       }
-      sse(res, { choices: [{ delta: {}, finish_reason: text.startsWith('cut') ? 'length' : 'stop' }] });
+      let finish = 'stop';
+      if (text.startsWith('cut')) finish = 'length';
+      sse(res, { choices: [{ delta: {}, finish_reason: finish }] });
       if (body.stream_options?.include_usage) sse(res, usage(body, reply));
       res.end('data: [DONE]\n\n');
     });
@@ -577,8 +668,15 @@ export async function startGitlab() {
     { type: 'tree', path: 'deploy' }, { type: 'blob', path: 'deploy/route.yaml' },
   ];
   const files = { 'src/handler.js': 'export function handle() {\n  const timeout = 30_000;\n  return timeout;\n}\n', 'README.md': '# Route service\n' };
-  const log = Array.from({ length: 250 }, (_, i) => (i === 249 ? '\x1b[31mFAIL handler.test.js: expected 30000, got 120000\x1b[0m' : `\x1b[32mstep ${i + 1}\x1b[0m`)).join('\n');
-  const longLog = Array.from({ length: 3000 }, (_, i) => (i === 2999 ? 'FAIL at the end' : `long step ${i + 1}`)).join('\n'); // a job log past one read
+  const log = Array.from({ length: 250 }, (_, i) => {
+    if (i === 249) return '\x1b[31mFAIL handler.test.js: expected 30000, got 120000\x1b[0m';
+    return `\x1b[32mstep ${i + 1}\x1b[0m`;
+  }).join('\n');
+  // a job log past one read
+  const longLog = Array.from({ length: 3000 }, (_, i) => {
+    if (i === 2999) return 'FAIL at the end';
+    return `long step ${i + 1}`;
+  }).join('\n');
   const gitlab = { methods: [], refs: [] };
   let server = null; // what the test holds: its flags (slowUser) are read from there, and searches are counted there
   const json = (res, body) => res.setHeader('Content-Type', 'application/json').end(JSON.stringify(body));
@@ -588,7 +686,14 @@ export async function startGitlab() {
     if (!/^Bearer at-\d+$/.test(req.headers.authorization ?? '')) { res.writeHead(401).end(JSON.stringify({ message: '401 Unauthorized' })); return true; }
     const p = url.pathname.slice(7);
     const q = url.searchParams;
-    if (p === '/user') return (server.slowUser ? setTimeout(() => json(res, { username: 'alice' }), 5000) : json(res, { username: 'alice' })), true;
+    if (p === '/user') {
+      if (server.slowUser) {
+        setTimeout(() => json(res, { username: 'alice' }), 5000);
+      } else {
+        json(res, { username: 'alice' });
+      }
+      return true;
+    }
     if (p === '/projects') return json(res, projects.filter((x) => x.path_with_namespace.includes(q.get('search') ?? ''))), true;
     if (p.startsWith('/projects/7/repository/') && q.get('ref')) gitlab.refs.push(q.get('ref')); // the files' branch
     if (p === '/projects/7') return json(res, { id: 7, path_with_namespace: 'platform/route-service', created_at: '2024-03-01T09:00:00Z', ...(q.get('statistics') && { statistics: { commit_count: 412 } }) }), true;
@@ -600,7 +705,8 @@ export async function startGitlab() {
     if (p === '/projects/7/search' && q.get('search') === 'hang') return (server.searches = 1), true; // never answers
     if (p === '/projects/7/repository/tree') {
       const under = q.get('path');
-      return json(res, q.get('page') > 1 ? [] : tree.filter((t) => !under || t.path.startsWith(`${under}/`))), true;
+      if (q.get('page') > 1) return json(res, []), true;
+      return json(res, tree.filter((t) => !under || t.path.startsWith(`${under}/`))), true;
     }
     const file = p.match(/^\/projects\/7\/repository\/files\/(.+)\/raw$/);
     if (file) {
@@ -608,7 +714,13 @@ export async function startGitlab() {
       if (text == null) { res.writeHead(404).end(JSON.stringify({ message: '404 File Not Found' })); return true; }
       return res.end(text), true;
     }
-    if (p === '/projects/7/search') return json(res, q.get('search') === 'timeout' ? [{ path: 'src/handler.js', startline: 1, data: 'export function handle() {\n  const timeout = 30_000;\n' }] : []), true;
+    if (p === '/projects/7/search') {
+      let found = [];
+      if (q.get('search') === 'timeout') {
+        found = [{ path: 'src/handler.js', startline: 1, data: 'export function handle() {\n  const timeout = 30_000;\n' }];
+      }
+      return json(res, found), true;
+    }
     if (p === '/projects/7/pipelines') return json(res, [{ id: 99, status: 'failed', sha: 'abcdef1234567', web_url: 'https://gitlab.example/platform/route-service/-/pipelines/99' }]), true;
     if (p === '/projects/7/pipelines/99/jobs') return json(res, [{ id: 501, name: 'build', stage: 'build', status: 'success' }, { id: 502, name: 'test-unit', stage: 'test', status: 'failed' }]), true;
     if (p === '/projects/7/jobs/502/trace') return res.end(log), true;
@@ -682,21 +794,43 @@ async function zip(files) {
   Object.entries(files).forEach(([name, text], i) => {
     const raw = Buffer.from(text);
     const stored = i === 0;
-    const data = stored ? raw : deflateRawSync(raw);
+    let data = raw;
+    // The entry's compression method, as zip numbers them: 0 stored, 8 deflated.
+    let method = 0;
+    if (!stored) {
+      data = deflateRawSync(raw);
+      method = 8;
+    }
     const n = Buffer.from(name);
     const head = Buffer.alloc(30);
-    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(stored ? 0 : 8, 8);
-    head.writeUInt32LE(crc32(raw), 14); head.writeUInt32LE(data.length, 18); head.writeUInt32LE(raw.length, 22); head.writeUInt16LE(n.length, 26);
+    head.writeUInt32LE(0x04034b50, 0);
+    head.writeUInt16LE(20, 4);
+    head.writeUInt16LE(method, 8);
+    head.writeUInt32LE(crc32(raw), 14);
+    head.writeUInt32LE(data.length, 18);
+    head.writeUInt32LE(raw.length, 22);
+    head.writeUInt16LE(n.length, 26);
     const dir = Buffer.alloc(46);
-    dir.writeUInt32LE(0x02014b50, 0); dir.writeUInt16LE(20, 4); dir.writeUInt16LE(20, 6); dir.writeUInt16LE(stored ? 0 : 8, 10);
-    dir.writeUInt32LE(crc32(raw), 16); dir.writeUInt32LE(data.length, 20); dir.writeUInt32LE(raw.length, 24); dir.writeUInt16LE(n.length, 28); dir.writeUInt32LE(offset, 42);
+    dir.writeUInt32LE(0x02014b50, 0);
+    dir.writeUInt16LE(20, 4);
+    dir.writeUInt16LE(20, 6);
+    dir.writeUInt16LE(method, 10);
+    dir.writeUInt32LE(crc32(raw), 16);
+    dir.writeUInt32LE(data.length, 20);
+    dir.writeUInt32LE(raw.length, 24);
+    dir.writeUInt16LE(n.length, 28);
+    dir.writeUInt32LE(offset, 42);
     locals.push(head, n, data);
     central.push(dir, n);
     offset += 30 + n.length + data.length;
   });
   const dirSize = central.reduce((s, b) => s + b.length, 0);
   const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(central.length / 2, 8); end.writeUInt16LE(central.length / 2, 10); end.writeUInt32LE(dirSize, 12); end.writeUInt32LE(offset, 16);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(central.length / 2, 8);
+  end.writeUInt16LE(central.length / 2, 10);
+  end.writeUInt32LE(dirSize, 12);
+  end.writeUInt32LE(offset, 16);
   return Buffer.concat([...locals, ...central, end]);
 }
 
@@ -826,7 +960,8 @@ export async function fakeMicrosoft(context) {
       if (type === 'chatMessage') return json(route, { error: { code: 'Forbidden', message: 'Access to ChatMessage in Graph API requires ChannelMessage.Read.All' } }, 403); // as Microsoft answers with Chat.Read alone
       if (q === 'forbidden') return json(route, { error: { code: 'Forbidden', message: 'Access is denied' } }, 403);
       if (q.includes('(')) return json(route, { error: { code: 'BadRequest', message: 'Syntax error in the query' } }, 400);
-      const found = q === 'nothing' ? [] : (hits[type] ?? []).slice(r.from, r.from + r.size);
+      let found = [];
+      if (q !== 'nothing') found = (hits[type] ?? []).slice(r.from, r.from + r.size);
       return json(route, { value: [{ searchTerms: [q], hitsContainers: [{ hits: found, total: found.length, moreResultsAvailable: type === 'message' && q !== 'nothing' }] }] });
     }
     const p = url.pathname.replace(/^\/v1\.0/, '');

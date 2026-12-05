@@ -60,7 +60,10 @@ export default async function ({ browser, site, mock, check }) {
   }
   let output = '';
   try { output = execFileSync('bash', ['-c', copied], { cwd: repo, encoding: 'utf8' }); } catch (e) { output = `failed: ${e.stderr || e.message}`; }
-  const read = (path) => (existsSync(join(repo, path)) ? readFileSync(join(repo, path), 'utf8') : null);
+  const read = (path) => {
+    if (existsSync(join(repo, path))) return readFileSync(join(repo, path), 'utf8');
+    return null;
+  };
   check('pasted in a terminal, it applies every file exactly', read('config/route.yaml').includes('timeout: 60s')
     && read('src/client.js') === 'import { withRetry } from "./retry.js";\nexport const TIMEOUT_MS = 60_000;\nexport function post(url) {\n  if (!url) throw new Error("no url!");\n\treturn fetch(url);\n}\n'
     && read('src/retry.js') === '// Tries again once; it\'s `$HOME`-safe and !important.\nexport const withRetry = (fn) => fn().catch(() => fn());\n'
@@ -94,7 +97,10 @@ export default async function ({ browser, site, mock, check }) {
   }
   let plainOut = '';
   try { plainOut = execFileSync('bash', ['-c', plainCopied], { cwd: plainRepo, encoding: 'utf8' }); } catch (e) { plainOut = `failed: ${e.stderr || e.message}`; }
-  const readPlain = (path) => (existsSync(join(plainRepo, path)) ? readFileSync(join(plainRepo, path), 'utf8') : null);
+  const readPlain = (path) => {
+    if (existsSync(join(plainRepo, path))) return readFileSync(join(plainRepo, path), 'utf8');
+    return null;
+  };
   check('and pasted in a terminal, it applies every file', readPlain('README.md') === '# Proj\n\n```sh\nnpm ci\n```\n' && readPlain('src/a.js') === 'export const a = 2;\n' && readPlain('src/b.js') === 'export const b = 3;\n' && readPlain('old.txt') === null && plainOut.includes('4 files changed'));
   rmSync(plainRepo, { recursive: true, force: true });
 

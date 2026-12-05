@@ -124,7 +124,23 @@ export default async function ({ browser, site, mock, check }) {
   await send(p, 'm365 more');
   check('with both on, the chat gets the calendar tool too, and search looks in files', mock.requests.at(-1).toolNames.includes('m365_calendar') && mock.requests.at(-1).system.includes('calendar, OneDrive and SharePoint files'));
   const cal = ms.calendar.slice(calls);
-  const [week, withSam, today, backwards, tooLong, tooMany, event, files, doc, xls, ppt, pdf, folder, long, notes] = results();
+  const [
+    week,
+    withSam,
+    today,
+    backwards,
+    tooLong,
+    tooMany,
+    event,
+    files,
+    doc,
+    xls,
+    ppt,
+    pdf,
+    folder,
+    long,
+    notes,
+  ] = results();
   check('the calendar lists the days asked for, in the user\'s time zone, oldest first', week.startsWith('Calendar, Mon 2026-12-07 to Tue 2026-12-08 (America/Denver, UTC-07:00): 3 events\n')
     && cal[0]?.start === '2026-12-07T07:00:00.000Z' && cal[0]?.end === '2026-12-09T07:00:00.000Z'
     && week.includes('[event/ev3] Mon 2026-12-07 08:00–08:15 · Standup · by Sam Lee · Teams meeting · cancelled · you said maybe\n[event/ev1] Mon 2026-12-07 09:00–10:00 · Q4 budget review · Room 4 · by Dana Wu · Teams meeting\n'));

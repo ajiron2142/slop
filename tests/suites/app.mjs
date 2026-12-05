@@ -116,7 +116,9 @@ export default async function ({ browser, site, mock, check }) {
     applyTheme('');
     return bad;
   });
-  check(`no theme makes the conversation scroll sideways${wide.length ? ` (${wide.join(', ')})` : ''}`, wide.length === 0);
+  let wideNote = '';
+  if (wide.length) wideNote = ` (${wide.join(', ')})`;
+  check(`no theme makes the conversation scroll sideways${wideNote}`, wide.length === 0);
 
   // Sidebar collapse.
   await p.click('#collapse-btn');
@@ -230,7 +232,10 @@ export default async function ({ browser, site, mock, check }) {
   await p.dblclick('#chat-list li:nth-child(2) .chat-open');
   check('double-clicking a chat\'s title edits it, with the old name selected', await p.evaluate(() => {
     const input = document.querySelector('#chat-list .chat-rename');
-    return Boolean(input) && input.value.length > 0 && input.selectionStart === 0 && input.selectionEnd === input.value.length;
+    return Boolean(input)
+      && input.value.length > 0
+      && input.selectionStart === 0
+      && input.selectionEnd === input.value.length;
   }));
   await p.keyboard.press('Escape');
   check('Esc keeps the old name', !(await p.$('.chat-rename')) && (await names()).join() === before.join());
@@ -361,7 +366,11 @@ export default async function ({ browser, site, mock, check }) {
 // On a phone: Settings fits the visible screen, a picker opens without the keyboard and stays open
 // while the keyboard comes and goes (the height changes), and taps don't flash a tinted box.
 async function onAPhone({ browser, site, mock, check }) {
-  const { page: p, context, errors } = await openApp({ browser, site, mock }, { viewport: { width: 390, height: 560 }, connect: false, phone: true });
+  const { page: p, context, errors } = await openApp({ browser, site, mock }, {
+    viewport: { width: 390, height: 560 },
+    connect: false,
+    phone: true,
+  });
   const box = await p.locator('#settings').boundingBox();
   check('on a phone, Settings fits the screen, its top and bottom both in view', box.y >= 0 && box.y + box.height <= 560 && box.x >= 0 && box.x + box.width <= 390);
   await p.$eval('#settings', (d) => { d.scrollTop = d.scrollHeight; });

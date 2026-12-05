@@ -3,7 +3,10 @@
 // in memory while the tab is open and gone after a reload.
 import { openApp, idle, pickModel, until } from '../helpers.mjs';
 
-const LOG = Array.from({ length: 1200 }, (_, i) => (i === 600 ? `line ${i + 1} ERROR database timeout` : `line ${i + 1} INFO all good`)).join('\n');
+const LOG = Array.from({ length: 1200 }, (_, i) => {
+  if (i === 600) return `line ${i + 1} ERROR database timeout`;
+  return `line ${i + 1} INFO all good`;
+}).join('\n');
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
@@ -58,7 +61,8 @@ export default async function ({ browser, site, mock, check }) {
   const summary = /^▸2 steps · thought (\d+ ms|\d+\.\ds)(\d+ ms|\d+\.\ds)$/;
   check('when done, the line says how many steps and how long it thought', await until(async () => summary.test(await head())));
   check('it starts folded', await p.isHidden(`${reply} .act-list`));
-  await p.setViewportSize({ width: 1280, height: 600 }); // short enough that what opens doesn't fit below the line, tall enough for all of it
+  // short enough that what opens doesn't fit below the line, tall enough for all of it
+  await p.setViewportSize({ width: 1280, height: 600 });
   await p.evaluate(() => { const m = document.getElementById('messages'); m.scrollTop = m.scrollHeight; });
   await p.click(`${reply} .act-head`);
   // The scroll is smooth, so it is asked until it gets there.

@@ -2,7 +2,10 @@
 // giant message, and nothing survives a reload.
 import { openApp, idle, stepsLine } from '../helpers.mjs';
 
-const LOG = Array.from({ length: 1200 }, (_, i) => (i === 600 ? `line ${i + 1} ERROR database timeout` : `line ${i + 1} INFO all good`)).join('\n');
+const LOG = Array.from({ length: 1200 }, (_, i) => {
+  if (i === 600) return `line ${i + 1} ERROR database timeout`;
+  return `line ${i + 1} INFO all good`;
+}).join('\n');
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });

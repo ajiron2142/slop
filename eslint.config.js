@@ -3,8 +3,7 @@
 // Run it with `npx eslint .` (the branch test workflow runs it too).
 export default [
   {
-    // The tests get their own tidy first; they join the linter after that.
-    ignores: ['vendor/**', 'node_modules/**', 'tests/**'],
+    ignores: ['vendor/**', 'node_modules/**'],
   },
   {
     files: ['**/*.js', '**/*.mjs'],

@@ -3,7 +3,10 @@
 // clicking or tapping picks out a box or step and fades the rest. Uses a folder and a paste.
 import { openApp, idle, until } from '../helpers.mjs';
 
-const LOG = Array.from({ length: 1200 }, (_, i) => (i === 600 ? `line ${i + 1} ERROR database timeout` : `line ${i + 1} INFO all good`)).join('\n');
+const LOG = Array.from({ length: 1200 }, (_, i) => {
+  if (i === 600) return `line ${i + 1} ERROR database timeout`;
+  return `line ${i + 1} INFO all good`;
+}).join('\n');
 const fakePicker = async () => {
   const root = await navigator.storage.getDirectory();
   const dir = await root.getDirectoryHandle('proj', { create: true });

@@ -154,7 +154,13 @@ export default async function ({ browser, site, mock, check }) {
   const others = await other.page.$$eval('#attach-menu button[data-action]', (bs) => bs.filter((b) => !b.hidden && !['files', 'folder', 'gitlab'].includes(b.dataset.action)).length);
   const chooser = other.page.waitForEvent('filechooser', { timeout: 2000 }).then(() => true, () => false);
   await other.page.click('#attach-btn');
-  check('without folder support, + offers no folder', others ? await other.page.isHidden('#attach-menu [data-action="folder"]') : await chooser);
+  let noFolder;
+  if (others) {
+    noFolder = await other.page.isHidden('#attach-menu [data-action="folder"]');
+  } else {
+    noFolder = await chooser;
+  }
+  check('without folder support, + offers no folder', noFolder);
   check('without folder support, the label never mentions folders', !(await other.page.getAttribute('#attach-btn', 'aria-label')).includes('folder'));
   await other.context.close();
 }

@@ -52,7 +52,12 @@ export async function startMcp() {
         server.inits++;
         const id = `s-${++n}`;
         server.sessions.add(id);
-        const version = url.pathname.startsWith('/old') ? '2024-11-05' : msg.params.protocolVersion;
+        let version;
+        if (url.pathname.startsWith('/old')) {
+          version = '2024-11-05';
+        } else {
+          version = msg.params.protocolVersion;
+        }
         return json(200, { jsonrpc: '2.0', id: msg.id, result: { protocolVersion: version, capabilities: { tools: {} }, serverInfo: { name: 'demo', title: 'Demo Things', version: '1.0' }, instructions: 'Always call set_value first.' } }, { 'Mcp-Session-Id': id });
       }
       const session = req.headers['mcp-session-id'];
@@ -61,7 +66,8 @@ export async function startMcp() {
       if (msg.method === 'notifications/initialized') return res.writeHead(202).end();
       if (msg.method === 'tools/list') {
         server.listPages++;
-        return msg.params?.cursor === 'p2' ? reply({ tools: TOOLS.slice(4) }) : reply({ tools: TOOLS.slice(0, 4), nextCursor: 'p2' });
+        if (msg.params?.cursor === 'p2') return reply({ tools: TOOLS.slice(4) });
+        return reply({ tools: TOOLS.slice(0, 4), nextCursor: 'p2' });
       }
       if (msg.method !== 'tools/call') return json(200, { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'method not found' } });
       const { name, arguments: args } = msg.params;
@@ -94,7 +100,13 @@ const GOT = async (p) => (await p.textContent('.msg.assistant:last-of-type .body
 export default async function ({ browser, site, mock, check }) {
   const mcp = await startMcp();
   // The server gets 3 seconds per request here, not 30, so the time limit can be checked.
-  const init = () => { const timeout = AbortSignal.timeout; AbortSignal.timeout = (ms) => timeout.call(AbortSignal, ms === 30000 ? 3000 : ms); };
+  const init = () => {
+    const timeout = AbortSignal.timeout;
+    AbortSignal.timeout = (ms) => {
+      if (ms === 30000) return timeout.call(AbortSignal, 3000);
+      return timeout.call(AbortSignal, ms);
+    };
+  };
   const { page: p, context, errors } = await openApp({ browser, site, mock }, { init });
   const box = () => p.textContent('#mcp-settings');
   const note = () => p.textContent('#mcp-settings .mcp-note');

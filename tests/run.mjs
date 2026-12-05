@@ -65,8 +65,16 @@ for (const [name, suite] of Object.entries(SUITES)) {
   let ok = 0;
   let bad = 0;
   const check = (label, pass) => {
-    pass ? ok++ : bad++;
-    if (!pass || all) lines.push(`  ${pass ? 'PASS' : 'FAIL'}  ${label}`);
+    if (pass) {
+      ok++;
+    } else {
+      bad++;
+    }
+    if (!pass || all) {
+      let mark = 'FAIL';
+      if (pass) mark = 'PASS';
+      lines.push(`  ${mark}  ${label}`);
+    }
   };
   try {
     await suite({ browser, site: site.url, mock, check });
@@ -74,7 +82,13 @@ for (const [name, suite] of Object.entries(SUITES)) {
     bad++;
     lines.push(`  FAIL  stopped early: ${e.message.split('\n')[0]}`);
   }
-  console.log(`${bad ? 'FAIL' : 'ok  '}  ${name}: ${ok} passed${bad ? `, ${bad} failed` : ''}`);
+  let status = 'ok  ';
+  let failedNote = '';
+  if (bad) {
+    status = 'FAIL';
+    failedNote = `, ${bad} failed`;
+  }
+  console.log(`${status}  ${name}: ${ok} passed${failedNote}`);
   if (lines.length) console.log(lines.join('\n'));
   passed += ok;
   failed += bad;
@@ -84,4 +98,6 @@ await browser.close();
 site.close();
 mock.close();
 console.log(`\n${passed} passed, ${failed} failed`);
-process.exit(failed ? 1 : 0);
+let exitCode = 0;
+if (failed) exitCode = 1;
+process.exit(exitCode);

@@ -17,13 +17,19 @@ function makeRepo() {
     return { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Ann Lee', GIT_AUTHOR_EMAIL: 'ann@example.com', GIT_COMMITTER_NAME: 'Ann Lee', GIT_COMMITTER_EMAIL: 'ann@example.com', GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when };
   };
   const run = (cwd, ...args) => execFileSync('git', ['-c', 'init.defaultBranch=main', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { cwd, env: env(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  const put = (dir, path, text) => { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), text); };
+  const put = (dir, path, text) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
   const work = join(base, 'work');
   const other = join(base, 'other');
   run(base, 'init', '--bare', 'origin.git');
   run(base, 'clone', 'origin.git', 'work');
   // A long file changed a little each time, so packing stores it as deltas.
-  const long = (n) => Array.from({ length: 300 }, (_, i) => (i === 150 ? `changed ${n}` : `line ${i + 1} of a long file`)).join('\n') + '\n';
+  const long = (n) => Array.from({ length: 300 }, (_, i) => {
+    if (i === 150) return `changed ${n}`;
+    return `line ${i + 1} of a long file`;
+  }).join('\n') + '\n';
   put(work, 'README.md', '# Work\n');
   put(work, 'src/app.js', 'console.log("hi")\n');
   put(work, 'src/long.txt', long(0));
@@ -70,7 +76,8 @@ function makeRepo() {
   const walk = (dir, prefix) => {
     for (const name of readdirSync(dir)) {
       const full = join(dir, name);
-      const path = prefix ? `${prefix}/${name}` : name;
+      let path = name;
+      if (prefix) path = `${prefix}/${name}`;
       if (statSync(full).isDirectory()) walk(full, path);
       else files.push([path, readFileSync(full).toString('base64')]);
     }

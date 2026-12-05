@@ -5,7 +5,6 @@ import { openApp, idle, send, pickModel, until } from '../helpers.mjs';
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
   const label = () => p.textContent('#meter-btn');
-  const numbers = (text) => text.split(' / ').map((x) => +x.replace(/,/g, ''));
 
   check('meter is hidden before the first reply', await p.isHidden('#meter-row'));
   await send(p, 'echo hello');
@@ -39,7 +38,9 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#meter-btn');
   const modelTokens = (await p.textContent('.meter-model-meta')).match(/([\d.]+)(k?) tokens/);
   await p.keyboard.press('Escape');
-  check('the chat title\'s call counts in the chat\'s tokens: the model\'s total is more than its one reply\'s', +modelTokens[1] * (modelTokens[2] ? 1000 : 1) > used.total + 50);
+  let scale = 1;
+  if (modelTokens[2]) scale = 1000;
+  check('the chat title\'s call counts in the chat\'s tokens: the model\'s total is more than its one reply\'s', +modelTokens[1] * scale > used.total + 50);
   // The time breakdown: every part from send to the end, so the parts add up to the total.
   const timing = async (sel) => p.$eval(sel, (c) => ({
     total: parseFloat(c.querySelector('.stats-nums').textContent.match(/([\d.]+) stotal/)[1]),
@@ -74,7 +75,12 @@ export default async function ({ browser, site, mock, check }) {
   const cutUsed = await tokens('.msg.assistant:last-of-type .stats-card');
   check('and the tokens still add up: cached and new are both part of what was sent', cutUsed.parts.length === 3 && cutUsed.total === cutUsed.parts.reduce((x, [, n]) => x + n, 0));
   const written = await p.evaluate(async () => (await import(new URL('app/stats.js', location.href))).costOf(
-    { input_cost_per_token: 1e-6, output_cost_per_token: 2e-6, cache_read_input_token_cost: 0.1e-6, cache_creation_input_token_cost: 1.25e-6 },
+    {
+      input_cost_per_token: 1e-6,
+      output_cost_per_token: 2e-6,
+      cache_read_input_token_cost: 0.1e-6,
+      cache_creation_input_token_cost: 1.25e-6,
+    },
     { input: 1000, output: 10, cached: 200, written: 300 },
   ));
   check('input written to the cache costs the cache-write price, not the plain input price', Math.abs(written.input - (500e-6 + 20e-6 + 375e-6)) < 1e-12 && Math.abs(written.output - 20e-6) < 1e-12);
@@ -91,7 +97,11 @@ export default async function ({ browser, site, mock, check }) {
   const window = await p.evaluate(async () => {
     const { summarize, fmt } = await import(new URL('app/stats.js', location.href));
     const chat = [{ role: 'assistant', stats: { model: 'gone', input: 900, output: 100, context: 1000, limit: 4000 } }, { role: 'assistant', stats: { model: 'small', input: 1500, output: 500, context: 2000 } }];
-    const info = { small: { max_input_tokens: 8000 }, big: { max_input_tokens: 100000 }, tiny: { max_input_tokens: 1000 } };
+    const info = {
+      small: { max_input_tokens: 8000 },
+      big: { max_input_tokens: 100000 },
+      tiny: { max_input_tokens: 1000 },
+    };
     return { big: summarize(chat, info, 'big'), tiny: summarize(chat, info, 'tiny'), saved: summarize(chat.slice(0, 1), {}, 'big'), short: [fmt.short(1_250_000), fmt.short(32768)] };
   });
   check('the window is the last reply\'s model\'s, not the picked one\'s', window.big.limit === 8000 && window.big.percent === 25 && window.tiny.percent === 25 && window.big.model === 'small');
