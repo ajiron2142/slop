@@ -12,6 +12,7 @@ export default async function ({ browser, site, mock, check }) {
   check('the model list comes from the proxy', (await p.$$('#model option')).length === 40);
 
   await send(p, 'hello there');
+  console.log('DEBUG', errors, (await p.innerHTML('#messages')).slice(0, 3000));
   check('a reply streams in and renders markdown', (await p.$('.msg.assistant .text h2')) !== null && (await lastReply()).includes('Done.'));
   check('code blocks get a Copy button', (await p.$$('.msg.assistant .code-copy')).length >= 2);
   check('the chat is saved and listed', await until(async () => (await p.$$('#chat-list li')).length === 1));
