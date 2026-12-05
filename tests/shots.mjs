@@ -10,6 +10,7 @@ mkdirSync(OUT, { recursive: true });
 
 const found = {}; // selector -> [{ file, text, theme, width, where }]
 const seen = {}; // selector -> Set of keys already pictured
+const perBucket = {}; // pictures per selector, theme and phone-or-not
 let suite = '';
 let label = '';
 let count = 0;
@@ -38,7 +39,7 @@ function look(sels) {
         i,
         box: { x: r.left, y: r.top, w: r.width, h: r.height },
         text: (el.textContent || el.value || '').replace(/\s+/g, ' ').trim().slice(0, 200),
-        theme: document.documentElement.dataset.theme || document.body.className || '',
+        theme: (document.getElementById('chat')?.className.match(/theme-(\S+)/) || [])[1] || '',
         width: innerWidth,
         height: innerHeight,
       });
@@ -64,8 +65,7 @@ function mark([s, i, on]) {
 
 async function capture(page) {
   if (page.isClosed()) return;
-  const sels = SELECTORS.filter((s) => (found[s]?.length ?? 0) < MAX_PER);
-  if (!sels.length) return;
+  const sels = SELECTORS;
   let hits;
   try {
     hits = await page.evaluate(look, sels);
@@ -76,6 +76,9 @@ async function capture(page) {
     const key = `${h.text}|${Math.round(h.box.w / 20)}|${Math.round(h.box.h / 20)}|${h.theme}|${h.width}`;
     seen[h.s] ??= new Set();
     if (seen[h.s].has(key)) continue;
+    const bucket = `${h.s}|${h.theme}|${h.width < 700}`;
+    perBucket[bucket] = (perBucket[bucket] ?? 0) + 1;
+    if (perBucket[bucket] > MAX_PER) continue;
     seen[h.s].add(key);
     const pad = 70;
     let x0 = Math.max(0, h.box.x - pad);
