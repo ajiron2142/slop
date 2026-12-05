@@ -2,7 +2,7 @@
 // identity provider and back, models load with the token, it refreshes on its own and after a 401,
 // and Sign out goes back to Sign in. The provider is a fake one (startIdp in servers.mjs).
 import { startIdp } from '../servers.mjs';
-import { openApp, send } from '../helpers.mjs';
+import { openApp, send, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   // Without config.json: no sign-in anywhere.
@@ -28,7 +28,7 @@ export default async function ({ browser, site, mock, check }) {
   check('the welcome asks you to sign in, with the configured label', (await p.textContent('#settings-status')).includes('Sign in with Example to start') && (await p.textContent('#signin button')) === 'Sign in with Example');
 
   await p.click('#signin button');
-  for (let i = 0; i < 100 && bearer() !== 'Bearer at-1'; i++) await p.waitForTimeout(50); // to the provider and back
+  await until(() => bearer() === 'Bearer at-1', 5000); // to the provider and back
   await p.waitForSelector('#model-picker .model:not([disabled])');
   check('signing in goes to the provider and back, and models load with the token', bearer() === 'Bearer at-1' && idp.grants.join() === 'authorization_code');
   check('the address no longer has the code in it', !p.url().includes('code=') && !p.url().includes('state='));
@@ -53,7 +53,7 @@ export default async function ({ browser, site, mock, check }) {
 
   const seen = mock.auths.length;
   await p.reload();
-  for (let i = 0; i < 100 && mock.auths.length === seen; i++) await p.waitForTimeout(50);
+  await until(() => mock.auths.length !== seen, 5000);
   check('a reload keeps you signed in (this tab only)', mock.auths.at(-1).startsWith('Bearer at-') && await p.isHidden('#settings[open]'));
 
   await p.click('#settings-btn');
