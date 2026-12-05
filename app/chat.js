@@ -3,6 +3,7 @@
 // call with what it asked and what came back) and stats (tokens, cost, how it finished).
 import { streamChat, costOf } from './api.js';
 import { pasteNote } from './tools/paste.js';
+import { patchPrompt } from './patch.js';
 
 // After this many rounds of tool calls the model is asked to answer with what it has.
 const MAX_TOOL_ROUNDS = 20;
@@ -102,7 +103,11 @@ export async function reply({ chat, settings, info, connectors, signal, on }) {
     }
     let tools;
     if (offered.length) tools = offered;
-    const system = [today(), settings.systemPrompt.trim(), ...connectors.map((c) => c.prompt?.(chat))]
+    // One patch note for the whole chat, naming every root, however many connectors have files.
+    const roots = connectors.flatMap((c) => c.roots?.(chat) ?? []);
+    let patches = '';
+    if (roots.length) patches = patchPrompt(roots);
+    const system = [today(), settings.systemPrompt.trim(), ...connectors.map((c) => c.prompt?.(chat)), patches]
       .filter(Boolean).join('\n\n');
     messages.unshift({ role: 'system', content: system });
 

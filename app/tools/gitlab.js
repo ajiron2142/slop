@@ -5,7 +5,6 @@
 // API (pipelines, jobs and their logs, merge requests…). Every request is a GET.
 import { el } from '../dom.js';
 import { createSignIn } from '../signin.js';
-import { patchPrompt } from '../patch.js';
 import { tool, str, RANGE, MAX_LINES, splitLines, readResult, headAndTail, globTest, timeLimit } from '../read.js';
 
 const SCOPE = 'openid read_api';
@@ -278,7 +277,13 @@ export function createGitlab(ctx) {
         `read-only. Every path starts with "${project.path}/". Use gitlab_search to find things before reading ` +
         "files. gitlab_api reads the rest of the project from GitLab's API (pipelines, jobs and their logs, merge " +
         'requests, commits, issues); an empty path is the project itself. When you mention something GitLab gave ' +
-        `a web_url for, link to it.\n${patchPrompt([project.path])}`;
+        'a web_url for, link to it.';
+    },
+
+    roots(chat) {
+      const project = projectOf(chat);
+      if (project) return [project.path];
+      return [];
     },
 
     run(name, args, chat, signal) {

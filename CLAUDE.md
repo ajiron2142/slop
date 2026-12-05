@@ -46,6 +46,7 @@ A small linter checks three of these by machine: no ternaries, lines under 120 c
   - `chips(chat)`: what shows over the message box, `[{ label, title?, remove() }]`
   - `tools(chat)`: the tools it offers this chat
   - `prompt(chat)`: its line in the system prompt
+  - `roots(chat)`: what its file paths start with in this chat; with any, the model is asked for patches (once, naming them all)
   - `run(name, args, chat, signal)`: runs one of its tools, giving `{ label, result }`
   - `settings()`: its part of Settings, as an element
   - `start()`: runs once on load, giving a sign-in message or `''`

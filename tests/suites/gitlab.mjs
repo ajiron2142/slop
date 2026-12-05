@@ -30,6 +30,9 @@ export default async function ({ browser, site, mock, check }) {
   await send(p, 'gitlab: what failed?');
   const reply = await p.textContent('.msg.assistant:last-of-type .text');
   check('the model is told the project and branch', mock.requests.at(-1).system.includes('"platform/route-service" (branch main)'));
+  const system = mock.requests.at(-1).system;
+  check('the model is asked for patches once, from the repo root',
+    system.split('To change files').length === 2 && system.includes('without "platform/route-service/"'));
   check('the API reads pipelines', reply.includes('"status": "failed"'));
   check('a ranged job log read has no colour codes', reply.includes('FAIL handler.test.js') && !reply.includes('\x1b'));
   check('files read by project path', reply.includes('const timeout = 30_000'));

@@ -2,7 +2,6 @@
 // read_file. Nothing is ever written. What the folder's .gitignore files list is left out, the way
 // git reads them. Results are kept short on purpose: every line the model gets costs tokens.
 import { tool, str, RANGE, readResult, queryRegex, searchTexts, globTest } from '../read.js';
-import { patchPrompt } from '../patch.js';
 
 // Files searches skip because they only add noise; listing and reading still show them.
 const NOISE = new RegExp('(^|/)(package-lock\\.json|yarn\\.lock|pnpm-lock\\.yaml|poetry\\.lock|Cargo\\.lock|go\\.sum)$' +
@@ -270,7 +269,12 @@ export function createFolder(ctx) {
         'use search_files first, then read_file with start_line/end_line around the matches instead of reading ' +
         'whole files. Use list_files to see how the folder is laid out. You can call several tools at once. ' +
         `Every path starts with the folder's name, like "${root.name}/src/app.js"; "${root.name}" alone is the ` +
-        `whole folder.\n${patchPrompt([root.name])}`;
+        'whole folder.';
+    },
+
+    roots(chat) {
+      if (chat.folder) return [chat.folder.name];
+      return [];
     },
 
     run(name, args, chat) {
