@@ -23,7 +23,6 @@ import { createPicker } from './components/picker.js';
 import { createSettings } from './components/settings.js';
 import { loadConfig, defaultsFrom } from './config.js';
 import { createMeter } from './components/meter.js';
-import { createPanel } from './components/panel.js';
 import { PASTE_TOOLS, hasPastes, isPasteTool, runPasteTool, pasteText } from './paste/paste.js'; // paste
 import { miniSupported, createMini } from './mini/mini.js'; // mini
 import { createViewer } from './viewer/viewer.js'; // viewer
@@ -918,7 +917,6 @@ async function openChat(id) {
     if (turn !== opening) return;
     state.active = { meta, messages, folder };
   }
-  panel.close();
   render({ toBottom: true });
   showDraft();
   // A double-click opens the chat, then renames it: keep the name box focused.
@@ -1056,7 +1054,6 @@ const sidebar = createSidebar({
   },
 });
 
-const panel = createPanel({ app: $('app'), root: $('panel') });
 
 // gitlab: its part of Settings, the "Connect GitLab project" menu item and the project picker.
 const gitlab = createGitlab({
@@ -1207,7 +1204,6 @@ const settings = createSettings({
     state.draftSandbox = false; // sandbox
     state.draftM365 = false; // m365
     state.draftMcp = []; // mcp
-    panel.close();
     applyTheme('');
     sidebar.setCollapsed(false);
     rememberForBoot({ collapsed: false });
@@ -1245,7 +1241,6 @@ if (miniSupported) { // mini
   createMini({ // mini
     button: $('mini-btn'), // mini
     chat: $('chat'), // mini
-    panel: $('panel'), // mini
     sidebar: document.querySelector('.sidebar'), // mini
   }); // mini
 } // mini
@@ -1259,7 +1254,6 @@ $('new-chat').addEventListener('click', () => {
   state.draftSandbox = false; // sandbox
   state.draftM365 = false; // m365
   state.draftMcp = []; // mcp
-  panel.close();
   sidebar.close();
   render();
   showDraft();

@@ -125,7 +125,6 @@ app/                  behaviour; the core is the files here, each add-on is a fo
     messages.js       message rendering, code copy, retry, per-reply Stats card
     meter.js          usage meter in the header, next to the model (context and cost)
     composer.js       text box, send/stop, attachments (button, paste, drop), folder chip
-    panel.js          side panel on the right; any feature can open it with its own content (nothing does yet)
     picker.js         searchable dropdown (used for models and themes)
     settings.js       settings dialog
     default-note.js   the note under a setting that config.json fills in, with Reset

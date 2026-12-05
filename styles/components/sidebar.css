@@ -17,7 +17,7 @@
 
 /* Collapsed (wide screens): a slim rail with just the toggle, new chat and settings. */
 @media (min-width: 761px) {
-  .app.collapsed { grid-template-columns: var(--sidebar-closed) minmax(0, 1fr) auto; }
+  .app.collapsed { grid-template-columns: var(--sidebar-closed) minmax(0, 1fr); }
   .app.collapsed .search,
   .app.collapsed .chat-list,
   .app.collapsed .sidebar .label { display: none; }

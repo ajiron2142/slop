@@ -10,7 +10,7 @@ export default async function ({ browser, site, mock, check }) {
   check('the pop-out button shows where the browser supports it', await p.isVisible('#mini-btn'));
   await p.click('#mini-btn');
   await p.waitForFunction(() => documentPictureInPicture.window?.document.getElementById('chat'));
-  check('the chat moves into the floating window', await p.evaluate(() => !document.getElementById('chat') && Boolean(documentPictureInPicture.window.document.getElementById('panel'))));
+  check('the chat moves into the floating window', await p.evaluate(() => !document.getElementById('chat') && Boolean(documentPictureInPicture.window.document.getElementById('chat'))));
   check('only the browser\'s own button leads back from the floating window', await inMini((doc) => doc.defaultView.getComputedStyle(doc.getElementById('mini-btn')).display === 'none'));
   check('the tab says where the chat went', (await p.textContent('.mini-home')).includes('floating window'));
   check('the floating window has the app’s styles', await inMini((doc) => doc.querySelectorAll('link[rel="stylesheet"]').length > 5 && doc.defaultView.getComputedStyle(doc.querySelector('.composer')).display === 'flex'));
@@ -41,7 +41,7 @@ export default async function ({ browser, site, mock, check }) {
   // Closing the floating window brings the chat back with everything in it.
   await p.evaluate(() => documentPictureInPicture.window.close());
   await p.waitForFunction(() => document.getElementById('chat'));
-  check('closing it brings the chat back to the tab', await p.evaluate(() => document.querySelector('.app > .chat + .panel') !== null && !document.querySelector('.mini-home')?.isConnected));
+  check('closing it brings the chat back to the tab', await p.evaluate(() => document.querySelector('.app > .chat') !== null && !document.querySelector('.mini-home')?.isConnected));
   check('the conversation is still there', (await p.textContent('#messages')).includes('echo from the mini window'));
   check('it keeps the theme it was given', await p.evaluate(() => document.getElementById('chat').classList.contains('theme-monokai')));
   check('no errors in the browser console', errors.length === 0);

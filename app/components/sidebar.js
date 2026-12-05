@@ -132,9 +132,7 @@ export function createSidebar({
       property = '--sidebar-closed';
     }
     const to = parseFloat(getComputedStyle(app).getPropertyValue(property));
-    // The side panel's column, 0 when it's shut.
-    const panel = app.querySelector('#panel').getBoundingClientRect().width;
-    chat.style.width = `${app.getBoundingClientRect().width - to - panel}px`;
+    chat.style.width = `${app.getBoundingClientRect().width - to}px`;
   }
 
   // ---- the list ----
