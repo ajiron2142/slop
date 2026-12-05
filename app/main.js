@@ -18,8 +18,8 @@ import { loadConfig, defaultsFrom } from './config.js';
 import { createMeter } from './components/meter.js';
 import { createPanel } from './components/panel.js';
 import { PASTE_TOOLS, hasPastes, isPasteTool, runPasteTool, pasteText } from './paste.js'; // smart paste
-import { miniSupported, createMini } from './mini.js'; // mini window
-import { createViewer } from './viewer.js'; // image viewer
+import { miniSupported, createMini } from './mini/mini.js'; // mini
+import { createViewer } from './viewer/viewer.js'; // viewer
 import { createAuth, renderSignIn } from './oidc.js'; // sign-in
 import { autoTitle } from './autotitle.js'; // chat titles
 import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab.js'; // gitlab
@@ -242,8 +242,8 @@ const settings = createSettings({
   },
 });
 
-createViewer($('chat')); // image viewer
-if (miniSupported) createMini({ button: $('mini-btn'), chat: $('chat'), panel: $('panel'), sidebar: document.querySelector('.sidebar') }); // mini window
+createViewer($('chat')); // viewer
+if (miniSupported) createMini({ button: $('mini-btn'), chat: $('chat'), panel: $('panel'), sidebar: document.querySelector('.sidebar') }); // mini
 
 $('new-chat').addEventListener('click', newChat);
 $('settings-btn').addEventListener('click', () => openSettings());

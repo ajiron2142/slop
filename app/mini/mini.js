@@ -1,12 +1,12 @@
-import { el } from './dom.js';
+import { el } from '../dom.js';
 
 // Mini window (optional add-on, Chrome and Edge): pops the chat out into a small floating window
 // that stays on top of other apps, like a video's picture-in-picture. The chat itself moves
 // there, no copy, and moves back when the mini window closes; the side panel goes with it.
 // The tab must stay open (it can be in the background). Nothing is saved.
 //
-// To remove it: delete this file and styles/components/mini.css, the mini-btn <button> and the
-// mini.css <link> in index.html, and the line marked "mini window" in main.js.
+// To remove it: delete app/mini/ and tests/suites/mini.mjs, and every line tagged "mini" (main.js,
+// index.html, tests/run.mjs).
 
 export const miniSupported = 'documentPictureInPicture' in window;
 
