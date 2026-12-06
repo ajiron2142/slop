@@ -1,0 +1,5 @@
+# Go downloads and caches (env.sh)
+.go/
+# Your Kerberos ticket and local config: never commit these
+krb5cc
+krb5.conf
