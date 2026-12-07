@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startSite, startMock, startGitlab } from './servers.mjs';
-import { openApp, idle } from './helpers.mjs';
+import { openApp, idle, unfold } from './helpers.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const site = await startSite(ROOT); const mock = await startMock();
@@ -73,6 +73,7 @@ const out = {};
   const gitlab = await startGitlab();
   const { page: p, context } = await openApp({ browser, site: site.url, mock });
   await p.click('#settings-btn');
+  await unfold(p, '#gitlab-settings');
   await p.fill('#gitlab-url', gitlab.url);
   await p.waitForSelector('#gitlab-settings .gitlab-found.ok');
   await p.fill('#gitlab-client-id', 'my-app');

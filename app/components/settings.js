@@ -2,10 +2,12 @@ import { $ } from '../dom.js';
 import { createPicker } from './picker.js';
 import { listThemes, applyTheme } from '../theme.js';
 import { defaultNote, defaultNoteFor } from './default-note.js';
+import { configDefault } from '../config.js';
 
-// The settings dialog: connection, system prompt, theme, and local data.
+// The settings dialog, in four groups: Connection, Chat, Connectors and Your data.
 export function createSettings({
   getSettings,
+  hasSignIn = () => false,
   onSave,
   onDeleteAll,
   onExport,
@@ -18,6 +20,24 @@ export function createSettings({
     systemPrompt: $('set-system'),
   };
   const status = $('settings-status');
+  const fold = $('own-server');
+
+  // The URL and key fold away when sign-in is set up, since then they're optional. The fold is open
+  // whenever either is in use, so nothing in use is hidden. Without sign-in they're the way in, so
+  // they show plainly, with no fold title.
+  function showOwnServer() {
+    const s = getSettings();
+    fold.classList.toggle('plain', !hasSignIn());
+    if (!hasSignIn()) {
+      fold.open = true;
+    } else if (s.apiKey) {
+      fold.open = true;
+    } else if (!s.baseUrl) {
+      fold.open = true; // signing in needs a URL too
+    } else {
+      fold.open = s.baseUrl !== configDefault('baseUrl');
+    }
+  }
 
   function setStatus(text, kind = '') {
     status.textContent = text;
@@ -123,6 +143,7 @@ export function createSettings({
       themes.set(listThemes(), s.theme);
       for (const note of [...notes, themeNote]) note.update();
       showStats.checked = s.showStats;
+      showOwnServer();
       setStatus(message);
       if (!dialog.open) dialog.showModal();
     },

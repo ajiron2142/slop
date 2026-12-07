@@ -4,7 +4,7 @@
 // filled in, errors and answers that aren't text, and the browser's own sign-in (a cookie here, standing
 // in for Kerberos) sent only when asked. Runs against a fake API (startApi, below) that knows nothing of slop.
 import http from 'node:http';
-import { openApp, send } from '../helpers.mjs';
+import { openApp, send, unfold } from '../helpers.mjs';
 
 const thingsSpec = (base) => ({
   openapi: '3.0.3',
@@ -112,6 +112,7 @@ export default async function ({ browser, site, mock, check }) {
   check('only path and query parameters become inputs, a $ref one included', JSON.stringify(unit.schema) === JSON.stringify({ type: 'object', properties: { limit: { type: 'integer', description: 'How many.' }, tags: { type: 'array', items: { type: 'string' } } } }));
 
   await p.click('#settings-btn');
+  await unfold(p, '#mcp-settings');
   check('Settings has an OpenAPI part under the MCP servers', (await p.textContent('#mcp-settings .openapi-form')).includes('OpenAPI specs'));
   check('Add waits for an address', await p.isDisabled('#mcp-settings button:text-is("Connect API")'));
   check('the browser\'s sign-in is off until you tick it', !(await p.isChecked('#openapi-signin')) && (await p.textContent('.openapi-form label.check')).startsWith('Use my browser sign-in (Kerberos, cookies)'));

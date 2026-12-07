@@ -76,6 +76,14 @@ export async function until(test, ms = 3000) {
   }
 }
 
+// Settings folds each connector away, and opening Settings keeps a fold as it was, so a suite opens one
+// before using what's in it. Opens the fold that holds `part` and returns its title.
+export const unfold = (page, part) => page.$eval(part, (box) => {
+  const fold = box.closest('details');
+  fold.open = true;
+  return fold.querySelector('summary').textContent;
+});
+
 // A real 1×1 PNG, for attachment tests.
 // What a reply lists as done: its activity steps this tab (each tool's label), or the saved "Read …" line.
 export const stepsLine = (page, sel = '.msg.assistant:last-of-type') => page.$eval(sel, (m) => m.querySelector('.tool-log')?.textContent

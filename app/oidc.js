@@ -256,9 +256,9 @@ export function renderSignIn(box, auth, { onSignOut, hasKey }) {
       go.addEventListener('click', () => auth.signIn().catch((e) => {
         box.append(el('span', 'signin-error', e.message));
       }));
-      let hint = 'or use an API key below';
-      if (hasKey()) hint = keyNote;
-      box.replaceChildren(go, el('span', 'signin-hint', hint));
+      // No "or use a key": the fold below says that, and a second way in here only adds a question.
+      box.replaceChildren(go);
+      if (hasKey()) box.append(el('span', 'signin-hint', keyNote));
     }
   };
   draw();

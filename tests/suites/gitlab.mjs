@@ -2,7 +2,7 @@
 // to use), connecting with a token that may only read, a project per chat, the four read-only
 // tools, and refusing a token that could write. Runs against a fake GitLab (startGitlab).
 import { startGitlab } from '../servers.mjs';
-import { openApp, send, idle, stepsLine, until } from '../helpers.mjs';
+import { openApp, send, idle, stepsLine, until, unfold } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const gitlab = await startGitlab();
@@ -13,7 +13,7 @@ export default async function ({ browser, site, mock, check }) {
   check('no GitLab item in the attach menu until connected', await p.isHidden('#attach-menu [data-action="gitlab"]'));
 
   await p.click('#settings-btn');
-  check('Settings has an optional GitLab part', (await box()).includes('GitLab (optional)'));
+  check('Settings has GitLab in a fold of its own, marked optional', (await unfold(p, '#gitlab-settings')) === 'GitLab optional');
   const connectShown = async () => await p.isVisible('#gitlab-client-id') && await p.isVisible('#gitlab-settings button:text-is("Connect GitLab")');
   check('with no address, there\'s no Application ID box or Connect yet', !(await p.isVisible('#gitlab-client-id')) && !(await p.isVisible('#gitlab-settings button:text-is("Connect GitLab")')));
   await p.fill('#gitlab-url', 'https://example.invalid');
@@ -117,6 +117,7 @@ export default async function ({ browser, site, mock, check }) {
 
   // A token that could write is refused and never kept.
   await p.click('#settings-btn');
+  await unfold(p, '#gitlab-settings'); // closed again after the reload
   await p.click('#gitlab-settings button:text-is("Disconnect")');
   check('Disconnect forgets the token and hides the menu item', (await box()).includes('Connect GitLab') && await p.isHidden('#attach-menu [data-action="gitlab"]'));
   gitlab.scope = 'openid read_api api';

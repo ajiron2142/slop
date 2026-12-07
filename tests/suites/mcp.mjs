@@ -4,7 +4,7 @@
 // calls answered as JSON or as events, long results cut, errors, a session the server forgot, Stop, the
 // time limit, and Disconnect. Runs against a fake MCP server (startMcp, below) that knows nothing of slop.
 import http from 'node:http';
-import { openApp, send, idle, stepsLine, until } from '../helpers.mjs';
+import { openApp, send, idle, stepsLine, until, unfold } from '../helpers.mjs';
 
 // The fake server's tools: five marked read-only, and four that must stay hidden.
 const TOOLS = [
@@ -107,7 +107,6 @@ export default async function ({ browser, site, mock, check }) {
     };
   };
   const { page: p, context, errors } = await openApp({ browser, site, mock }, { init });
-  const box = () => p.textContent('#mcp-settings');
   const note = () => p.textContent('#mcp-settings .mcp-note');
   const connect = async (url, token = '') => {
     await p.fill('#mcp-url', url);
@@ -119,7 +118,7 @@ export default async function ({ browser, site, mock, check }) {
 
   check('no MCP switch in the + menu until a server is connected', !(await p.$('#attach-menu [data-action="mcp"]')));
   await p.click('#settings-btn');
-  check('Settings has an optional MCP part', (await box()).includes('MCP servers (optional)'));
+  check('Settings has the MCP servers in a fold of their own, marked optional', (await unfold(p, '#mcp-settings')) === 'MCP servers optional');
   check('Connect waits for an address', await p.isDisabled('#mcp-settings button:text-is("Connect server")'));
 
   await connect('ftp://example.com/mcp');
@@ -233,6 +232,7 @@ export default async function ({ browser, site, mock, check }) {
 
   // Disconnect: gone from Settings and the menu, and a new connect gets a new key.
   await p.click('#settings-btn');
+  await unfold(p, '#mcp-settings'); // closed again after the reload
   await p.click('#mcp-settings .mcp-server button:text-is("Disconnect")');
   await p.waitForFunction(() => !document.querySelector('#mcp-settings .mcp-server'), null, { timeout: 3000 }).catch(() => {});
   check('Disconnect removes the server from Settings and the + menu', !(await p.$('#mcp-settings .mcp-server')) && !(await p.$(item)));

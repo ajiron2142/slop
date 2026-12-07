@@ -1,7 +1,6 @@
 /* GitLab (optional add-on): its part of Settings with the setup steps, the project picker, and the chip. */
-.gitlab-settings { display: grid; gap: 10px; margin: 6px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.gitlab-settings { display: grid; gap: 10px; }
 .gitlab-settings:empty { display: none; }
-.gitlab-head { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .gitlab-settings label { margin-bottom: 0; }
 .gitlab-found { font-size: 12px; }
 .gitlab-found.ok { color: var(--add); }

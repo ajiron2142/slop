@@ -4,7 +4,7 @@
 // they read, Microsoft's errors, and refusing a token that could do more than read. Runs against a
 // fake Microsoft 365 answered inside the browser (fakeMicrosoft).
 import { fakeMicrosoft } from '../servers.mjs';
-import { openApp, send, idle, stepsLine, until } from '../helpers.mjs';
+import { openApp, send, idle, stepsLine, until, unfold } from '../helpers.mjs';
 
 const TENANT = 'contoso.onmicrosoft.com';
 const CLIENT = '1b2c3d4e-0000-4a5b-8c9d-0123456789ab';
@@ -22,7 +22,7 @@ export default async function ({ browser, site, mock, check }) {
 
   // Settings: what to ask IT for, then the two IDs.
   await p.click('#settings-btn');
-  check('Settings has an optional Microsoft 365 part', (await box()).includes('Microsoft 365 (optional)'));
+  check('Settings has Microsoft 365 in a fold of its own, marked optional', (await unfold(p, '#m365-settings')) === 'Microsoft 365 optional');
   check('it shows just the two IDs and Connect, no setup steps', await p.isVisible('#m365-tenant') && await p.isVisible('#m365-client-id') && !(await p.$('#m365-settings ol, #m365-settings .m365-ticks')));
   const connect = '#m365-settings button:text-is("Connect Microsoft 365")';
   check('Connect waits for both IDs', await p.isDisabled(connect));
@@ -92,6 +92,7 @@ export default async function ({ browser, site, mock, check }) {
 
   // Turning both on: disconnect, switch them on, connect again.
   await p.click('#settings-btn');
+  await unfold(p, '#m365-settings'); // closed again after the sign-in's reload
   await p.click('#m365-settings button:text-is("Disconnect")');
   await p.check('#m365-calendar');
   await p.check('#m365-files');
@@ -100,6 +101,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.waitForFunction(() => document.getElementById('settings-status').textContent.includes('Sign-in failed'));
   check('before an admin approves them, sign-in says Microsoft\'s reason', (await p.textContent('#settings-status')).includes('Sign-in failed: AADSTS65004') && !(await box()).includes('Connected as'));
   ms.adminOnly = []; // the admin approved them
+  await unfold(p, '#m365-settings'); // closed again after the sign-in's reload
   await p.click(connect);
   await p.waitForFunction(() => document.querySelector('#m365-settings')?.textContent.includes('Connected as'));
   check('with both switches on, sign-in also asks for Calendars.Read and Files.Read.All', ms.authorize.at(-1)?.scope === 'openid profile offline_access Mail.Read Chat.Read Calendars.Read Files.Read.All');
@@ -188,6 +190,7 @@ export default async function ({ browser, site, mock, check }) {
 
   // A token that could do more than read is refused and never kept.
   await p.click('#settings-btn');
+  await unfold(p, '#m365-settings'); // closed again after the sign-in's reload
   await p.click('#m365-settings button:text-is("Disconnect")');
   check('Disconnect forgets the token and hides the menu item', (await box()).includes('Connect Microsoft 365') && await p.isHidden(row) && !(await p.evaluate(() => sessionStorage.getItem('m365-tokens'))));
   ms.scope += ' Mail.Send';
@@ -206,6 +209,7 @@ export default async function ({ browser, site, mock, check }) {
   s.on('console', (m) => { if (/Content Security Policy/i.test(m.text()) && !m.text().includes('/config.json')) blocked.push(m.text()); }); // config.json is the sign-in add-on's, unused here
   await s.goto(site);
   await s.waitForSelector('#settings[open]');
+  await unfold(s, '#m365-settings');
   await s.fill('#m365-tenant', TENANT);
   await s.fill('#m365-client-id', CLIENT);
   await s.click(connect);

@@ -243,7 +243,6 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
 
   function draw(message = '') {
     if (!box) return;
-    const head = el('div', 'gitlab-head', 'GitLab (optional)');
     const urlInput = el('input');
     Object.assign(urlInput, {
       id: 'gitlab-url',
@@ -257,7 +256,7 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
     const status = el('span', 'gitlab-found');
     urlLabel.append(urlInput, status);
     if (!auth?.signedIn()) urlLabel.append(defaultNoteFor(urlInput, 'gitlabUrl').node); // config defaults
-    const nodes = [head, urlLabel];
+    const nodes = [urlLabel];
 
     // ---- connected: who, and Disconnect ----
     if (auth?.signedIn()) {

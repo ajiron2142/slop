@@ -967,6 +967,7 @@ const modelPicker = createPicker($('model-picker'), {
 
 const settings = createSettings({
   getSettings: () => state.settings,
+  hasSignIn: () => Boolean(state.auth), // sign-in
   async onSave(changes, { quiet } = {}) {
     await changeSettings(changes);
     signInBox?.draw(); // sign-in: which one is in use may have changed
@@ -976,11 +977,11 @@ const settings = createSettings({
     }
     // Said here as well as on the page behind, so a URL or key LiteLLM turns down shows where it was typed.
     const problem = await refreshModels();
-    if (problem) return [`Saved. ${problem}`, 'bad'];
-    if (!state.models.length) return ['Saved.', 'ok'];
+    if (problem) return [problem, 'bad'];
+    if (!state.models.length) return ['', ''];
     let using = 'your API key';
     if (!state.settings.apiKey) using = 'your sign-in'; // sign-in
-    return [`Saved. Connected with ${using} (${state.models.length} models).`, 'ok'];
+    return [`Connected with ${using} (${state.models.length} models).`, 'ok'];
   },
   async onDeleteAll() {
     if (!confirm('Delete all chats, settings and your API key from this browser?')) return ['', ''];
@@ -1123,7 +1124,7 @@ async function init() {
     let message = note;
     if (!message) {
       if (state.auth) {
-        message = `Welcome! ${state.auth.label} to start, or enter an API key.`;
+        message = `Welcome! ${state.auth.label} to start.`;
       } else {
         message = 'Enter your API key to start.';
       }

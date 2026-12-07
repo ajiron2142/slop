@@ -378,8 +378,7 @@ export function createM365({ box, menuItem, getSettings, saveSettings, onChange 
 
   function draw(message = '') {
     if (!box) return;
-    const head = el('div', 'm365-head', 'Microsoft 365 (optional)');
-    const nodes = [head];
+    const nodes = [];
     if (auth?.signedIn()) {
       // ---- connected: who, and Disconnect ----
       const out = el('button', 'btn', 'Disconnect');

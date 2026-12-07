@@ -28,6 +28,10 @@ export default async function ({ browser, site, mock, check }) {
   await p.waitForSelector('#settings[open]');
   check('config.json fills in the base URL', (await p.inputValue('#set-base-url')) === mock.url);
   check('the welcome asks you to sign in', (await p.textContent('#settings-status')).includes('Sign in to start') && (await p.textContent('#signin button')) === 'Sign in');
+  // With sign-in set up the URL and key are optional, so they fold away under one title.
+  const folded = () => p.$eval('#own-server', (d) => !d.open);
+  check('the URL and key fold away, under a title that says they\'re optional', await folded() && (await p.textContent('#own-server summary')) === 'Use my own server or key optional');
+  check('Sign in stands alone, with no "or use a key" beside it', (await p.textContent('#signin')) === 'Sign in');
 
   await p.click('#signin button');
   await until(() => bearer() === 'Bearer at-1', 5000); // to the provider and back
@@ -44,19 +48,25 @@ export default async function ({ browser, site, mock, check }) {
   // A pasted key stands in for the sign-in at once, and clearing it goes back, with no reload either way.
   await p.click('#settings-btn');
   check('signed in with no key, Settings doesn\'t mention a key in use', !(await p.textContent('#signin')).includes('in use'));
+  check('signed in, the fold stays closed', await folded());
   mock.rejected.add('sk-wrong');
+  await p.click('#own-server summary');
   await p.fill('#set-api-key', 'sk-wrong');
   await p.press('#set-api-key', 'Enter');
-  check('a key LiteLLM turns down says so in Settings, where it was typed', await until(async () => (await p.textContent('#settings-status')) === 'Saved. Could not load models: HTTP 401: token expired'));
+  check('a key LiteLLM turns down says so in Settings, where it was typed', await until(async () => (await p.textContent('#settings-status')) === 'Could not load models: HTTP 401: token expired'));
   check('a turned-down key isn\'t swapped for the sign-in behind your back', bearer() === 'Bearer sk-wrong');
   await p.fill('#set-api-key', 'sk-mine');
   await p.locator('#set-api-key').blur();
-  check('a pasted key wins over the sign-in straight away', await until(async () => (await p.textContent('#settings-status')) === 'Saved. Connected with your API key (40 models).') && bearer() === 'Bearer sk-mine');
+  check('a pasted key wins over the sign-in straight away', await until(async () => (await p.textContent('#settings-status')) === 'Connected with your API key (40 models).') && bearer() === 'Bearer sk-mine');
   check('Settings says the key is in use, and how to go back', (await p.textContent('#signin')).includes('Signed in as alice') && (await p.textContent('#signin')).includes('The API key below is in use. Clear it to use your sign-in.'));
   await p.click('#close-settings');
   await send(p, 'echo with my key');
   check('chatting uses the pasted key while signed in', bearer() === 'Bearer sk-mine');
   await p.click('#settings-btn');
+  await p.$eval('#own-server', (d) => { d.open = false; }); // so the check below sees Settings open it
+  await p.click('#close-settings');
+  await p.click('#settings-btn');
+  check('with a key in use, Settings opens with the fold open', !(await folded()));
   await p.fill('#set-api-key', '');
   await p.keyboard.press('Escape');
   check('closing with Escape still saves what was typed', await until(() => bearer() === 'Bearer at-1'));
@@ -64,6 +74,7 @@ export default async function ({ browser, site, mock, check }) {
   check('clearing the key goes back to the sign-in, with no reload', bearer() === 'Bearer at-1' && idp.grants.join() === 'authorization_code');
   await p.click('#settings-btn');
   check('with the key cleared, Settings no longer mentions it', !(await p.textContent('#signin')).includes('in use') && (await p.inputValue('#set-api-key')) === '');
+  check('and the fold is closed again', await folded());
   await p.click('#close-settings');
 
   // After a 401: one fresh token, and the same request again.

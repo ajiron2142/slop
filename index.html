@@ -79,27 +79,39 @@
   <dialog id="settings" class="settings themed">
     <button id="close-settings" class="icon-btn settings-close" aria-label="Close settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2>Settings</h2>
-    <label>LiteLLM base URL
-      <input id="set-base-url" type="url" autofocus placeholder="https://litellm.example.com" autocomplete="off" spellcheck="false">
-    </label>
+    <h3 class="settings-sec">Connection</h3>
     <div id="signin" class="signin" hidden></div><!-- sign-in: filled by app/oidc.js when config.json sets it up -->
-    <!-- The key has a form and a username of its own, so a password manager that offers to save it
-         never takes another box (like the model search) as its username. -->
-    <form id="key-form" class="key-form">
-      <input type="text" name="username" autocomplete="username" value="LiteLLM API key" hidden>
-      <label>API key
-        <input id="set-api-key" type="password" placeholder="sk-..." autocomplete="current-password" spellcheck="false">
+    <p id="settings-status" class="settings-status" role="status"></p>
+    <!-- The URL and key. With sign-in set up they're optional, so they fold away; settings.js opens the fold
+         when either is in use, and hides its title when there's no sign-in, since then they're the way in. -->
+    <details id="own-server" class="settings-fold" open>
+      <summary>Use my own server or key <small>optional</small></summary>
+      <label>LiteLLM URL
+        <input id="set-base-url" type="url" autofocus placeholder="https://litellm.example.com" autocomplete="off" spellcheck="false">
       </label>
-    </form>
+      <!-- The key has a form and a username of its own, so a password manager that offers to save it
+           never takes another box (like the model search) as its username. -->
+      <form id="key-form" class="key-form">
+        <input type="text" name="username" autocomplete="username" value="LiteLLM API key" hidden>
+        <label>API key
+          <input id="set-api-key" type="password" placeholder="sk-..." autocomplete="current-password" spellcheck="false">
+        </label>
+      </form>
+    </details>
+    <h3 class="settings-sec">Chat</h3>
     <label>System prompt (optional)
       <textarea id="set-system" rows="3"></textarea>
     </label>
-    <div id="gitlab-settings" class="gitlab-settings"></div><!-- gitlab: filled by app/gitlab/gitlab.js -->
-    <div id="m365-settings" class="m365-settings"></div><!-- m365: filled by app/m365/m365.js -->
-    <div id="mcp-settings" class="mcp-settings"></div><!-- mcp: filled by app/mcp/mcp.js -->
     <div class="field">Theme <div class="picker block" id="theme-picker"></div></div>
     <label class="check"><input type="checkbox" id="set-stats"> Show detailed stats <span>Adds a Stats button to each reply.</span></label>
-    <p id="settings-status" class="settings-status" role="status"></p>
+    <h3 class="settings-sec">Connectors</h3><!-- gitlab m365 mcp: goes with the last of them -->
+    <details class="settings-fold"><summary>GitLab <small>optional</small></summary><!-- gitlab -->
+      <div id="gitlab-settings" class="gitlab-settings"></div></details><!-- gitlab: filled by app/gitlab/gitlab.js -->
+    <details class="settings-fold"><summary>Microsoft 365 <small>optional</small></summary><!-- m365 -->
+      <div id="m365-settings" class="m365-settings"></div></details><!-- m365: filled by app/m365/m365.js -->
+    <details class="settings-fold"><summary>MCP servers <small>optional</small></summary><!-- mcp -->
+      <div id="mcp-settings" class="mcp-settings"></div></details><!-- mcp: filled by app/mcp/mcp.js -->
+    <h3 class="settings-sec">Your data</h3>
     <div class="row">
       <button id="export-btn" class="btn">Export chats</button>
       <button id="import-btn" class="btn">Import chats</button>

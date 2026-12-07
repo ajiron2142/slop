@@ -10,7 +10,16 @@ export default async function ({ browser, site, mock, check }) {
   await p.fill('#set-api-key', 'sk-test');
   await p.locator('#set-api-key').blur();
   await p.waitForSelector('#model-picker .model:not([disabled])');
-  check('leaving the key box saves it, and says LiteLLM took it', await until(async () => (await p.textContent('#settings-status')) === 'Saved. Connected with your API key (40 models).'));
+  check('leaving the key box saves it, and says LiteLLM took it', await until(async () => (await p.textContent('#settings-status')) === 'Connected with your API key (40 models).'));
+  // The status sits at the top of Connection, so it shows where you just typed, with no scrolling.
+  check('the status is above the URL and key, not under the rest of Settings', await p.evaluate(() => {
+    const top = (id) => document.getElementById(id).getBoundingClientRect().top;
+    return top('settings-status') < top('set-base-url') && top('settings-status') < top('set-system');
+  }));
+  check('without sign-in the URL and key show plainly, with no fold title', await p.evaluate(() => {
+    const fold = document.getElementById('own-server');
+    return fold.open && getComputedStyle(fold.querySelector('summary')).display === 'none';
+  }));
   // Chrome takes the text box before a password field as its username, form or no form: the key has a
   // form of its own with its own username, so a model search is never saved as one.
   check('the API key has its own form and username, so password managers never pair it with another box', await p.evaluate(() => {

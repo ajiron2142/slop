@@ -506,7 +506,6 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
   function draw(message = '') {
     drawMenu();
     if (!box) return;
-    const head = el('div', 'mcp-head', 'MCP servers (optional)');
 
     // ---- the address ----
     const urlInput = el('input');
@@ -589,7 +588,7 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
     // ---- the parts, in order ----
     const api = (s) => s.kind === 'openapi'; // openapi: APIs are listed in their own part
     const mcpRows = servers().filter((s) => !api(s)).map(serverRow); // openapi: only MCP servers here
-    box.replaceChildren(head, ...mcpRows, urlLabel, tokenForm, row, hint);
+    box.replaceChildren(...mcpRows, urlLabel, tokenForm, row, hint);
     // openapi: APIs are added from their own form, under the MCP part.
     const addSpec = async (url, signIn) => { // openapi
       await connect(url, '', { kind: 'openapi', signIn }); // openapi

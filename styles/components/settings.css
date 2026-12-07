@@ -25,8 +25,22 @@ dialog.settings {
   outline: none;
 }
 .settings label input:focus, .settings label textarea:focus { border-color: var(--accent); }
-.settings .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.settings-status { min-height: 1.2em; margin: 4px 0 0; font-size: 13px; }
+.settings .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+/* The groups: Connection, Chat, Connectors, Your data. */
+.settings-sec { margin: 18px 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.settings h2 + .settings-sec { margin-top: 0; }
+/* Under the sign-in, so what happened is where you just typed or clicked. Empty, it takes no room. */
+.settings-status { margin: 0 0 12px; font-size: 13px; }
+.settings-status:empty { display: none; }
+/* A fold: the browser's own <details>, one line until opened. */
+.settings-fold { margin-bottom: 8px; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.settings-fold > summary { padding: 9px 12px; font-size: 14px; color: var(--ink); cursor: pointer; }
+.settings-fold > summary small { margin-left: 6px; font-size: 12px; color: var(--muted); }
+.settings-fold[open] { padding: 0 12px 12px; }
+.settings-fold[open] > summary { margin: 0 -12px 10px; }
+/* No sign-in: the URL and key are the way in, so they show plainly, with no fold around them. */
+.settings-fold.plain { padding: 0; border: 0; }
+.settings-fold.plain > summary { display: none; }
 .settings-status.ok { color: #1f7a45; }
 .settings-status.bad { color: #b42318; }
 .settings .hint { margin: 14px 0 0; font-size: 12px; color: var(--muted); }
@@ -34,8 +48,8 @@ dialog.settings {
 .settings label.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .settings label.check span { grid-column: 2; font-size: 12px; color: var(--muted); }
 
-/* Sign-in (optional add-on): shown above the API key only when config.json sets it up. */
-.signin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+/* Sign-in (optional add-on): shown at the top of Connection only when config.json sets it up. */
+.signin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
 .signin-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
 .signin-hint, .signin-error { font-size: 12.5px; color: var(--muted); }
 /* Under the name, not squeezed beside Sign out. */
