@@ -12,7 +12,7 @@ python3 -m http.server 8000
 
 Open http://localhost:8000 (not the file directly; browsers won't load the scripts that way), then enter your LiteLLM URL and API key in Settings.
 
-Your LiteLLM must allow requests from the page's origin (CORS). The page only connects to `https://` URLs; for an `http://` LiteLLM, change `connect-src https:` to `connect-src https: http:` in `index.html`.
+Your LiteLLM must allow requests from the page's origin (CORS). The page only connects to `https://` URLs, plus servers on your own computer (`http://localhost`, `http://127.0.0.1`) when slop itself is served there over http; for any other `http://` LiteLLM, change `connect-src https:` to `connect-src https: http:` in `index.html`.
 
 ## Deploy
 
@@ -116,7 +116,7 @@ The suites run the real page in a headless browser against a fake LiteLLM, GitLa
 
 ## Security
 
-- A strict Content-Security-Policy in `index.html`: only this site's own scripts, styles, fonts and images, and connections only to `https://` URLs.
+- A strict Content-Security-Policy in `index.html`: only this site's own scripts, styles, fonts and images, and connections only to `https://` URLs (and, when slop is served over http on your own computer, to its own files and servers on that computer).
 - Replies are rendered as markdown and always sanitised with DOMPurify; everything else (titles, your messages, file names) goes in as plain text.
 - Your API key and chats live only in this browser's IndexedDB and go nowhere but your LiteLLM URL. **Delete all local data** in Settings removes them.
 - Attachments are read in the browser: images up to 10 MB, text files cut at 100,000 characters. Imported chats are checked before they're saved.
