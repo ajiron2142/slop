@@ -72,15 +72,34 @@ export function createSettings({
   });
   $('theme-picker').after(themeNote.node);
 
-  // ---- buttons ----
-
   const read = () => ({
     baseUrl: fields.baseUrl.value.trim(),
     apiKey: fields.apiKey.value.trim(),
     systemPrompt: fields.systemPrompt.value,
   });
 
-  $('save-settings').addEventListener('click', () => run(() => onSave(read())));
+  // ---- saving ----
+
+  // Each box saves itself when it's left (or on Enter), like the theme and the stats switch, so there's
+  // no Save to forget. The base URL and the key load the models again, and the status says how that went.
+  // Named: each box and closing the dialog use it.
+  const save = (key) => {
+    const value = read()[key];
+    if (value === getSettings()[key]) return;
+    if (key === 'systemPrompt') {
+      onSave({ systemPrompt: value }, { quiet: true });
+    } else {
+      run(() => onSave({ [key]: value }));
+    }
+  };
+  for (const [key, input] of Object.entries(fields)) input.addEventListener('change', () => save(key));
+  // Closing with Escape can skip leaving the box, so nothing typed is lost that way either.
+  dialog.addEventListener('close', () => {
+    for (const key of Object.keys(fields)) save(key);
+  });
+
+  // ---- buttons ----
+
   $('delete-all').addEventListener('click', () => run(onDeleteAll));
   $('export-btn').addEventListener('click', () => run(onExport));
   $('import-btn').addEventListener('click', () => $('import-file').click());

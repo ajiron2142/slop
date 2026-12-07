@@ -71,7 +71,7 @@ To change it later: `oc create configmap slop-config --from-file=config.json --d
 
 ## Sign-in (optional)
 
-Instead of pasting an API key, people can sign in with your organisation's identity provider (Microsoft Entra ID, GitLab, Keycloak or any other OpenID Connect provider). It runs entirely in the browser (authorization code with PKCE, no backend and no secret), and it only turns on when `config.json` (see above) has an `"oidc"` section.
+Instead of pasting an API key, people can sign in with your organisation's identity provider (Microsoft Entra ID, GitLab, Keycloak or any other OpenID Connect provider). It runs entirely in the browser (authorization code with PKCE, no backend and no secret), and it only turns on when `config.json` (see above) has an `"oidc"` section. A pasted API key (a LiteLLM virtual key, say) always wins over the sign-in, and Settings says so; clear the key to go back to the sign-in. Either way takes effect at once, with no reload.
 
 ```json
 {
@@ -234,7 +234,7 @@ Or with Node.js: `npm ci`, `npx playwright install chromium`, then `npm test`. P
 - A strict Content-Security-Policy in `index.html`: only this site's own scripts, styles, fonts and images, and connections only to `https://` URLs (and, when slop is served over http on your own computer, to its own files and servers on that computer).
 - Model replies are rendered as markdown and always sanitised with DOMPurify; links open in a new tab without access to this page. Remote images in replies are blocked.
 - Everything else (titles, your messages, file names) is inserted as plain text, never as HTML.
-- Your API key and chats live only in this browser's IndexedDB and are sent nowhere except your LiteLLM URL. Clear the key and Save to remove it, or use **Delete all local data**.
+- Your API key and chats live only in this browser's IndexedDB and are sent nowhere except your LiteLLM URL. Clear the key (Settings saves each box when you leave it) to remove it, or use **Delete all local data**.
 - Attachments are read in the browser: images up to 10 MB, text files cut at 100,000 characters. Imported chat files are validated before saving.
 - A connected folder is read-only: the browser grants read access only, and nothing in the app can write. The model can only reach files inside the folder you picked, and the browser asks for permission again after a reload. Every path the model sees or gives starts with the folder's name (`test/src/app.js` in a folder called `test`), so it's always clear where a file is; a path without it is refused. Browsers never tell a page where the folder is on your disk, so that's as full as a path gets. Files the model reads are sent to your LiteLLM URL like any message. What listing and searching leave out comes only from the folder's own `.gitignore` files (each one covers its folder and below, as in git), plus `.git` itself; a folder without one is read in full, and a folder you name explicitly is always listed. Searches also skip lockfiles, minified files and binaries, and stop at 100 matching lines. Long files come back 1,000 lines at a time, and files over 4 MB aren't read. Disconnect with the × on the folder chip.
 - **Smart paste keeps long pastes in this tab only.** A paste over 500 lines (or about 40,000 characters) becomes a chip instead of text. The model gets the first and last 10 lines and two tools, `search_paste` and `read_paste`, to look at the rest, so it only sends what it needs. The text is never saved: a reload forgets it, and the chat keeps just the chip.

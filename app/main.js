@@ -225,6 +225,8 @@ function showModels() {
 // state.infoReady): the list may have dropped the chosen model, and the reply's output limit comes
 // from the info.
 // A newer refresh wins over one still waiting.
+// Returns why the models didn't load, '' when they did (or when there was nothing to ask with, or a newer
+// refresh took over).
 let refreshing = 0;
 async function refreshModels() {
   const s = state.settings;
@@ -233,7 +235,7 @@ async function refreshModels() {
   state.models = [];
   showModels();
   render();
-  if (!ready) return;
+  if (!ready) return '';
   state.infoReady = getModelInfo(s).then((info) => {
     if (run === refreshing) {
       state.modelInfo = info;
@@ -248,21 +250,24 @@ async function refreshModels() {
   });
   state.listReady = (async () => {
     let models = [];
+    let problem = '';
     try {
       models = await listModels(s);
       notify('');
     } catch (e) {
-      if (run === refreshing) notify(`Could not load models: ${e.message}`);
+      problem = `Could not load models: ${e.message}`;
+      if (run === refreshing) notify(problem);
     }
-    if (run !== refreshing) return;
+    if (run !== refreshing) return '';
     state.models = models;
     // Only when none was ever chosen (a first visit): a chosen model that's gone stays, and sending says so.
     if (models.length && !s.model) s.model = models[0];
     showModels();
     render();
     await store.saveSettings(s);
+    return problem;
   })();
-  await state.listReady;
+  return state.listReady;
 }
 
 // ---- tool calls ----
@@ -969,12 +974,18 @@ const settings = createSettings({
   async onSave(changes, { quiet } = {}) {
     Object.assign(state.settings, changes);
     await store.saveSettings(state.settings);
+    signInBox?.draw(); // sign-in: which one is in use may have changed
     if (quiet) {
       render();
       return ['', ''];
     }
-    await refreshModels();
-    return ['Saved.', 'ok'];
+    // Said here as well as on the page behind, so a URL or key LiteLLM turns down shows where it was typed.
+    const problem = await refreshModels();
+    if (problem) return [`Saved. ${problem}`, 'bad'];
+    if (!state.models.length) return ['Saved.', 'ok'];
+    let using = 'your API key';
+    if (!state.settings.apiKey) using = 'your sign-in'; // sign-in
+    return [`Saved. Connected with ${using} (${state.models.length} models).`, 'ok'];
   },
   async onDeleteAll() {
     if (!confirm('Delete all chats, settings and your API key from this browser?')) return ['', ''];
@@ -1092,7 +1103,10 @@ async function setUpSignIn(config) {
     if (!config?.oidc) return '';
     state.auth = createAuth(config.oidc);
     useSignIn((options) => state.auth.getToken(options));
-    signInBox = renderSignIn($('signin'), state.auth, { onSignOut: refreshModels });
+    signInBox = renderSignIn($('signin'), state.auth, {
+      onSignOut: refreshModels,
+      hasKey: () => Boolean(state.settings.apiKey),
+    });
     return await state.auth.handleCallback();
   } catch (e) {
     return e.message;

@@ -1,5 +1,6 @@
 // Sign-in (optional add-on): with no config.json nothing changes; with one, Sign in goes to the
-// identity provider and back, models load with the token, it refreshes on its own and after a 401,
+// identity provider and back, models load with the token, a pasted key takes its place until cleared
+// (no reload either way), it refreshes on its own and after a 401,
 // a refusal after a fresh token shows LiteLLM's own reason, and Sign out goes back to Sign in.
 // The provider is a fake one (startIdp in servers.mjs).
 import { startIdp } from '../servers.mjs';
@@ -39,6 +40,31 @@ export default async function ({ browser, site, mock, check }) {
 
   await send(p, 'echo hello');
   check('chatting works while signed in', (await p.textContent('.msg.assistant:last-of-type .body')).startsWith('Got 0 image') && bearer() === 'Bearer at-1');
+
+  // A pasted key stands in for the sign-in at once, and clearing it goes back, with no reload either way.
+  await p.click('#settings-btn');
+  check('signed in with no key, Settings doesn\'t mention a key in use', !(await p.textContent('#signin')).includes('in use'));
+  mock.rejected.add('sk-wrong');
+  await p.fill('#set-api-key', 'sk-wrong');
+  await p.press('#set-api-key', 'Enter');
+  check('a key LiteLLM turns down says so in Settings, where it was typed', await until(async () => (await p.textContent('#settings-status')) === 'Saved. Could not load models: HTTP 401: token expired'));
+  check('a turned-down key isn\'t swapped for the sign-in behind your back', bearer() === 'Bearer sk-wrong');
+  await p.fill('#set-api-key', 'sk-mine');
+  await p.locator('#set-api-key').blur();
+  check('a pasted key wins over the sign-in straight away', await until(async () => (await p.textContent('#settings-status')) === 'Saved. Connected with your API key (40 models).') && bearer() === 'Bearer sk-mine');
+  check('Settings says the key is in use, and how to go back', (await p.textContent('#signin')).includes('Signed in as alice') && (await p.textContent('#signin')).includes('The API key below is in use. Clear it to use your sign-in.'));
+  await p.click('#close-settings');
+  await send(p, 'echo with my key');
+  check('chatting uses the pasted key while signed in', bearer() === 'Bearer sk-mine');
+  await p.click('#settings-btn');
+  await p.fill('#set-api-key', '');
+  await p.keyboard.press('Escape');
+  check('closing with Escape still saves what was typed', await until(() => bearer() === 'Bearer at-1'));
+  await send(p, 'echo back to sign-in');
+  check('clearing the key goes back to the sign-in, with no reload', bearer() === 'Bearer at-1' && idp.grants.join() === 'authorization_code');
+  await p.click('#settings-btn');
+  check('with the key cleared, Settings no longer mentions it', !(await p.textContent('#signin')).includes('in use') && (await p.inputValue('#set-api-key')) === '');
+  await p.click('#close-settings');
 
   // After a 401: one fresh token, and the same request again.
   mock.rejected.add('at-1');

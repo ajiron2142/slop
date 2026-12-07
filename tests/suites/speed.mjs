@@ -12,7 +12,7 @@ export default async function ({ browser, site, mock, check }) {
 
   await p.fill('#set-base-url', mock.url);
   await p.fill('#set-api-key', 'sk-test');
-  await p.click('#save-settings');
+  await p.locator('#set-api-key').blur();
   await p.waitForSelector('#model-picker .model:not([disabled])');
   await p.click('#theme-picker .model');
   await p.keyboard.type('linen');

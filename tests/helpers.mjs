@@ -29,7 +29,8 @@ export async function openApp({ browser, site, mock }, {
   if (connect) {
     await page.fill('#set-base-url', mock.url);
     await page.fill('#set-api-key', 'sk-test');
-    await page.click('#save-settings');
+    // Leaving the box saves it.
+    await page.locator('#set-api-key').blur();
     await page.waitForSelector('#model-picker .model:not([disabled])');
     await page.click('#close-settings');
   }

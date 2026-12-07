@@ -8,9 +8,9 @@ export default async function ({ browser, site, mock, check }) {
   check('settings opens on first visit', await p.evaluate(() => document.getElementById('settings').open));
   await p.fill('#set-base-url', mock.url);
   await p.fill('#set-api-key', 'sk-test');
-  await p.click('#save-settings');
+  await p.locator('#set-api-key').blur();
   await p.waitForSelector('#model-picker .model:not([disabled])');
-  check('save shows status', (await p.textContent('#settings-status')).includes('Saved'));
+  check('leaving the key box saves it, and says LiteLLM took it', await until(async () => (await p.textContent('#settings-status')) === 'Saved. Connected with your API key (40 models).'));
   // Chrome takes the text box before a password field as its username, form or no form: the key has a
   // form of its own with its own username, so a model search is never saved as one.
   check('the API key has its own form and username, so password managers never pair it with another box', await p.evaluate(() => {

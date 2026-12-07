@@ -43,7 +43,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.fill('#set-api-key', 'sk-test');
   await p.fill('#set-system', 'Be long.');
   check('changing it offers Reset to default', (await noteText(p, '#set-system')) === 'Reset to default');
-  await p.click('#save-settings');
+  await p.locator('#set-system').blur();
   await p.waitForSelector('#model-picker .model:not([disabled])');
   let s = await saved(p);
   check('only your own changes are saved, not the defaults', s.systemPrompt === 'Be long.' && s.apiKey === 'sk-test' && !('baseUrl' in s) && !('theme' in s));
@@ -64,14 +64,14 @@ export default async function ({ browser, site, mock, check }) {
 
   // Typing the default yourself is the same as never changing it.
   await p.fill('#set-system', 'Be kind.');
-  await p.click('#save-settings');
+  await p.locator('#set-system').blur();
   // Kept: Reset already left nothing saved, so this proves saving does NOT store it again; it has to wait.
   await p.waitForTimeout(200);
   check('a value equal to the default isn\'t kept, so it follows the default', !('systemPrompt' in (await saved(p))));
 
   // Delete all with Settings open: the form shows the fresh settings, so nothing old is saved back.
   await p.fill('#set-system', 'Be mine.');
-  await p.click('#save-settings');
+  await p.locator('#set-system').blur();
   p.once('dialog', (d) => d.accept());
   await p.click('#delete-all');
   await p.waitForFunction(() => document.getElementById('settings-status').textContent === 'All local data deleted.');

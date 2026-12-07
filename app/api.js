@@ -36,14 +36,16 @@ const pause = (ms, signal) => new Promise((resolve, reject) => {
 // The base URL exactly as given, like https://litellm.example.com (no "/v1", no trailing slash).
 const endpoint = (baseUrl, path) => baseUrl + path;
 
-// sign-in: when signed in, the token comes from here instead of the pasted API key.
+// sign-in: with no API key pasted, the token comes from here. A pasted key always wins, so it can stand in for
+// the sign-in and clearing it goes back to the sign-in, with no reload either way.
 let signedInToken = null;
 export const useSignIn = (getToken) => {
   signedInToken = getToken;
 };
 
 async function request(settings, path, init = {}, retried = false) {
-  const token = signedInToken && await signedInToken({ force: retried }); // sign-in
+  let token = null; // sign-in
+  if (!settings.apiKey && signedInToken) token = await signedInToken({ force: retried }); // sign-in
   let res;
   try {
     res = await fetch(endpoint(settings.baseUrl, path), {

@@ -227,9 +227,11 @@ export function createAuth(oidc, { name = 'oidc', allowedScopes = null } = {}) {
   };
 }
 
-// The Sign in / Signed in as … part of Settings, shown only when sign-in is configured.
-export function renderSignIn(box, auth, { onSignOut }) {
+// The Sign in / Signed in as … part of Settings, shown only when sign-in is configured. A pasted API key
+// wins over the sign-in (api.js), so while there is one this says so, and how to go back.
+export function renderSignIn(box, auth, { onSignOut, hasKey }) {
   box.hidden = false;
+  const keyNote = 'The API key below is in use. Clear it to use your sign-in.';
   const draw = () => {
     if (auth.signedIn()) {
       const out = el('button', 'btn', 'Sign out');
@@ -247,13 +249,16 @@ export function renderSignIn(box, auth, { onSignOut }) {
         whoText = 'Signed in';
       }
       box.replaceChildren(el('span', 'signin-who', whoText), out);
+      if (hasKey()) box.append(el('span', 'signin-hint', keyNote));
     } else {
       const go = el('button', 'btn primary', auth.label);
       go.type = 'button';
       go.addEventListener('click', () => auth.signIn().catch((e) => {
         box.append(el('span', 'signin-error', e.message));
       }));
-      box.replaceChildren(go, el('span', 'signin-hint', 'or use an API key below'));
+      let hint = 'or use an API key below';
+      if (hasKey()) hint = keyNote;
+      box.replaceChildren(go, el('span', 'signin-hint', hint));
     }
   };
   draw();
