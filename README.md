@@ -99,26 +99,6 @@ Instead of pasting an API key, people can sign in with your organisation's ident
 
 **Provide `config.json`** as above, with the `"oidc"` section added.
 
-**When LiteLLM refuses the token** (a 401 such as "invalid user"), `scripts/litellm_check.py` shows what LiteLLM sees, with slop out of the picture, so you can hand its output to whoever runs LiteLLM. It needs only Python 3, nothing installed, and never prints the key or the token. Run it and it asks for the LiteLLM URL, an API key (typed hidden; Enter skips it) and the token, which it reads from the clipboard after you copy it in slop's browser console while signed in: `copy(JSON.parse(sessionStorage['oidc-tokens']).access_token)` (type `skip` to leave it out).
-
-```sh
-python3 scripts/litellm_check.py
-```
-
-- `LITELLM_URL`, `API_KEY` and `TOKEN` in the environment skip their questions. Each section below runs only when its input is given.
-- **LiteLLM at …:** whether it's up (`/health/readiness`).
-- **API key:** the user, team and email LiteLLM files your working key under (`/key/info`, `/user/info`), and whether `/v1/models` answers.
-- **Sign-in token:** the token's claims (`iss`, `aud`, `scp`, `oid`, `preferred_username`, …, expiry) and LiteLLM's full answer to `/v1/models` with it.
-- **Key user vs token:** which token claims, if any, equal the key's `user_id` or `user_email`. LiteLLM's JWT settings (`user_id_jwt_field`, `user_email_jwt_field`) have to point at one of them.
-- Python on a Mac doesn't read the keychain, so a company CA installed there isn't trusted and the script says so. Export the keychain's certificates (read-only, nothing installed) and run it again:
-
-```sh
-security find-certificate -a -p /Library/Keychains/System.keychain /System/Library/Keychains/SystemRootCertificates.keychain > /tmp/ca.pem
-SSL_CERT_FILE=/tmp/ca.pem python3 scripts/litellm_check.py
-```
-
-- It runs on the `python3` that comes with macOS (3.9) and later, from zsh or bash.
-
 How it behaves: the sign-in lasts while the tab is open (it's kept in that tab's session storage, not saved with your chats); the token is refreshed a minute before it expires; a 401 gets one fresh token and one retry, then shows LiteLLM's own reason for turning it down; Sign out (in Settings) forgets it. The "Signed in as" name is read from the ID token for display only. Under it, Settings shows the claims of the token sent to LiteLLM (`iss`, `aud`, `scp` or `roles`, `ver` and expiry, never the token itself), so a refusal can be checked against LiteLLM's JWT settings. The page's security policy already allows any `https://` address, so nothing else needs configuring.
 
 ## How it's organised
@@ -170,7 +150,6 @@ styles/
 fonts/                self-hosted fonts; fonts.css declares them
 vendor/               marked, DOMPurify, idb-keyval, highlight.js (never edited)
 tests/                browser tests; not part of the deployed app (see tests/README.md)
-scripts/              development helpers: the vendor copy and a LiteLLM sign-in check; never deployed
 ```
 
 **Rules that keep it small:** each UI piece is a `.js` + `.css` pair with the same name (an add-on keeps both in its folder); components use tokens, never fixed colours; themes only set tokens and overrides, never layout; adding anything means adding a file and one line. Features that come and go (like patches or GitLab) each live in their own folder under `app/` and plug in through small hooks tagged with the folder's name, so removing one means deleting its folder, its suite and its tagged lines, and never touches the rest. Nothing UI-related is remembered unless it has to be: pastes and a reply's activity exist only in this tab.
