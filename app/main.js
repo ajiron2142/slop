@@ -1005,6 +1005,8 @@ const settings = createSettings({
     await reloadChatList();
     await refreshModels();
     render();
+    // The form is open with the old values; refill it so they aren't saved back.
+    openSettings();
     return ['All local data deleted.', 'ok'];
   },
   async onExport() {
