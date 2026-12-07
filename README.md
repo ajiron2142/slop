@@ -110,7 +110,14 @@ python3 scripts/litellm_check.py
 - **API key:** the user, team and email LiteLLM files your working key under (`/key/info`, `/user/info`), and whether `/v1/models` answers.
 - **Sign-in token:** the token's claims (`iss`, `aud`, `scp`, `oid`, `preferred_username`, …, expiry) and LiteLLM's full answer to `/v1/models` with it.
 - **Key user vs token:** which token claims, if any, equal the key's `user_id` or `user_email`. LiteLLM's JWT settings (`user_id_jwt_field`, `user_email_jwt_field`) have to point at one of them.
-- Behind a company CA that Python doesn't trust, add `SSL_CERT_FILE=/path/to/ca.pem`.
+- Python on a Mac doesn't read the keychain, so a company CA installed there isn't trusted and the script says so. Export the keychain's certificates (read-only, nothing installed) and run it again:
+
+```sh
+security find-certificate -a -p /Library/Keychains/System.keychain /System/Library/Keychains/SystemRootCertificates.keychain > /tmp/ca.pem
+SSL_CERT_FILE=/tmp/ca.pem python3 scripts/litellm_check.py
+```
+
+- It runs on the `python3` that comes with macOS (3.9) and later, from zsh or bash.
 
 How it behaves: the sign-in lasts while the tab is open (it's kept in that tab's session storage, not saved with your chats); the token is refreshed a minute before it expires; a 401 gets one fresh token and one retry, then shows LiteLLM's own reason for turning it down; Sign out (in Settings) forgets it. The "Signed in as" name is read from the ID token for display only. Under it, Settings shows the claims of the token sent to LiteLLM (`iss`, `aud`, `scp` or `roles`, `ver` and expiry, never the token itself), so a refusal can be checked against LiteLLM's JWT settings. The page's security policy already allows any `https://` address, so nothing else needs configuring.
 

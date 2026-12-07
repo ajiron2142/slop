@@ -22,6 +22,8 @@ import urllib.parse
 import urllib.request
 
 COPY_TOKEN = "copy(JSON.parse(sessionStorage['oidc-tokens']).access_token)"
+# Python on a Mac doesn't read the keychain, where a company CA is usually installed.
+MAC_KEYCHAINS = '/Library/Keychains/System.keychain /System/Library/Keychains/SystemRootCertificates.keychain'
 
 # ---- inputs ----
 
@@ -94,8 +96,10 @@ def get(path, bearer=None):
     except urllib.error.URLError as error:
         message = f'could not connect: {error.reason}'
         # A company CA that Python doesn't trust shows up here; SSL_CERT_FILE points Python at it.
-        if isinstance(error.reason, ssl.SSLError):
-            message += ' (for an internal CA, run with SSL_CERT_FILE=/path/to/ca.pem)'
+        if isinstance(error.reason, ssl.SSLCertVerificationError):
+            message += '\n    Python doesn\'t trust its certificate. On a Mac, export the keychain\'s certificates:'
+            message += f'\n    security find-certificate -a -p {MAC_KEYCHAINS} > /tmp/ca.pem'
+            message += '\n    SSL_CERT_FILE=/tmp/ca.pem python3 scripts/litellm_check.py'
         return 'no answer', message
 
 
@@ -148,6 +152,8 @@ def decode_jwt(raw):
 print(f'LiteLLM at {base}')
 status, body = get('/health/readiness')
 print(f'  /health/readiness: {status}')
+if status == 'no answer':
+    sys.exit('    ' + body)
 health = as_json(body)
 if isinstance(health, dict):
     for field in ['status', 'db', 'litellm_version']:
