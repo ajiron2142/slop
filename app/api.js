@@ -42,6 +42,20 @@ export const useSignIn = (getToken) => {
   signedInToken = getToken;
 };
 
+// The reason a proxy gives for turning a request down, from its JSON body: LiteLLM's error.message, or
+// another proxy's message or detail. '' when it gives none.
+async function reasonFrom(res) {
+  try {
+    const body = await res.json();
+    const m = body?.error?.message ?? body?.message ?? body?.detail;
+    if (!m) return '';
+    if (typeof m === 'string') return m;
+    return JSON.stringify(m);
+  } catch {
+    return '';
+  }
+}
+
 async function request(settings, path, init = {}, retried = false) {
   const token = signedInToken && await signedInToken({ force: retried }); // sign-in
   let res;
@@ -58,24 +72,20 @@ async function request(settings, path, init = {}, retried = false) {
       'cors',
     );
   }
-  // sign-in: a 401 while signed in gets one fresh token and one more try, then asks you to sign in again.
+  // sign-in: a 401 while signed in gets one fresh token and one more try. If that's turned down too,
+  // LiteLLM's own reason is shown: it tells an expired token from one it doesn't accept at all.
   if (res.status === 401 && token) {
     if (!retried) return request(settings, path, init, true);
-    throw new ApiError('Your sign-in has expired. Sign in again in Settings.', 'auth', 401);
+    const why = await reasonFrom(res);
+    if (why) throw new ApiError(`LiteLLM refused your sign-in (HTTP 401): ${why}`, 'auth', 401);
+    throw new ApiError(
+      'LiteLLM refused your sign-in (HTTP 401) without saying why. Try signing in again in Settings.',
+      'auth',
+      401,
+    );
   }
   if (!res.ok) {
-    let msg = res.statusText || 'Request failed';
-    try {
-      const body = await res.json();
-      const m = body?.error?.message ?? body?.message ?? body?.detail;
-      if (m) {
-        if (typeof m === 'string') {
-          msg = m;
-        } else {
-          msg = JSON.stringify(m);
-        }
-      }
-    } catch {}
+    const msg = await reasonFrom(res) || res.statusText || 'Request failed';
     let kind = 'http';
     if (res.status === 401 || res.status === 403) kind = 'auth';
     throw new ApiError(`HTTP ${res.status}: ${msg}`, kind, res.status);

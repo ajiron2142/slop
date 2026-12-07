@@ -148,6 +148,13 @@ export function createAuth(oidc, { name = 'oidc', allowedScopes = null } = {}) {
       const c = claims(read(KEY)?.id_token) ?? {};
       return c.preferred_username || c.email || c.name || '';
     },
+    // The claims of the token sent to the API, for checking against the API's own setup in Settings.
+    // Null when signed out or when that token isn't a JWT.
+    sentClaims: () => claims(read(KEY)?.[which]),
+    sentKind() {
+      if (which === 'id_token') return 'ID token';
+      return 'Access token';
+    },
 
     async signIn() {
       const { authorization_endpoint: url } = await endpoints();
@@ -246,7 +253,20 @@ export function renderSignIn(box, auth, { onSignOut }) {
       } else {
         whoText = 'Signed in';
       }
-      box.replaceChildren(el('span', 'signin-who', whoText), out);
+      // What the sent token says, so a refusal can be checked against the API's setup (issuer, audience,
+      // scopes, version). Claims only: the token itself is never shown.
+      const details = el('details', 'signin-details');
+      details.append(el('summary', null, `${auth.sentKind()} sent to LiteLLM`));
+      const c = auth.sentClaims();
+      if (c) {
+        for (const name of ['iss', 'aud', 'scp', 'roles', 'ver']) {
+          if (c[name] !== undefined) details.append(el('div', null, `${name}: ${[].concat(c[name]).join(', ')}`));
+        }
+        if (c.exp) details.append(el('div', null, `exp: ${new Date(c.exp * 1000).toLocaleString()}`));
+      } else {
+        details.append(el('div', null, "It isn't a JWT, so it has no claims to show."));
+      }
+      box.replaceChildren(el('span', 'signin-who', whoText), out, details);
     } else {
       const go = el('button', 'btn primary', auth.label);
       go.type = 'button';
