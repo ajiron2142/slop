@@ -1,5 +1,5 @@
 import { el } from '../dom.js';
-import { configDefault } from '../storage.js';
+import { configDefault } from '../config.js';
 
 // The small note beside a setting that config.json gives a default for (see config.js): "Default"
 // while it has that value, or "Reset to default" once it's been changed, which puts the default back.

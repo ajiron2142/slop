@@ -37,7 +37,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#collapse-btn');
   // The reload must find the collapsed sidebar saved, both for the boot script and in the settings.
   await until(async () => await p.evaluate(async () => {
-    const store = await import('./app/storage.js');
+    const store = await import('./app/config.js');
     const boot = JSON.parse(localStorage.getItem('chat-boot')) || {};
     return boot.collapsed === true && (await store.loadSettings()).sidebarCollapsed === true;
   }));
@@ -98,7 +98,7 @@ async function quickStart({ browser, site, mock, check }) {
   // A model saved last time that the proxy no longer lists: a message sent before the list arrives
   // waits for it, and is refused with the reason instead of going to another model.
   await p.evaluate(async () => {
-    const store = await import('./app/storage.js');
+    const store = await import('./app/config.js');
     const s = await store.loadSettings();
     await store.saveSettings({ ...s, model: 'gone-model' });
   });

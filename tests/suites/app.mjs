@@ -242,7 +242,7 @@ export default async function ({ browser, site, mock, check }) {
 
   await p.click('#collapse-btn');
   // The setting is saved in the background; reload once it's there.
-  await until(() => p.evaluate(async () => (await (await import('./app/storage.js')).loadSettings()).sidebarCollapsed === true));
+  await until(() => p.evaluate(async () => (await (await import('./app/config.js')).loadSettings()).sidebarCollapsed === true));
   await p.reload();
   await p.waitForSelector('#chat-list li[data-id]', { state: 'attached' });
   check('collapsed sidebar is remembered', await p.evaluate(() => document.getElementById('app').classList.contains('collapsed')));

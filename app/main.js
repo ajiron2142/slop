@@ -21,7 +21,7 @@ import { createMessages } from './components/messages.js';
 import { createComposer } from './components/composer.js';
 import { createPicker } from './components/picker.js';
 import { createSettings } from './components/settings.js';
-import { loadConfig, defaultsFrom } from './config.js';
+import { readConfig, loadSettings, saveSettings } from './config.js';
 import { createMeter } from './components/meter.js';
 import { PASTE_TOOLS, hasPastes, isPasteTool, runPasteTool } from './paste/paste.js'; // paste
 import { createViewer } from './viewer/viewer.js'; // viewer
@@ -82,6 +82,13 @@ const deletedIds = new Set();
 
 const notice = $('notice');
 // Looked up once, like the rest.
+
+// Changes settings and saves your own changes. Named: Settings, the sidebar, the model picker and each
+// connector use it.
+function changeSettings(changes) {
+  Object.assign(state.settings, changes);
+  return saveSettings(state.settings);
+}
 
 // Requests can go out with a pasted API key or, when sign-in is set up, while signed in.
 const canAuth = () => Boolean(state.settings.apiKey || state.auth?.signedIn());
@@ -261,10 +268,9 @@ async function refreshModels() {
     if (run !== refreshing) return '';
     state.models = models;
     // Only when none was ever chosen (a first visit): a chosen model that's gone stays, and sending says so.
-    if (models.length && !s.model) s.model = models[0];
+    if (models.length && !s.model) await changeSettings({ model: models[0] });
     showModels();
     render();
-    await store.saveSettings(s);
     return problem;
   })();
   return state.listReady;
@@ -862,8 +868,7 @@ const sidebar = createSidebar({
   onDelete: removeChat,
   onSearch: reloadChatList,
   onCollapse: (collapsed) => {
-    state.settings.sidebarCollapsed = collapsed;
-    store.saveSettings(state.settings);
+    changeSettings({ sidebarCollapsed: collapsed });
     rememberForBoot({ collapsed });
   },
 });
@@ -875,10 +880,7 @@ const gitlab = createGitlab({
   menuItem: document.querySelector('#attach-menu [data-action="gitlab"]'),
   chat: $('chat'),
   getSettings: () => state.settings,
-  saveSettings: (changes) => {
-    Object.assign(state.settings, changes);
-    return store.saveSettings(state.settings);
-  },
+  saveSettings: changeSettings,
   onChange: () => render(),
 });
 
@@ -887,10 +889,7 @@ const m365 = createM365({
   box: $('m365-settings'),
   menuItem: document.querySelector('#attach-menu [data-action="m365"]'),
   getSettings: () => state.settings,
-  saveSettings: (changes) => {
-    Object.assign(state.settings, changes);
-    return store.saveSettings(state.settings);
-  },
+  saveSettings: changeSettings,
   onChange: () => render(),
 });
 
@@ -899,10 +898,7 @@ const mcp = createMcp({
   box: $('mcp-settings'),
   menuSlot: $('mcp-menu'),
   getSettings: () => state.settings,
-  saveSettings: (changes) => {
-    Object.assign(state.settings, changes);
-    return store.saveSettings(state.settings);
-  },
+  saveSettings: changeSettings,
   onChange: () => render(),
 });
 
@@ -960,10 +956,10 @@ const modelPicker = createPicker($('model-picker'), {
   label: 'Model',
   empty: 'No models',
   onSelect: (id) => {
-    const s = state.settings;
-    s.model = id;
-    s.recentModels = [id, ...s.recentModels.filter((m) => m !== id)].slice(0, 5);
-    store.saveSettings(s);
+    changeSettings({
+      model: id,
+      recentModels: [id, ...state.settings.recentModels.filter((m) => m !== id)].slice(0, 5),
+    });
     showModels();
     render();
   },
@@ -972,8 +968,7 @@ const modelPicker = createPicker($('model-picker'), {
 const settings = createSettings({
   getSettings: () => state.settings,
   async onSave(changes, { quiet } = {}) {
-    Object.assign(state.settings, changes);
-    await store.saveSettings(state.settings);
+    await changeSettings(changes);
     signInBox?.draw(); // sign-in: which one is in use may have changed
     if (quiet) {
       render();
@@ -1004,7 +999,7 @@ const settings = createSettings({
     signInBox?.draw(); // sign-in
     gitlab.disconnect(); // gitlab
     m365.disconnect(); // m365
-    state.settings = await store.loadSettings();
+    state.settings = await loadSettings();
     mcp.draw(); // mcp: no servers left
     state.active = null;
     state.draftFolder = null;
@@ -1083,19 +1078,6 @@ document.addEventListener('visibilitychange', gitLookAgain); // git
 
 // ---- start ----
 
-// config.json (optional): the deployment's defaults for settings, under what this person changed (see
-// config.js). Returns the file and a message to show when something in it was wrong, '' otherwise.
-async function readConfig() {
-  try {
-    const config = await loadConfig();
-    const { defaults, problems } = defaultsFrom(config);
-    store.useDefaults(defaults);
-    return { config, note: problems };
-  } catch (e) {
-    return { config: null, note: e.message };
-  }
-}
-
 // sign-in: when config.json has an "oidc" section, signing in takes the place of an API key. Returns a
 // message to show when something went wrong, '' otherwise.
 async function setUpSignIn(config) {
@@ -1116,7 +1098,7 @@ async function setUpSignIn(config) {
 async function init() {
   navigator.storage?.persist?.().catch(() => {});
   const { config, note: configNote } = await readConfig();
-  state.settings = await store.loadSettings();
+  state.settings = await loadSettings();
   applyTheme(state.settings.theme);
   sidebar.setCollapsed(state.settings.sidebarCollapsed);
   rememberForBoot({ collapsed: state.settings.sidebarCollapsed });

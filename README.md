@@ -111,12 +111,12 @@ app/                  behaviour; the core is the files here, each add-on is a fo
   boot.js             applies the saved theme before the first paint (plain script, not a module)
   main.js             state and wiring: sending, streaming, chats, models
   api.js              LiteLLM calls (/v1/models, streaming /v1/chat/completions)
-  storage.js          settings and chats in IndexedDB, search, export/import
+  storage.js          chats in IndexedDB, search, export/import
   folder.js           read-only folder tools for the model (list_files, search_files, read_file)
   lines.js            line search and numbered ranges, shared by the folder tools and smart paste
   ignore.js           which files to leave out, read from the folder's .gitignore files (folder tools and git)
   copy.js             Copy reply: formatted HTML for Teams/Outlook plus markdown, in one click; a partial copy (Ctrl+C) leaves the theme behind
-  config.js           config.json: the deployment's defaults for settings (and its sign-in section)
+  config.js           settings: built-in defaults, config.json defaults and your own changes (saved in IndexedDB)
   oidc.js             sign-in with an identity provider (OpenID Connect); used by sign-in, GitLab and Microsoft 365
   stats.js            usage maths for the meter and Stats card (tokens, context, cost, speed)
   markdown.js         markdown to sanitised HTML
@@ -157,7 +157,7 @@ tests/                browser tests; not part of the deployed app (see tests/REA
 ## How it works
 
 1. `index.html` lays out the page and loads the CSS and `app/main.js`.
-2. `main.js` loads your settings and chats from the browser (`storage.js`), applies your theme, and fetches the model list (`api.js`).
+2. `main.js` loads your settings (`config.js`) and chats (`storage.js`) from the browser, applies your theme, and fetches the model list (`api.js`).
 3. When you send, the **composer** hands the text and attachments to `main.js`, which saves the message and streams the reply from LiteLLM.
 4. As the reply streams in, **messages** renders it (markdown via `markdown.js`, always sanitised), and the chat is saved again when it finishes.
 5. The **sidebar** lists saved chats; **settings** edits the connection, system prompt and theme.
