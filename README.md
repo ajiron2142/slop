@@ -99,13 +99,13 @@ Instead of pasting an API key, people can sign in with your organisation's ident
 
 **Provide `config.json`** as above, with the `"oidc"` section added.
 
-**When LiteLLM refuses the token** (a 401 such as "invalid user"), `scripts/litellm_check.py` shows what LiteLLM sees, with slop out of the picture, so you can hand its output to whoever runs LiteLLM. It needs only Python 3, nothing installed, and never prints the key or the token. Copy the token from slop's browser console while signed in: `copy(JSON.parse(sessionStorage['oidc-tokens']).access_token)`. Then:
+**When LiteLLM refuses the token** (a 401 such as "invalid user"), `scripts/litellm_check.py` shows what LiteLLM sees, with slop out of the picture, so you can hand its output to whoever runs LiteLLM. It needs only Python 3, nothing installed, and never prints the key or the token. Run it and it asks for the LiteLLM URL, an API key (typed hidden; Enter skips it) and the token, which it reads from the clipboard after you copy it in slop's browser console while signed in: `copy(JSON.parse(sessionStorage['oidc-tokens']).access_token)` (type `skip` to leave it out).
 
 ```sh
-LITELLM_URL=https://llm.example.com API_KEY=sk-... TOKEN='<paste>' python3 scripts/litellm_check.py
+python3 scripts/litellm_check.py
 ```
 
-- `API_KEY` and `TOKEN` are each optional; each section runs only when its input is given.
+- `LITELLM_URL`, `API_KEY` and `TOKEN` in the environment skip their questions. Each section below runs only when its input is given.
 - **LiteLLM at …:** whether it's up (`/health/readiness`).
 - **API key:** the user, team and email LiteLLM files your working key under (`/key/info`, `/user/info`), and whether `/v1/models` answers.
 - **Sign-in token:** the token's claims (`iss`, `aud`, `scp`, `oid`, `preferred_username`, …, expiry) and LiteLLM's full answer to `/v1/models` with it.

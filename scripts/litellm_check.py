@@ -1,29 +1,55 @@
 #!/usr/bin/env python3
 # Shows how a LiteLLM sees your API key and your sign-in token, with slop out of the picture, so a refused
 # sign-in ("invalid user") can be shown to whoever runs LiteLLM. Python's standard library only; nothing to
-# install. Development only; never deployed. Inputs come from the environment, never the command line, so
-# they stay out of the shell history:
-#   LITELLM_URL  required, e.g. https://llm.example.com
-#   API_KEY      optional, a working sk- key
-#   TOKEN        optional, the sign-in token slop sends (in slop's browser console:
-#                copy(JSON.parse(sessionStorage['oidc-tokens']).access_token))
-# The key and the token themselves are never printed.
+# install. Development only; never deployed. Run it and it asks for what it needs:
+#   LiteLLM URL  required, e.g. https://llm.example.com
+#   API key      optional, a working sk- key (typed hidden)
+#   token        optional, the sign-in token slop sends, read from the clipboard after copying it in slop's
+#                browser console: copy(JSON.parse(sessionStorage['oidc-tokens']).access_token)
+# LITELLM_URL, API_KEY and TOKEN in the environment skip their questions. Never on the command line, so they
+# stay out of the shell history. The key and the token themselves are never printed.
 import base64
+import getpass
 import json
 import os
+import shutil
 import ssl
+import subprocess
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
-base = os.environ.get('LITELLM_URL', '').strip().rstrip('/')
-key = os.environ.get('API_KEY', '').strip()
-token = os.environ.get('TOKEN', '').strip()
+COPY_TOKEN = "copy(JSON.parse(sessionStorage['oidc-tokens']).access_token)"
 
+# ---- inputs ----
+
+base = os.environ.get('LITELLM_URL', '').strip()
 if not base:
-    sys.exit('Set LITELLM_URL, e.g. LITELLM_URL=https://llm.example.com python3 scripts/litellm_check.py')
+    base = input('LiteLLM URL (e.g. https://llm.example.com): ').strip()
+base = base.rstrip('/')
+if not base:
+    sys.exit('A LiteLLM URL is needed.')
+
+key = os.environ.get('API_KEY', '').strip()
+if not key:
+    key = getpass.getpass('API key (hidden; Enter to skip): ').strip()
+
+token = os.environ.get('TOKEN', '').strip()
+if not token:
+    print(f'Token: in slop\'s browser console, signed in, run {COPY_TOKEN}')
+    answer = input('Then press Enter to read it from the clipboard, or type skip: ').strip()
+    # A token is often longer than a Mac terminal lets you paste into one line (1024 characters),
+    # so it comes from the clipboard rather than being pasted here.
+    if answer.lower() != 'skip':
+        if shutil.which('pbpaste'):
+            token = subprocess.run(['pbpaste'], capture_output=True, text=True).stdout.strip()
+        else:
+            token = getpass.getpass('No pbpaste here (not a Mac), so paste the token (hidden): ').strip()
+        if not token:
+            sys.exit('The clipboard is empty. Copy the token in slop\'s console, then run this again.')
+print()
 
 # Claims that say who the token is for, which LiteLLM's JWT settings map to a user, team or org.
 IDENTITY_CLAIMS = [
