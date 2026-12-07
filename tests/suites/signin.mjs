@@ -57,11 +57,11 @@ export default async function ({ browser, site, mock, check }) {
   await until(() => mock.auths.length !== seen, 5000);
   check('a reload keeps you signed in (this tab only)', mock.auths.at(-1).startsWith('Bearer at-') && await p.isHidden('#settings[open]'));
 
-  // When LiteLLM turns down the fresh token too, its own reason is shown (it says what's wrong).
+  // When LiteLLM turns down the fresh token too, its own reason is shown, like any other error.
   mock.rejected.add(bearer().slice('Bearer '.length));
   mock.rejected.add(`at-${idp.grants.length + 1}`);
   await send(p, 'echo refused twice');
-  check('a sign-in LiteLLM refuses twice shows LiteLLM\'s own reason', (await p.textContent('.msg.error')).includes('LiteLLM refused your sign-in (HTTP 401): token expired') && idp.grants.at(-1) === 'refresh_token');
+  check('a sign-in LiteLLM refuses twice shows LiteLLM\'s own reason', (await p.textContent('.msg.error')).includes('HTTP 401: token expired') && idp.grants.at(-1) === 'refresh_token');
 
   await p.click('#settings-btn');
   await p.click('#signin button:text-is("Sign out")');
