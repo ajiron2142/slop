@@ -104,4 +104,21 @@ export default async function ({ browser, site, mock, check }) {
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors);
   await context.close();
+
+  // With the app's real security policy on (the checks above turn it off to reach the fake LiteLLM over
+  // http): served over plain http on your own computer, like python3 -m http.server, config.json still
+  // loads and a server on this computer can be reached.
+  const strict = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await strict.route('**/config.json', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ systemPrompt: 'Be local.' }) }));
+  const sp = await strict.newPage();
+  await sp.addInitScript(() => { window.__violations = []; document.addEventListener('securitypolicyviolation', (e) => window.__violations.push(`${e.violatedDirective} ${e.blockedURI}`)); });
+  await sp.goto(site);
+  await sp.waitForSelector('#settings[open]');
+  check('served over http with the real security policy, config.json still applies', (await sp.getAttribute('#set-system', 'placeholder')) === 'Be local.');
+  await sp.evaluate((url) => fetch(`${url}/v1/models`).catch(() => {}), mock.url);
+  await sp.waitForTimeout(100); // violations are reported a moment later
+  const broken = await sp.evaluate(() => window.__violations);
+  check('served over http, the security policy lets the app reach a server on this computer', broken.length === 0);
+  if (broken.length) console.log('    ', broken.join('\n     '));
+  await strict.close();
 }
