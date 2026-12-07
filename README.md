@@ -99,7 +99,7 @@ Instead of pasting an API key, people can sign in with your organisation's ident
 
 **Provide `config.json`** as above, with the `"oidc"` section added.
 
-How it behaves: the sign-in lasts while the tab is open (it's kept in that tab's session storage, not saved with your chats); the token is refreshed a minute before it expires; a 401 gets one fresh token and one retry, then shows LiteLLM's own reason for turning it down; Sign out (in Settings) forgets it. The "Signed in as" name is read from the ID token for display only. Under it, Settings shows the claims of the token sent to LiteLLM (`iss`, `aud`, `scp` or `roles`, `ver` and expiry, never the token itself), so a refusal can be checked against LiteLLM's JWT settings. The page's security policy already allows any `https://` address, so nothing else needs configuring.
+How it behaves: the sign-in lasts while the tab is open (it's kept in that tab's session storage, not saved with your chats); the token is refreshed a minute before it expires; a 401 gets one fresh token and one retry, then shows LiteLLM's own reason for turning it down; Sign out (in Settings) forgets it. The "Signed in as" name is read from the ID token for display only. The page's security policy already allows any `https://` address, so nothing else needs configuring.
 
 ## How it's organised
 

@@ -1,7 +1,7 @@
 // Sign-in (optional add-on): with no config.json nothing changes; with one, Sign in goes to the
 // identity provider and back, models load with the token, it refreshes on its own and after a 401,
-// Settings shows the sent token's claims, a refusal after a fresh token shows LiteLLM's own reason, and
-// Sign out goes back to Sign in. The provider is a fake one (startIdp in servers.mjs).
+// a refusal after a fresh token shows LiteLLM's own reason, and Sign out goes back to Sign in.
+// The provider is a fake one (startIdp in servers.mjs).
 import { startIdp } from '../servers.mjs';
 import { openApp, send, until } from '../helpers.mjs';
 
@@ -35,7 +35,6 @@ export default async function ({ browser, site, mock, check }) {
   check('the address no longer has the code in it', !p.url().includes('code=') && !p.url().includes('state='));
   await p.click('#settings-btn');
   check('Settings says who is signed in', (await p.textContent('#signin')).includes('Signed in as alice') && (await p.textContent('#signin button')) === 'Sign out');
-  check('a sent token that isn\'t a JWT says it has no claims to show', (await p.textContent('#signin details')).includes('isn\'t a JWT'));
   await p.click('#close-settings');
 
   await send(p, 'echo hello');
@@ -58,24 +57,8 @@ export default async function ({ browser, site, mock, check }) {
   await until(() => mock.auths.length !== seen, 5000);
   check('a reload keeps you signed in (this tab only)', mock.auths.at(-1).startsWith('Bearer at-') && await p.isHidden('#settings[open]'));
 
-  // Settings shows what the sent token says (its claims, never the token), to check against LiteLLM's setup.
-  const b64 = (v) => Buffer.from(JSON.stringify(v)).toString('base64url');
-  const claims = { iss: 'https://sts.windows.net/t1/', aud: 'api://slop-test', scp: 'access', ver: '1.0', exp: 2000000000 };
-  const access = `${b64({ alg: 'none' })}.${b64(claims)}.sig`;
-  await p.evaluate((t) => {
-    const tokens = JSON.parse(sessionStorage.getItem('oidc-tokens'));
-    tokens.access_token = t;
-    tokens.expires_at = 2000000000;
-    sessionStorage.setItem('oidc-tokens', JSON.stringify(tokens));
-  }, access);
-  await p.click('#settings-btn');
-  const details = await p.textContent('#signin details');
-  check('Settings shows the sent token\'s issuer, audience, scopes, version and expiry', details.includes('Access token sent to LiteLLM') && details.includes('iss: https://sts.windows.net/t1/') && details.includes('aud: api://slop-test') && details.includes('scp: access') && details.includes('ver: 1.0') && details.includes('exp: ') && details.includes('2033'));
-  check('but never the token itself', !(await p.innerHTML('#signin')).includes(access.split('.')[1]));
-  await p.click('#close-settings');
-
   // When LiteLLM turns down the fresh token too, its own reason is shown (it says what's wrong).
-  mock.rejected.add(access);
+  mock.rejected.add(bearer().slice('Bearer '.length));
   mock.rejected.add(`at-${idp.grants.length + 1}`);
   await send(p, 'echo refused twice');
   check('a sign-in LiteLLM refuses twice shows LiteLLM\'s own reason', (await p.textContent('.msg.error')).includes('LiteLLM refused your sign-in (HTTP 401): token expired') && idp.grants.at(-1) === 'refresh_token');
