@@ -29,9 +29,14 @@ export const limitOf = (info) => info?.max_input_tokens ?? null;
 
 // How much the model may write in one turn, from LiteLLM's max_output_tokens; sent with each request
 // so a reply isn't cut short by a lower default. Unknown means the provider's default applies.
+// Left out when it is at least the whole window: a server that counts input plus max_tokens against
+// the window would refuse every request, even "hi".
 export const maxOutputOf = (info) => {
-  if (Number.isInteger(info?.max_output_tokens) && info.max_output_tokens > 0) return info.max_output_tokens;
-  return undefined;
+  const most = info?.max_output_tokens;
+  if (!Number.isInteger(most) || most <= 0) return undefined;
+  const limit = limitOf(info);
+  if (limit !== null && most >= limit) return undefined;
+  return most;
 };
 
 // Cost of one call to the model in dollars, split into input and output; null when the price is unknown.
