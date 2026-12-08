@@ -16,7 +16,7 @@ import { el } from '../dom.js';
 // <<'END_OF_PATCH' and END_OF_PATCH, so the shell treats the patch as data and runs nothing in it.
 //
 // To remove it: delete app/patch/ and tests/suites/patch.mjs, and every line tagged "patch" (main.js,
-// components/messages.js, index.html, tests/run.mjs).
+// index.html, tests/run.mjs). The code-block slot in components/messages.js is core: 3D models use it too.
 
 const MARKER = 'END_OF_PATCH';
 const COPY_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';

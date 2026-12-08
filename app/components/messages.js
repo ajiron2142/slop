@@ -27,7 +27,7 @@ const FINISH = {
   failed: ['Failed: see the error below', 'bad'],
 };
 
-let blockHook = () => null; // patch
+let blockHook = () => null;
 let mineHook = () => null; // edit
 
 // One section of the card, under a thin line: its name on the left, a summary on the right, then what it shows.
@@ -209,8 +209,8 @@ function fillBody(body, msg, streaming = false) {
     pre.replaceWith(wrap);
     wrap.append(head, pre);
     seen[lang] = (seen[lang] ?? 0) + 1;
-    let own = null; // patch
-    if (!streaming) own = blockHook(lang, code?.textContent ?? '', seen[lang], msg); // patch
+    let own = null;
+    if (!streaming) own = blockHook(lang, code?.textContent ?? '', seen[lang], msg);
     if (own?.node) wrap.replaceWith(own.node);
     else if (own?.note) wrap.after(own.note);
   }
@@ -292,10 +292,10 @@ function messageNode(msg, streaming, openStats, act) {
 export function createMessages(pane, {
   onRetry,
   activity = () => null, // activity
-  codeBlock = () => null, // patch
+  codeBlock = () => null,
   mine = () => null, // edit
 }) {
-  blockHook = codeBlock; // patch
+  blockHook = codeBlock;
   mineHook = mine; // edit
   let stick = true;
   // Replies whose Stats card is open, by timestamp.

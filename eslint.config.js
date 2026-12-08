@@ -3,7 +3,11 @@
 // Run it with `npx eslint .` (the branch test workflow runs it too).
 export default [
   {
-    ignores: ['vendor/**', 'node_modules/**'],
+    ignores: [
+      'vendor/**',
+      'node_modules/**',
+      'app/scad/engine/**', // scad: OpenSCAD's own build, copied as it is
+    ],
   },
   {
     files: ['**/*.js', '**/*.mjs'],

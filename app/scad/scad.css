@@ -1,0 +1,15 @@
+/* 3D models (optional add-on): an OpenSCAD block in a reply, shown as a preview to turn and download. */
+.scad { margin: 0.9em 0; max-width: 640px; overflow: hidden; background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.scad-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 12px; font-family: var(--font-meta); font-size: 12px; color: var(--muted); background: color-mix(in srgb, var(--ink) 7%, var(--bg)); border-bottom: 1px solid var(--line); }
+.scad-head b { font-weight: 500; color: var(--ink); }
+.scad-status.bad { color: var(--del); }
+/* pan-y: on a phone, dragging up and down still scrolls the chat; sideways turns the model. */
+.scad-view { display: block; width: 100%; aspect-ratio: 16 / 10; background: var(--bg); cursor: grab; touch-action: pan-y; }
+.scad-view:active { cursor: grabbing; }
+.scad-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.scad-tris { font-family: var(--font-meta); font-size: 12px; color: var(--muted); }
+.scad .scad-log { margin: 0; padding: 8px 12px; font-family: var(--font-code); font-size: 12px; white-space: pre-wrap; color: var(--del); background: none; border-radius: 0; }
+.scad-code { border-top: 1px solid var(--line); }
+.scad-code > summary { padding: 7px 12px; font-family: var(--font-meta); font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.scad-code > summary:hover { color: var(--ink); }
+.scad .scad-code > pre { margin: 0; padding: 4px 14px 12px; font-size: 12px; background: none; border-radius: 0; }

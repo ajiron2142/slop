@@ -124,6 +124,11 @@ export const PLAIN_PATCH = `--- a/README.md
 `;
 
 // The patch the "patch …" replies carry: as `git diff` prints it, against PATCH_BASE below.
+// scad: a small part that needs BOSL2, so a check sees the library load.
+export const SCAD = `include <BOSL2/std.scad>
+cuboid([40, 20, 6], rounding=2, edges="Z", anchor=BOT);
+`; // scad
+
 export const PATCH_BASE = {
   'config/route.yaml': 'service: route\nroute:\n  timeout: 30s\n',
   'src/client.js': 'export const TIMEOUT_MS = 30_000;\nexport function post(url) {\n  if (!url) throw new Error("no url!");\n\treturn fetch(url);\n}\n',
@@ -526,6 +531,17 @@ export async function startMock() {
         sse(res, { choices: [{ delta: {}, finish_reason: 'stop' }] });
         return res.end('data: [DONE]\n\n');
       }
+
+      if (text.startsWith('scad')) { // scad: a reply with an OpenSCAD block; "scadbad" has a mistake in it
+        let block = SCAD; // scad
+        if (text.startsWith('scadbad')) block = 'cube([10, 10, 10]\n'; // scad
+        const reply = `Here's the part:\n\n\`\`\`openscad\n${block}\`\`\`\n\nPrint it flat.`; // scad
+        for (let i = 0; i < reply.length; i += 40) { // scad
+          sse(res, { choices: [{ delta: { content: reply.slice(i, i + 40) } }] }); // scad
+        } // scad
+        sse(res, { choices: [{ delta: {}, finish_reason: 'stop' }] }); // scad
+        return res.end('data: [DONE]\n\n'); // scad
+      } // scad
 
       if (text.startsWith('patch')) { // a reply carrying a diff block, streamed in pieces like any reply
         let block = PATCH;

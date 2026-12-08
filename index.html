@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https: 'self' http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https: 'self' http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
   <title>Chat</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="fonts/fonts.css">
@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="app/activity/activity.css"><!-- activity -->
   <link rel="stylesheet" href="app/flow/flow.css"><!-- flow -->
   <link rel="stylesheet" href="app/edit/edit.css"><!-- edit -->
+  <link rel="stylesheet" href="app/scad/scad.css"><!-- scad -->
   <!-- Themes: one line each. Add a theme by adding its file and a line here.
        media="not all" lets them download without delaying the first paint; the chosen one is switched on. -->
   <link rel="stylesheet" href="styles/themes/linen.css" media="not all" data-theme="linen" data-name="Linen">
@@ -111,6 +112,8 @@
       <div id="m365-settings" class="m365-settings"></div></details><!-- m365: filled by app/m365/m365.js -->
     <details class="settings-fold"><summary>MCP servers <small>optional</small></summary><!-- mcp -->
       <div id="mcp-settings" class="mcp-settings"></div></details><!-- mcp: filled by app/mcp/mcp.js -->
+    <h3 class="settings-sec">Add-ons</h3><!-- scad -->
+    <div id="scad-settings"></div><!-- scad: filled by app/scad/scad.js -->
     <h3 class="settings-sec">Your data</h3>
     <div class="row">
       <button id="export-btn" class="btn">Export chats</button>

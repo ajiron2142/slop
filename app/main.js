@@ -33,6 +33,7 @@ import { createMcp } from './mcp/mcp.js'; // mcp
 import { createActivity } from './activity/activity.js'; // activity
 import { createFlow } from './flow/flow.js'; // flow
 import { patchPrompt, patchBlock } from './patch/patch.js'; // patch
+import { createScad, scadPrompt } from './scad/scad.js'; // scad
 import { // git
   GIT_TOOLS, // git
   gitPrompt, // git
@@ -98,6 +99,7 @@ const openSettings = (message) => {
   gitlab.draw(); // gitlab
   m365.draw(); // m365
   mcp.draw(); // mcp
+  scad.draw(); // scad
   settings.open(message);
 };
 
@@ -444,6 +446,7 @@ async function complete(chat) {
       microsoft && m365.prompt(), // m365
       (folder || project) && patchPrompt([folder?.name, project?.path].filter(Boolean)), // patch, gitlab
       mcp.prompt(servers), // mcp
+      s.scad && scadPrompt, // scad
     ].filter(Boolean).join('\n\n');
     history.unshift({ role: 'system', content: system });
 
@@ -902,11 +905,24 @@ const mcp = createMcp({
   onChange: () => render(),
 });
 
+// scad: its switch in Settings and its OpenSCAD blocks in replies.
+const scad = createScad({ // scad
+  box: $('scad-settings'), // scad
+  getSettings: () => state.settings, // scad
+  saveSettings: changeSettings, // scad
+  onChange: () => render(), // scad
+}); // scad
+
 const activity = createActivity({ flow: createFlow() }); // activity, flow
 const messages = createMessages($('messages'), {
   onRetry: retry,
   activity: (m) => activity.node(state.active?.meta.id, m), // activity
-  codeBlock: (lang, text) => patchBlock(lang, text), // patch
+  // The first add-on that claims a finished code block shows it its own way.
+  codeBlock: (lang, text) => {
+    const patch = patchBlock(lang, text); // patch
+    if (patch) return patch; // patch
+    return scad.block(lang, text); // scad
+  },
   mine: (m) => editNode(m, editMessage), // edit
 });
 
