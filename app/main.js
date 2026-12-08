@@ -33,7 +33,7 @@ import { createMcp } from './mcp/mcp.js'; // mcp
 import { createActivity } from './activity/activity.js'; // activity
 import { createFlow } from './flow/flow.js'; // flow
 import { patchPrompt, patchBlock } from './patch/patch.js'; // patch
-import { createScad, scadPrompt } from './scad/scad.js'; // scad
+import { SCAD_TOOL, isScadTool, runScadTool, scadBlock, scadPrompt } from './scad/scad.js'; // scad
 import { // git
   GIT_TOOLS, // git
   gitPrompt, // git
@@ -65,6 +65,7 @@ const state = {
   draftGitlab: null, // gitlab: project connected before a new chat's first message
   draftM365: false, // m365: turned on before a new chat's first message
   draftMcp: [], // mcp: servers turned on before a new chat's first message
+  draftScad: false, // scad: turned on before a new chat's first message
   // { chat, msg, controller }
   streaming: null,
   auth: null, // sign-in, when config.json sets it up
@@ -99,7 +100,6 @@ const openSettings = (message) => {
   gitlab.draw(); // gitlab
   m365.draw(); // m365
   mcp.draw(); // mcp
-  scad.draw(); // scad
   settings.open(message);
 };
 
@@ -174,6 +174,12 @@ const mcpKeys = () => {
   return mcp.keys(state.draftMcp);
 };
 
+// scad: on per chat (or for the next new one), saved with the chat.
+const scadOn = () => { // scad
+  if (state.active) return Boolean(state.active.meta.scad); // scad
+  return state.draftScad; // scad
+}; // scad
+
 // ---- rendering ----
 
 function render(options) {
@@ -209,6 +215,7 @@ function render(options) {
   composer.setGitlab(gitlabProject); // gitlab
   composer.setM365(m365.connected() && m365On()); // m365
   composer.setMcp(mcp.chips(mcpKeys())); // mcp
+  composer.setScad(scadOn()); // scad
 }
 
 async function reloadChatList() {
@@ -399,6 +406,7 @@ async function complete(chat) {
     } // gitlab
     const microsoft = m365.connected() && Boolean(chat.meta.m365); // m365
     const servers = mcp.keys(chat.meta.mcp); // mcp: the chat's servers that are still connected
+    const models3d = Boolean(chat.meta.scad); // scad
     // Tools only for what this chat has: a folder, a git repo, a GitLab project, Microsoft 365, a paste still
     // in memory, MCP servers.
     const offered = [];
@@ -408,6 +416,7 @@ async function complete(chat) {
     if (microsoft) offered.push(...m365.tools()); // m365
     if (hasPastes(chat.messages)) offered.push(...PASTE_TOOLS); // paste
     offered.push(...mcp.tools(servers)); // mcp
+    if (models3d) offered.push(SCAD_TOOL); // scad
     if (offered.length) tools = offered;
     const names = (list) => list.map((t) => t.function.name); // flow: which place each tool reaches
     const folderTools = [...FOLDER_TOOLS]; // flow
@@ -434,6 +443,7 @@ async function complete(chat) {
         tools: names(PASTE_TOOLS), // flow, paste
       }, // flow, paste
       ...mcp.places(servers), // flow, mcp
+      models3d && { id: 'scad', kind: '3D models', name: 'OpenSCAD', tools: names([SCAD_TOOL]) }, // flow, scad
     ].filter(Boolean)); // flow
 
     // ---- system prompt ----
@@ -446,7 +456,7 @@ async function complete(chat) {
       microsoft && m365.prompt(), // m365
       (folder || project) && patchPrompt([folder?.name, project?.path].filter(Boolean)), // patch, gitlab
       mcp.prompt(servers), // mcp
-      s.scad && scadPrompt, // scad
+      models3d && scadPrompt, // scad
     ].filter(Boolean).join('\n\n');
     history.unshift({ role: 'system', content: system });
 
@@ -562,6 +572,8 @@ async function complete(chat) {
           run = await m365.run(name, call.function.arguments, controller.signal); // m365
         } else if (mcp.isTool(name)) { // mcp
           run = await mcp.run(name, call.function.arguments, controller.signal); // mcp
+        } else if (isScadTool(name)) { // scad
+          run = await runScadTool(call.function.arguments, msg); // scad: one that builds goes into the reply
         } else {
           run = await runTool(folder, name, call.function.arguments);
         }
@@ -684,6 +696,7 @@ function send({ text, files }) {
         ...(state.draftGitlab && { gitlab: state.draftGitlab }), // gitlab
         ...(state.draftM365 && { m365: true }), // m365
         ...(state.draftMcp.length && { mcp: state.draftMcp }), // mcp
+        ...(state.draftScad && { scad: true }), // scad
       },
       messages: [],
       folder: state.draftFolder,
@@ -696,6 +709,7 @@ function send({ text, files }) {
     state.draftGitlab = null; // gitlab
     state.draftM365 = false; // m365
     state.draftMcp = []; // mcp
+    state.draftScad = false; // scad
   }
   notify('');
   const chat = state.active;
@@ -858,6 +872,15 @@ async function toggleMcp(key) {
   if (state.active) await store.saveMeta(state.active.meta);
 }
 
+// scad: on per chat (or for the next new one), saved with the chat.
+async function setScad(on) { // scad
+  if (!state.active) state.draftScad = on; // scad
+  else if (on) state.active.meta.scad = true; // scad
+  else delete state.active.meta.scad; // scad
+  render(); // scad
+  if (state.active) await store.saveMeta(state.active.meta); // scad
+} // scad
+
 // ---- components ----
 
 const sidebar = createSidebar({
@@ -905,14 +928,6 @@ const mcp = createMcp({
   onChange: () => render(),
 });
 
-// scad: its switch in Settings and its OpenSCAD blocks in replies.
-const scad = createScad({ // scad
-  box: $('scad-settings'), // scad
-  getSettings: () => state.settings, // scad
-  saveSettings: changeSettings, // scad
-  onChange: () => render(), // scad
-}); // scad
-
 const activity = createActivity({ flow: createFlow() }); // activity, flow
 const messages = createMessages($('messages'), {
   onRetry: retry,
@@ -921,7 +936,8 @@ const messages = createMessages($('messages'), {
   codeBlock: (lang, text) => {
     const patch = patchBlock(lang, text); // patch
     if (patch) return patch; // patch
-    return scad.block(lang, text); // scad
+    if (scadOn()) return scadBlock(lang, text); // scad: plain code again once it's off
+    return null; // scad
   },
   mine: (m) => editNode(m, editMessage), // edit
 });
@@ -963,6 +979,7 @@ const composer = createComposer({
   }, // gitlab
   onToggleM365: () => setM365(!m365On()), // m365
   onToggleMcp: (key) => toggleMcp(key), // mcp
+  onToggleScad: () => setScad(!scadOn()), // scad
   onSend: send,
   onStop: stop,
   notify,
@@ -1022,6 +1039,7 @@ const settings = createSettings({
     state.draftFolder = null;
     state.draftM365 = false; // m365
     state.draftMcp = []; // mcp
+    state.draftScad = false; // scad
     applyTheme('');
     sidebar.setCollapsed(false);
     rememberForBoot({ collapsed: false });
@@ -1066,6 +1084,7 @@ $('new-chat').addEventListener('click', () => {
   state.draftGitlab = null; // gitlab
   state.draftM365 = false; // m365
   state.draftMcp = []; // mcp
+  state.draftScad = false; // scad
   sidebar.close();
   render();
   showDraft();

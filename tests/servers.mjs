@@ -532,14 +532,24 @@ export async function startMock() {
         return res.end('data: [DONE]\n\n');
       }
 
-      if (text.startsWith('scad')) { // scad: a reply with an OpenSCAD block; "scadbad" has a mistake in it
+      if (text.startsWith('scadtext')) { // scad: a reply that writes an OpenSCAD block itself; "scadtextbad" has a mistake
         let block = SCAD; // scad
-        if (text.startsWith('scadbad')) block = 'cube([10, 10, 10]\n'; // scad
+        if (text.startsWith('scadtextbad')) block = 'cube([10, 10, 10]\n'; // scad
         const reply = `Here's the part:\n\n\`\`\`openscad\n${block}\`\`\`\n\nPrint it flat.`; // scad
         for (let i = 0; i < reply.length; i += 40) { // scad
           sse(res, { choices: [{ delta: { content: reply.slice(i, i + 40) } }] }); // scad
         } // scad
         sse(res, { choices: [{ delta: {}, finish_reason: 'stop' }] }); // scad
+        return res.end('data: [DONE]\n\n'); // scad
+      } // scad
+      if (text.startsWith('scad') && body.tools) { // scad: calls make_3d_model; "scadfix" sends broken code first
+        const results = body.messages.filter((m) => m.role === 'tool'); // scad
+        let code = SCAD; // scad
+        if (text.startsWith('scadfix') && !results.length) code = 'cube([10, 10, 10]\n'; // scad
+        const call = { index: 0, id: `s${results.length}`, type: 'function', function: { name: 'make_3d_model', arguments: JSON.stringify({ code }) } }; // scad
+        if (results.at(-1)?.content.startsWith('Built')) sse(res, { choices: [{ delta: { content: 'Print it flat.' } }] }); // scad
+        else sse(res, { choices: [{ delta: { content: 'Here it is.', tool_calls: [call] } }] }); // scad
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.at(-1)?.content.startsWith('Built')) }] }); // scad
         return res.end('data: [DONE]\n\n'); // scad
       } // scad
 
