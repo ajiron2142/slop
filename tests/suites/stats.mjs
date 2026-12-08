@@ -56,6 +56,19 @@ export default async function ({ browser, site, mock, check }) {
   check('a cut-off reply is marked', cut.includes('Cut off'));
   check('and says so under the reply, for everyone', (await p.textContent('.msg.assistant:last-of-type .reply-note')).startsWith('Cut off: the model reached the most it can write'));
   check('the output limit is sent only when LiteLLM gives one', mock.requests.some((r) => r.model === 'claude-haiku' && r.maxTokens === 8192) && mock.requests.at(-1).maxTokens === undefined);
+  // Some local models list a reply limit as big as the whole window; sent, every request would overflow it.
+  const most = await p.evaluate(async () => {
+    const { maxOutputOf } = await import(new URL('app/stats.js', location.href));
+    return [
+      maxOutputOf({ max_input_tokens: 200000, max_output_tokens: 8192 }),
+      maxOutputOf({ max_input_tokens: 200000, max_output_tokens: 200000 }),
+      maxOutputOf({ max_input_tokens: 200000, max_output_tokens: 262144 }),
+      maxOutputOf({ max_output_tokens: 200000 }),
+    ];
+  });
+  check('a reply limit below the window is sent', most[0] === 8192);
+  check('a reply limit as big as the window or bigger is left out', most[1] === undefined && most[2] === undefined);
+  check('a reply limit is still sent when the window is unknown', most[3] === 200000);
   check('cached input is shown when reported', cut.includes('Sent, cached'));
   const cutUsed = await tokens('.msg.assistant:last-of-type .stats-card');
   check('and the tokens still add up: cached and new are both part of what was sent', cutUsed.parts.length === 3 && cutUsed.total === cutUsed.parts.reduce((x, [, n]) => x + n, 0));
