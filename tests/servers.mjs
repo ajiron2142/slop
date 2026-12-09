@@ -425,6 +425,19 @@ export async function startMock() {
         return res.end('data: [DONE]\n\n');
       }
 
+      // confluence: "confluence <scenario>" calls the Confluence tools that scenario lists in CONFLUENCE_CALLS, all at
+      // once, then answers with their results joined by " || ".
+      if (body.tools && CONFLUENCE_CALLS[text]) {
+        const results = body.messages.filter((m) => m.role === 'tool');
+        if (results.length === 0) {
+          sse(res, { choices: [{ delta: { tool_calls: CONFLUENCE_CALLS[text].map(([name, args], i) => ({ index: i, id: `cf${i}`, type: 'function', function: { name, arguments: JSON.stringify(args) } })) } }] });
+        } else {
+          sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
+        }
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length > 0) }] });
+        return res.end('data: [DONE]\n\n');
+      }
+
       if (body.tools && text.startsWith('slowgitlab')) { // a GitLab search that never answers, to check Stop
         sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: 'gs', type: 'function', function: { name: 'gitlab_search', arguments: '{"query":"hang"}' } }] } }] });
         sse(res, { choices: [{ delta: {}, finish_reason: 'tool_calls' }] });
@@ -1007,4 +1020,83 @@ export async function fakeMicrosoft(context) {
     return json(route, { error: { code: 'itemNotFound', message: 'Not found' } }, 404);
   });
   return ms;
+}
+
+// ---- confluence: a fake Confluence Data Center, at its own address under the path /wiki ----
+
+// What the fake LiteLLM calls for each "confluence …" message (see startMock).
+export const CONFLUENCE_CALLS = {
+  'confluence tools': [
+    ['confluence_search', { query: 'text ~ "deploy"' }],
+    ['confluence_search', { query: 'text ~ "deploy"', start: 10 }],
+    ['confluence_search', { query: 'text ~ (' }],
+    ['confluence_search', { query: 'title ~ "nothing"' }],
+    ['confluence_read', { id: '123' }],
+    ['confluence_read', { id: '../user/current' }],
+    ['confluence_read', { id: '999' }],
+    ['confluence_read', { id: '777', start_line: 1500 }],
+    ['confluence_read', { id: '555' }],
+  ],
+  'confluence hang': [['confluence_search', { query: 'hang' }]],
+};
+
+export const CONFLUENCE_SITE = 'https://wiki.example.test';
+
+// The page whose HTML confluence_read turns into Markdown: as Confluence's "view" body renders it.
+const CONFLUENCE_PAGE = '<h1>Deploying</h1><p>Run the <strong>deploy</strong> job, see <a href="/wiki/display/OPS/Jobs">the jobs</a>'
+  + ' and <a href="https://example.com/x">this</a>.</p><ul><li>First<ul><li>Nested</li></ul></li><li>Second</li></ul>'
+  + '<ol><li>One</li><li>Two</li></ol><div class="table-wrap"><table><tbody><tr><th>Env</th><th>Host</th></tr>'
+  + '<tr><td>prod</td><td>a|b</td></tr></tbody></table></div><div class="code panel"><div class="codeContent">'
+  + '<pre class="syntaxhighlighter-pre" data-syntaxhighlighter-params="brush: bash; gutter: false">if true; then\n    echo  "hi"\nfi</pre>'
+  + '</div></div><blockquote><p>Careful.</p></blockquote><p><img alt="diagram" src="/wiki/download/d.png"></p>'
+  + '<script>alert(1)</script><style>p { color: red }</style>';
+
+// A fake Confluence for one browser context, answered by routes in the browser: a page to run the bookmarklet on
+// (its context path in the "ajs-context-path" meta tag, like Confluence's own pages), the search and content read
+// addresses, and every other address answering as Confluence would, so a request the bridge should have refused
+// shows up. `wiki.requests` lists every request as "METHOD path?query"; `wiki.hold` the ones left unanswered.
+export async function fakeConfluence(context, site = CONFLUENCE_SITE) {
+  const wiki = { requests: [], hold: [] };
+  const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  await context.route(`${site}/**`, async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (req.resourceType() === 'document') {
+      return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta name="ajs-context-path" content="/wiki"><title>Home - Ops</title></head><body><h1>Home</h1></body></html>' });
+    }
+    wiki.requests.push(`${req.method()} ${url.pathname}${url.search}`);
+    if (url.pathname === '/wiki/rest/api/search') {
+      const cql = url.searchParams.get('cql');
+      const start = Number(url.searchParams.get('start'));
+      if (cql === 'hang') { wiki.hold.push(route); return; } // never answers
+      if (cql.includes('(')) return json(route, { statusCode: 400, message: 'Could not parse cql : text ~ (' }, 400);
+      if (cql.includes('nothing')) return json(route, { results: [], totalSize: 0 });
+      const hit = (n) => ({
+        content: { id: String(100 + n), type: 'page', title: `Deploy guide ${n}` },
+        title: `@@@hl@@@Deploy@@@endhl@@@ guide ${n}`,
+        excerpt: `How to @@@hl@@@deploy@@@endhl@@@ &amp; roll back, part ${n}`,
+        resultGlobalContainer: { title: 'Operations' },
+        lastModified: '2026-12-01T14:03:00.000Z',
+      });
+      const all = Array.from({ length: 12 }, (_, i) => hit(i + 1));
+      return json(route, { results: all.slice(start, start + 10), totalSize: all.length, start, limit: 10 });
+    }
+    const content = url.pathname.match(/^\/wiki\/rest\/api\/content\/(\d+)$/);
+    const page = (id, title, value) => ({
+      id,
+      type: 'page',
+      title,
+      space: { key: 'OPS', name: 'Operations' },
+      version: { number: 7, when: '2026-12-02T09:00:00.000Z', by: { displayName: 'Dana Wu' } },
+      body: { view: { value } },
+      _links: { webui: `/display/OPS/${id}`, base: 'https://evil.example.test/wiki' },
+    });
+    if (content?.[1] === '123') return json(route, page('123', 'Deploying', CONFLUENCE_PAGE));
+    if (content?.[1] === '777') return json(route, page('777', 'Long page', `<p>${Array.from({ length: 2000 }, (_, i) => `line ${i + 1}`).join('<br>')}</p>`));
+    // A session that ran out: Confluence answers with its sign-in page.
+    if (content?.[1] === '555') return route.fulfill({ status: 200, contentType: 'text/html', body: '<html>Log in</html>' });
+    if (content) return json(route, { statusCode: 404, message: 'No content found with id: ContentId{id=999}' }, 404);
+    return json(route, { secret: 'not for slop' });
+  });
+  return wiki;
 }

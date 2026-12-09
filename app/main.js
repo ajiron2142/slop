@@ -30,6 +30,7 @@ import { autoTitle } from './titles/titles.js'; // titles
 import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab/gitlab.js'; // gitlab
 import { createM365, isM365Tool } from './m365/m365.js'; // m365
 import { createMcp } from './mcp/mcp.js'; // mcp
+import { createConfluence, isConfluenceTool } from './confluence/confluence.js'; // confluence
 import { createActivity } from './activity/activity.js'; // activity
 import { createFlow } from './flow/flow.js'; // flow
 import { patchPrompt, patchBlock } from './patch/patch.js'; // patch
@@ -64,6 +65,7 @@ const state = {
   draftGitlab: null, // gitlab: project connected before a new chat's first message
   draftM365: false, // m365: turned on before a new chat's first message
   draftMcp: [], // mcp: servers turned on before a new chat's first message
+  draftConfluence: false, // confluence: turned on before a new chat's first message
   // { chat, msg, controller }
   streaming: null,
   auth: null, // sign-in, when config.json sets it up
@@ -98,6 +100,7 @@ const openSettings = (message) => {
   gitlab.draw(); // gitlab
   m365.draw(); // m365
   mcp.draw(); // mcp
+  confluence.draw(); // confluence
   settings.open(message);
 };
 
@@ -172,6 +175,14 @@ const mcpKeys = () => {
   return mcp.keys(state.draftMcp);
 };
 
+// confluence: on per chat (or for the next new one), saved with the chat.
+const confluenceOn = () => {
+  if (state.active) {
+    return Boolean(state.active.meta.confluence);
+  }
+  return Boolean(state.draftConfluence);
+};
+
 // ---- rendering ----
 
 function render(options) {
@@ -207,6 +218,7 @@ function render(options) {
   composer.setGitlab(gitlabProject); // gitlab
   composer.setM365(m365.connected() && m365On()); // m365
   composer.setMcp(mcp.chips(mcpKeys())); // mcp
+  composer.setConfluence(confluenceOn() && { live: confluence.connected() }); // confluence
 }
 
 async function reloadChatList() {
@@ -397,6 +409,7 @@ async function complete(chat) {
     } // gitlab
     const microsoft = m365.connected() && Boolean(chat.meta.m365); // m365
     const servers = mcp.keys(chat.meta.mcp); // mcp: the chat's servers that are still connected
+    const wiki = confluence.connected() && Boolean(chat.meta.confluence); // confluence
     // Tools only for what this chat has: a folder, a git repo, a GitLab project, Microsoft 365, a paste still
     // in memory, MCP servers.
     const offered = [];
@@ -406,6 +419,7 @@ async function complete(chat) {
     if (microsoft) offered.push(...m365.tools()); // m365
     if (hasPastes(chat.messages)) offered.push(...PASTE_TOOLS); // paste
     offered.push(...mcp.tools(servers)); // mcp
+    if (wiki) offered.push(...confluence.tools()); // confluence
     if (offered.length) tools = offered;
     const names = (list) => list.map((t) => t.function.name); // flow: which place each tool reaches
     const folderTools = [...FOLDER_TOOLS]; // flow
@@ -432,6 +446,12 @@ async function complete(chat) {
         tools: names(PASTE_TOOLS), // flow, paste
       }, // flow, paste
       ...mcp.places(servers), // flow, mcp
+      wiki && { // flow, confluence
+        id: 'confluence', // flow, confluence
+        kind: 'Confluence', // flow, confluence
+        name: confluence.site(), // flow, confluence
+        tools: names(confluence.tools()), // flow, confluence
+      }, // flow, confluence
     ].filter(Boolean)); // flow
 
     // ---- system prompt ----
@@ -444,6 +464,7 @@ async function complete(chat) {
       microsoft && m365.prompt(), // m365
       (folder || project) && patchPrompt([folder?.name, project?.path].filter(Boolean)), // patch, gitlab
       mcp.prompt(servers), // mcp
+      wiki && confluence.prompt(), // confluence
     ].filter(Boolean).join('\n\n');
     history.unshift({ role: 'system', content: system });
 
@@ -559,6 +580,8 @@ async function complete(chat) {
           run = await m365.run(name, call.function.arguments, controller.signal); // m365
         } else if (mcp.isTool(name)) { // mcp
           run = await mcp.run(name, call.function.arguments, controller.signal); // mcp
+        } else if (isConfluenceTool(name)) { // confluence
+          run = await confluence.run(name, call.function.arguments, controller.signal); // confluence
         } else {
           run = await runTool(folder, name, call.function.arguments);
         }
@@ -681,6 +704,7 @@ function send({ text, files }) {
         ...(state.draftGitlab && { gitlab: state.draftGitlab }), // gitlab
         ...(state.draftM365 && { m365: true }), // m365
         ...(state.draftMcp.length && { mcp: state.draftMcp }), // mcp
+        ...(state.draftConfluence && { confluence: true }), // confluence
       },
       messages: [],
       folder: state.draftFolder,
@@ -693,6 +717,7 @@ function send({ text, files }) {
     state.draftGitlab = null; // gitlab
     state.draftM365 = false; // m365
     state.draftMcp = []; // mcp
+    state.draftConfluence = false; // confluence
   }
   notify('');
   const chat = state.active;
@@ -855,6 +880,15 @@ async function toggleMcp(key) {
   if (state.active) await store.saveMeta(state.active.meta);
 }
 
+// confluence: on per chat (or for the next new one), saved with the chat.
+async function setConfluence(on) {
+  if (!state.active) state.draftConfluence = on;
+  else if (on) state.active.meta.confluence = true;
+  else delete state.active.meta.confluence;
+  render();
+  if (state.active) await store.saveMeta(state.active.meta);
+}
+
 // ---- components ----
 
 const sidebar = createSidebar({
@@ -902,6 +936,18 @@ const mcp = createMcp({
   onChange: () => render(),
 });
 
+// confluence: its part of Settings and the "Confluence" switch in the + menu. Pairing a Confluence tab turns it
+// on for the open chat, since that's what clicking the bookmark is for.
+const confluence = createConfluence({
+  box: $('confluence-settings'),
+  menuItem: document.querySelector('#attach-menu [data-action="confluence"]'),
+  getSettings: () => state.settings,
+  saveSettings: changeSettings,
+  onPaired: () => setConfluence(true),
+  onChange: () => render(),
+  notify,
+});
+
 const activity = createActivity({ flow: createFlow() }); // activity, flow
 const messages = createMessages($('messages'), {
   onRetry: retry,
@@ -947,6 +993,7 @@ const composer = createComposer({
   }, // gitlab
   onToggleM365: () => setM365(!m365On()), // m365
   onToggleMcp: (key) => toggleMcp(key), // mcp
+  onToggleConfluence: () => setConfluence(!confluenceOn()), // confluence
   onSend: send,
   onStop: stop,
   notify,
@@ -1000,12 +1047,14 @@ const settings = createSettings({
     signInBox?.draw(); // sign-in
     gitlab.disconnect(); // gitlab
     m365.disconnect(); // m365
+    confluence.disconnect(); // confluence
     state.settings = await loadSettings();
     mcp.draw(); // mcp: no servers left
     state.active = null;
     state.draftFolder = null;
     state.draftM365 = false; // m365
     state.draftMcp = []; // mcp
+    state.draftConfluence = false; // confluence
     applyTheme('');
     sidebar.setCollapsed(false);
     rememberForBoot({ collapsed: false });
@@ -1050,6 +1099,7 @@ $('new-chat').addEventListener('click', () => {
   state.draftGitlab = null; // gitlab
   state.draftM365 = false; // m365
   state.draftMcp = []; // mcp
+  state.draftConfluence = false; // confluence
   sidebar.close();
   render();
   showDraft();

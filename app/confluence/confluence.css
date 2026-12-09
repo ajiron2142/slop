@@ -1,0 +1,21 @@
+/* Confluence through a bridge tab (optional add-on): its part of Settings, its switch in the + menu and its chip.
+   The switch looks like Microsoft 365's: off, the row is grey; on, it turns ink and is marked like any choice
+   (.mark, base.css). While the bridge tab is gone, the chip stays but greys, so it's plain the tools are off. */
+.confluence-settings { display: grid; gap: 10px; }
+.confluence-settings label { margin-bottom: 0; }
+.confluence-bookmark { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.confluence-bookmark:empty { display: none; }
+.confluence-link { cursor: grab; text-decoration: none; }
+.confluence-hint, .confluence-note { font-size: 12.5px; color: var(--muted); }
+.confluence-note:empty { display: none; }
+.confluence-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.confluence-who { flex: 1; min-width: 0; font-size: 13.5px; color: var(--ink); overflow-wrap: anywhere; }
+
+.attach-menu [data-action="confluence"] { color: var(--muted); transition: color var(--ink-time) ease; }
+.attach-menu [data-action="confluence"] .icon { transition: color var(--ink-time) ease; }
+.attach-menu [data-action="confluence"][aria-checked="true"], .attach-menu [data-action="confluence"][aria-checked="true"] .icon { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) {
+  .attach-menu [data-action="confluence"], .attach-menu [data-action="confluence"] .icon { transition: none; }
+}
+.tray-chip.confluence .icon { width: 15px; height: 15px; color: var(--muted); }
+.tray-chip.confluence.off { opacity: 0.55; }

@@ -23,6 +23,7 @@ import titles from './suites/titles.mjs'; // titles
 import gitlab from './suites/gitlab.mjs'; // gitlab
 import m365 from './suites/m365.mjs'; // m365
 import mcp from './suites/mcp.mjs'; // mcp
+import confluence from './suites/confluence.mjs'; // confluence
 import openapi from './suites/openapi.mjs'; // openapi
 
 // An add-on's suite is tagged like the add-on's other lines, so removing the add-on removes it too.
@@ -42,6 +43,7 @@ const SUITES = {
   gitlab, // gitlab
   m365, // m365
   mcp, // mcp
+  confluence, // confluence
   openapi, // openapi
   stats,
   speed,

@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="app/gitlab/gitlab.css"><!-- gitlab -->
   <link rel="stylesheet" href="app/m365/m365.css"><!-- m365 -->
   <link rel="stylesheet" href="app/mcp/mcp.css"><!-- mcp -->
+  <link rel="stylesheet" href="app/confluence/confluence.css"><!-- confluence -->
   <link rel="stylesheet" href="app/patch/patch.css"><!-- patch -->
   <link rel="stylesheet" href="app/activity/activity.css"><!-- activity -->
   <link rel="stylesheet" href="app/flow/flow.css"><!-- flow -->
@@ -71,6 +72,7 @@
         <button type="button" role="menuitem" data-action="folder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Connect folder (read-only)</button>
         <button type="button" role="menuitem" data-action="gitlab" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21l-9-7 3-10 3 7h6l3-7 3 10z"/></svg>Connect GitLab project…</button><!-- gitlab -->
         <button type="button" role="menuitemcheckbox" aria-checked="false" data-action="m365" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v8H3zM3 5l6 4.5L15 5M13 15h8v5h-3l-2 2v-2h-3z"/></svg><span class="mark">Microsoft 365</span></button><!-- m365 -->
+        <button type="button" role="menuitemcheckbox" aria-checked="false" data-action="confluence" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c3-4 6-5 9-3l6 3M21 7c-3 4-6 5-9 3L6 7"/></svg><span class="mark">Confluence</span></button><!-- confluence -->
         <div id="mcp-menu" class="mcp-menu" role="none"></div><!-- mcp: a switch per server, filled by app/mcp/mcp.js -->
       </div>
     </section>
@@ -104,13 +106,15 @@
     </label>
     <div class="field">Theme <div class="picker block" id="theme-picker"></div></div>
     <label class="check"><input type="checkbox" id="set-stats"> Show detailed stats <span>Adds a Stats button to each reply.</span></label>
-    <h3 class="settings-sec">Connectors</h3><!-- gitlab m365 mcp: goes with the last of them -->
+    <h3 class="settings-sec">Connectors</h3><!-- gitlab m365 mcp confluence: goes with the last of them -->
     <details class="settings-fold"><summary>GitLab <small>optional</small></summary><!-- gitlab -->
       <div id="gitlab-settings" class="gitlab-settings"></div></details><!-- gitlab: filled by app/gitlab/gitlab.js -->
     <details class="settings-fold"><summary>Microsoft 365 <small>optional</small></summary><!-- m365 -->
       <div id="m365-settings" class="m365-settings"></div></details><!-- m365: filled by app/m365/m365.js -->
     <details class="settings-fold"><summary>MCP servers <small>optional</small></summary><!-- mcp -->
       <div id="mcp-settings" class="mcp-settings"></div></details><!-- mcp: filled by app/mcp/mcp.js -->
+    <details class="settings-fold"><summary>Confluence bridge <small>optional</small></summary><!-- confluence -->
+      <div id="confluence-settings" class="confluence-settings"></div></details><!-- confluence: filled by app/confluence/confluence.js -->
     <h3 class="settings-sec">Your data</h3>
     <div class="row">
       <button id="export-btn" class="btn">Export chats</button>
