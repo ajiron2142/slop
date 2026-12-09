@@ -14,7 +14,8 @@ export default async function ({ browser, site, mock, check }) {
     await p.press('.consult-input', 'Enter');
     await until(() => p.$eval('.consult-ask', (b) => b.textContent === 'Ask'), 10000);
   };
-  const exported = () => p.evaluate(async () => JSON.stringify(await (await import('/app/storage.js')).exportAll()));
+  // The saved chats' messages, as an export has them (a chat's title may still be on its way).
+  const exported = () => p.evaluate(async () => JSON.stringify((await (await import('/app/storage.js')).exportAll()).chats.map((c) => c.messages)));
 
   await send(p, 'echo main one');
 
@@ -57,6 +58,7 @@ export default async function ({ browser, site, mock, check }) {
   check('the answer shows in the popover with a Copy button',
     (await p.textContent('.consult-a')).includes('Got 0 image(s)') && await p.isVisible('.consult-copy'));
   await p.click('.consult-copy');
+  await p.waitForSelector('.consult-copy:text-is("Copied")');
   check('Copy puts the answer on the clipboard', (await p.evaluate(() => navigator.clipboard.readText())) === 'Got 0 image(s), file: false');
 
   await ask('echo CONSULT-Q2');
