@@ -117,7 +117,7 @@ export default async function ({ browser, site, mock, check }) {
   await stranger.goto('https://other.example.test/wiki/display/X/Home');
   await stranger.evaluate(code);
   const slops = () => context.pages().filter((t) => t.url().startsWith(site));
-  const refused = (t) => t.evaluate(() => document.getElementById('notice').textContent.includes('A Confluence bridge from https://other.example.test was refused'));
+  const refused = (t) => t.evaluate(() => document.getElementById('notice').textContent.includes('A Confluence bridge from https://other.example.test was refused: the Confluence address in Settings is https://wiki.example.test, and its scheme, host and port have to match the tab\'s. Put https://other.example.test in Settings'));
   const told = await until(async () => (await Promise.all(slops().map(refused))).some(Boolean), 8000);
   check('a bridge from an address that isn\'t the one in Settings is refused, saying why', told && (await Promise.all(slops().map((t) => t.isHidden(row)))).every(Boolean));
   await stranger.close();

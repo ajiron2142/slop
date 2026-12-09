@@ -118,10 +118,14 @@ export function createConfluence({ box, menuItem, getSettings, saveSettings, onP
   addEventListener('message', (e) => {
     const m = e.data;
     if (m?.bridge !== BRIDGE) return;
+    // A slop tab the bookmark just opened gets hellos before its settings have loaded; it says hello again.
+    if (!getSettings()) return;
     if (m.type === 'hello') {
+      // Only the scheme, host and port have to match; any path after them is fine.
       if (!site() || e.origin !== site()) {
-        notify(`A Confluence bridge from ${e.origin} was refused: it isn't the Confluence address in Settings ` +
-          `(${site() || 'none yet'}).`);
+        notify(`A Confluence bridge from ${e.origin} was refused: the Confluence address in Settings is ` +
+          `${site() || 'empty'}, and its scheme, host and port have to match the tab's. Put ${e.origin} in ` +
+          'Settings under Confluence bridge, then click the bookmark again.');
         return;
       }
       if (typeof m.base !== 'string' || !BASE_PATH.test(m.base)) return;
@@ -292,6 +296,8 @@ export function createConfluence({ box, menuItem, getSettings, saveSettings, onP
       const link = el('a', 'btn confluence-link', 'Confluence bridge');
       link.href = bridgeLink(location.href);
       link.title = 'Drag me to your bookmarks bar';
+      // Saved as it's dragged too, so the address it pairs with is the one on screen even before the box is left.
+      link.addEventListener('dragstart', () => saveSettings({ confluenceUrl: typed }));
       link.addEventListener('click', (e) => {
         e.preventDefault();
         note.textContent = 'Drag it to your bookmarks bar; it runs on a Confluence page, not here.';
