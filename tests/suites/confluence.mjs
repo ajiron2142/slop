@@ -51,7 +51,12 @@ export default async function ({ browser, site, mock, check }) {
   await s.click('#close-settings');
 
   // ---- the tools ----
-  await send(s, 'confluence tools');
+  // Seen once on CI: this reply never ended. What the fakes saw says where it stuck, if it happens again.
+  await send(s, 'confluence tools').catch((e) => {
+    throw new Error(`${e.message} Confluence saw: ${wiki.requests.join(', ') || 'nothing'}. `
+      + `LiteLLM saw ${mock.requests.length} requests, the last "${mock.requests.at(-1)?.text}"`
+      + ` with tools ${mock.requests.at(-1)?.toolNames.join(' ')}.`);
+  });
   const sent = mock.requests.at(-1);
   check('the chat gets search and read, and a line about the site', ['confluence_search', 'confluence_read'].every((t) => sent.toolNames.includes(t))
     && sent.system.includes(`The user connected their Confluence (${CONFLUENCE_SITE}) to this chat, read-only.`));
