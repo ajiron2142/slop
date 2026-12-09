@@ -30,6 +30,7 @@ import { autoTitle } from './titles/titles.js'; // titles
 import { createGitlab, GITLAB_TOOLS, gitlabPrompt, isGitlabTool } from './gitlab/gitlab.js'; // gitlab
 import { createM365, isM365Tool } from './m365/m365.js'; // m365
 import { createMcp } from './mcp/mcp.js'; // mcp
+import { createConsult } from './consult/consult.js'; // consult
 import { createActivity } from './activity/activity.js'; // activity
 import { createFlow } from './flow/flow.js'; // flow
 import { patchPrompt, patchBlock } from './patch/patch.js'; // patch
@@ -207,6 +208,7 @@ function render(options) {
   composer.setGitlab(gitlabProject); // gitlab
   composer.setM365(m365.connected() && m365On()); // m365
   composer.setMcp(mcp.chips(mcpKeys())); // mcp
+  composer.setConsult(consult.draw(state.active?.meta.id ?? null)); // consult
 }
 
 async function reloadChatList() {
@@ -334,16 +336,20 @@ async function nameChat(chat) {
 
 // ---- the reply ----
 
+// What a chat's saved messages look like to the API. A reply with no text (it only ran tools, or the model
+// finished empty) has nothing to send back; some providers refuse one.
+function toHistory(messages) {
+  return blockedOut(withoutErrors(messages))
+    .filter((m) => m.role !== 'assistant' || m.content)
+    .map((m) => ({ role: m.role, content: toApiContent(m) }));
+}
+
 async function complete(chat) {
   // ---- start ----
   const s = state.settings;
   const folder = chat.folder;
   let tools;
-  // A reply with no text (it only ran tools, or the model finished empty) has nothing to send back; some
-  // providers refuse one.
-  const history = blockedOut(withoutErrors(chat.messages))
-    .filter((m) => m.role !== 'assistant' || m.content)
-    .map((m) => ({ role: m.role, content: toApiContent(m) }));
+  const history = toHistory(chat.messages);
 
   const msg = { role: 'assistant', content: '', ts: Date.now() };
   chat.messages.push(msg);
@@ -902,6 +908,17 @@ const mcp = createMcp({
   onChange: () => render(),
 });
 
+// consult: the "Consult" switch in the + menu, its chip and popover. It reads the open chat's finished
+// messages and changes nothing in state.
+const consult = createConsult({ // consult
+  chat: $('chat'), // consult
+  getSettings: () => state.settings, // consult
+  getModels: () => state.models, // consult
+  getModelInfo: (id) => state.modelInfo[id], // consult
+  getHistory: () => toHistory((state.active?.messages ?? []).filter((m) => m !== state.streaming?.msg)), // consult
+  onChange: () => render(), // consult
+}); // consult
+
 const activity = createActivity({ flow: createFlow() }); // activity, flow
 const messages = createMessages($('messages'), {
   onRetry: retry,
@@ -947,6 +964,7 @@ const composer = createComposer({
   }, // gitlab
   onToggleM365: () => setM365(!m365On()), // m365
   onToggleMcp: (key) => toggleMcp(key), // mcp
+  onToggleConsult: () => consult.toggle(), // consult
   onSend: send,
   onStop: stop,
   notify,

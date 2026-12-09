@@ -1,6 +1,6 @@
 # Tests
 
-Browser tests for the whole app: about 590 checks covering chatting, markdown and code blocks, attachments, the model picker, chats and search, themes, folder access, git, patches, smart paste, the image viewer, config.json defaults, sign-in (against a fake identity provider), chat titles, GitLab (against a fake GitLab), Microsoft 365, MCP servers and OpenAPI tools, the usage meter and stats, the speed work, editing a sent message, and adding to a reply while it's written. They run against a fake LiteLLM, so no real server or API key is needed, and take about two minutes.
+Browser tests for the whole app: about 590 checks covering chatting, markdown and code blocks, attachments, the model picker, chats and search, themes, folder access, git, patches, smart paste, the image viewer, config.json defaults, sign-in (against a fake identity provider), chat titles, GitLab (against a fake GitLab), Microsoft 365, MCP servers and OpenAPI tools, Consult, the usage meter and stats, the speed work, editing a sent message, and adding to a reply while it's written. They run against a fake LiteLLM, so no real server or API key is needed, and take about two minutes.
 
 Nothing here is part of the deployed app: only `index.html`, `app/`, `styles/`, `fonts/` and `vendor/` are served.
 
@@ -24,7 +24,7 @@ npm test
 
 **Speed:** `npm run bench` measures startup, sending, a round of tool calls, opening a long chat, streaming and folder search against the same fake servers with realistic network delays, and prints milliseconds. It isn't part of `npm test`; run it before and after a change meant to make something faster.
 
-It prints one line per suite and only the checks that fail; `npm test -- --all` prints every check. Run one suite with `npm test -- stats` (suites: `app`, `edit`, `folder`, `git`, `paste`, `patch`, `activity`, `flow`, `viewer`, `config`, `signin`, `titles`, `gitlab`, `m365`, `mcp`, `openapi`, `stats`, `speed`).
+It prints one line per suite and only the checks that fail; `npm test -- --all` prints every check. Run one suite with `npm test -- stats` (suites: `app`, `edit`, `folder`, `git`, `paste`, `patch`, `activity`, `flow`, `viewer`, `config`, `signin`, `titles`, `gitlab`, `m365`, `mcp`, `openapi`, `consult`, `stats`, `speed`).
 
 The `git` suite builds a small sample repository with the `git` command, so git needs to be installed (it fails with a clear message otherwise).
 
@@ -36,7 +36,7 @@ Each check prints `PASS` or `FAIL`; the command exits with an error if anything 
 run.mjs        starts the servers, runs every suite, prints the results
 servers.mjs    a small web server for the app and the fake LiteLLM (Node built-ins only)
 helpers.mjs    shared steps: open the app connected to the fake LiteLLM, send a message, pick a model
-suites/        app.mjs, edit.mjs, folder.mjs, git.mjs, paste.mjs, patch.mjs, activity.mjs, flow.mjs, viewer.mjs, signin.mjs, titles.mjs, gitlab.mjs, m365.mjs, mcp.mjs, openapi.mjs, stats.mjs, speed.mjs
+suites/        app.mjs, edit.mjs, folder.mjs, git.mjs, paste.mjs, patch.mjs, activity.mjs, flow.mjs, viewer.mjs, signin.mjs, titles.mjs, gitlab.mjs, m365.mjs, mcp.mjs, openapi.mjs, consult.mjs, stats.mjs, speed.mjs
 ```
 
 The only dependency is Playwright (it drives a real Chromium), pinned to one exact version in `package.json`. It never needs updating unless you want to. If you change the version, change the Docker image tag above to match.

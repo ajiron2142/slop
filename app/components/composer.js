@@ -44,6 +44,7 @@ export function createComposer({
   onPickGitlabBranch, // gitlab
   onToggleM365, // m365
   onToggleMcp, // mcp
+  onToggleConsult, // consult
   onSend,
   onStop,
   notify,
@@ -54,6 +55,7 @@ export function createComposer({
   let gitlabProject = null; // gitlab: { path, ref }
   let m365 = false; // m365: on for this chat
   let mcpServers = []; // mcp: [{ key, name, title }] on for this chat
+  let consultChip = null; // consult: its chip, made by app/consult, while it's on
   let busy = false;
 
   // The box is as tall as its text (up to 200px), plus its own border, whatever the theme sets.
@@ -189,12 +191,14 @@ export function createComposer({
       && !gitlabProject // gitlab
       && !m365 // m365
       && !mcpServers.length // mcp
+      && !consultChip // consult
     );
     const chips = [];
     if (folderName) chips.push(folderChip());
     if (gitlabProject) chips.push(gitlabChip()); // gitlab
     if (m365) chips.push(m365Chip()); // m365
     chips.push(...mcpServers.map(mcpChip)); // mcp
+    if (consultChip) chips.push(consultChip); // consult
     chips.push(...files.map((f, i) => {
       if (f.kind === 'paste') return pasteChip(f, i); // paste
       const chip = el('span', 'tray-chip');
@@ -343,6 +347,7 @@ export function createComposer({
     if (!item) return;
     if (item.dataset.action === 'm365') return onToggleM365?.(); // m365: a switch too
     if (item.dataset.action === 'mcp') return onToggleMcp?.(item.dataset.server); // mcp: a switch too
+    if (item.dataset.action === 'consult') return onToggleConsult?.(); // consult: a switch too
     closeMenu();
     if (item.dataset.action === 'files') fileInput.click();
     else if (item.dataset.action === 'gitlab') onConnectGitlab?.(); // gitlab
@@ -417,6 +422,12 @@ export function createComposer({
       renderTray();
       labelAttach();
     },
+    setConsult(chip) { // consult
+      consultChip = chip; // consult
+      menu.querySelector('[data-action="consult"]')?.setAttribute('aria-checked', String(Boolean(chip))); // consult
+      renderTray(); // consult
+      labelAttach(); // consult
+    }, // consult
     setFolder(name, git = null) {
       folderName = name || null;
       folderGit = null; // git
