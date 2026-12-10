@@ -1,10 +1,23 @@
 // Read aloud (optional add-on): a finished reply has a Listen button and a reply being written has none;
 // what's read leaves out code; the voice and the switch by the message box are kept; the voice really
 // speaks, from the model and voices slop carries, and nothing is fetched from anywhere but slop itself;
-// with the switch on, a new reply is read once it's finished.
+// with the switch on, a new reply is read once it's finished. The full-size model, for a graphics card, is
+// carried in parts under GitHub's 100 MB limit that join into the pinned file. (This browser has no
+// graphics card, so it reads with the 8-bit model, as any browser without one does.)
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { openApp, idle, send, until, unfold } from '../helpers.mjs';
 
+const ONNX = new URL('../../vendor/kokoro/model/onnx/', import.meta.url);
+
 export default async function ({ browser, site, mock, check }) {
+  const names = readFileSync(new URL('model.onnx.parts', ONNX), 'utf8').split('\n').filter(Boolean);
+  const parts = names.map((name) => readFileSync(new URL(name, ONNX)));
+  const pinned = readFileSync(new URL('../../files.sha256', ONNX), 'utf8').match(/^(\w+) {2}model\/onnx\/model\.onnx$/m)?.[1];
+  check('the full-size model\'s parts are each under 100 MB', parts.length > 1 && parts.every((b) => b.length < 100 * 1024 * 1024));
+  check('and join into the model at its pinned checksum',
+    Boolean(pinned) && createHash('sha256').update(Buffer.concat(parts)).digest('hex') === pinned);
+
   const { page: p, context, errors } = await openApp({ browser, site, mock });
   // Every request the page makes outside slop and the fake LiteLLM is stopped and noted.
   const outside = [];

@@ -33,24 +33,65 @@ let engine = null;
 
 // ---- load ----
 
-// The 8-bit model (about 90 MB), on the processor: the only one slop carries. Kokoro's smaller models
-// don't run on a graphics card (WebGPU), and the full-size one that does is about 330 MB.
+// Where the full-size model's parts are. GitHub takes no file over 100 MB, so slop carries it in parts
+// (scripts/kokoro-files.sh) and joins them here into the cache, under the name Transformers.js looks for.
+const ONNX = new URL('../../vendor/kokoro/model/onnx/', import.meta.url).href;
+const FULL = `${ONNX}model.onnx`;
+
+async function fetchOk(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`);
+  return res;
+}
+
+// Whether this browser can run the model on the graphics card (WebGPU).
+async function hasGpu() {
+  try {
+    return Boolean(await navigator.gpu?.requestAdapter());
+  } catch {
+    return false;
+  }
+}
+
+// Joins the full-size model's parts into the cache once; after that the cache has it.
+async function joinFull(cache, loading) {
+  if (await cache.match(FULL)) return;
+  const names = (await (await fetchOk(`${ONNX}model.onnx.parts`)).text()).split('\n').filter(Boolean);
+  const parts = [];
+  for (const name of names) {
+    parts.push(await (await fetchOk(ONNX + name)).blob());
+    loading(Math.floor((parts.length / names.length) * 100));
+  }
+  const whole = new Blob(parts);
+  await cache.put(FULL, new Response(whole, { headers: { 'Content-Length': String(whole.size) } }));
+}
+
+// On a graphics card, the full-size model (about 330 MB, downloaded once), which is much faster there.
+// Without one, or if it fails to start, the 8-bit model (about 90 MB) on the processor; Kokoro's smaller
+// models don't run properly on a graphics card.
 async function load() {
-  transformersEnv.customCache = await caches.open(CACHE);
+  const cache = await caches.open(CACHE);
+  transformersEnv.customCache = cache;
   let shown = -1;
-  return KokoroTTS.from_pretrained(MODEL, {
-    device: 'wasm',
-    dtype: 'q8',
-    progress_callback: (p) => {
-      // Only the model file is big enough to be worth a percentage.
-      if (p.status !== 'progress' || !p.file.endsWith('.onnx')) return;
-      const percent = Math.floor(p.progress);
-      if (percent === shown) return;
-      shown = percent;
-      // Sent as the reading that's waiting now, which may not be the one that started the load.
-      postMessage({ id: current, loading: percent });
-    },
-  });
+  // Sent as the reading that's waiting now, which may not be the one that started the load.
+  const loading = (percent) => {
+    if (percent === shown) return;
+    shown = percent;
+    postMessage({ id: current, loading: percent });
+  };
+  // Only the model file is big enough to be worth a percentage.
+  const progress_callback = (p) => {
+    if (p.status === 'progress' && p.file.endsWith('.onnx')) loading(Math.floor(p.progress));
+  };
+  if (await hasGpu()) {
+    try {
+      await joinFull(cache, loading);
+      return await KokoroTTS.from_pretrained(MODEL, { device: 'webgpu', dtype: 'fp32', progress_callback });
+    } catch (e) {
+      console.warn('Read aloud: the graphics card did not work, so the processor reads instead.', e);
+    }
+  }
+  return KokoroTTS.from_pretrained(MODEL, { device: 'wasm', dtype: 'q8', progress_callback });
 }
 
 // ---- read ----

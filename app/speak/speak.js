@@ -12,8 +12,8 @@ import { createPicker } from '../components/picker.js';
 // every line tagged "speak" (main.js, components/messages.js, index.html, scripts/vendor.mjs, tests/run.mjs,
 // .github/dependabot.yml), package.json's kokoro-js and @huggingface/transformers, the Read aloud lines in
 // README.md and vendor/README.md, and 'wasm-unsafe-eval' in index.html's security policy. Browsers that used
-// it keep the model and voices (about 100 MB) in the cache "slop-read-aloud"; to clear that for everyone,
-// leave `caches.delete('slop-read-aloud')` in main.js for a while.
+// it keep the model and voices (about 100 MB, or about 430 MB with a graphics card) in the cache
+// "slop-read-aloud"; to clear that for everyone, leave `caches.delete('slop-read-aloud')` in main.js a while.
 
 const SPEAKER_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>';
 const STOP_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>';
