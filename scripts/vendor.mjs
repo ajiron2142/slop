@@ -36,9 +36,16 @@ if (built !== pinned) { // speak
 const VOICES_AT = 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/'; // speak
 const VOICES_CACHE = 'caches.open("kokoro-voices")'; // speak
 if (kokoro.split(VOICES_AT).length !== 2 || kokoro.split(VOICES_CACHE).length !== 2) throw new Error('kokoro-js no longer loads its voices the way vendor.mjs expects; check how it does.'); // speak
+// speak: kokoro-js only exports wasmPaths of Transformers.js's settings, and in a browser those settings never
+// look for local files, so the copy also exports the whole object as transformersEnv, for the worker to point
+// at vendor/kokoro/ and nowhere else.
+const SETTINGS = [...kokoro.matchAll(/,([\w$]+)=[\w$]+\.env,/g)]; // speak
+const EXPORTS = kokoro.match(/export\{[^}]*\}/g); // speak
+if (SETTINGS.length !== 1 || EXPORTS?.length !== 1) throw new Error('kokoro-js no longer holds Transformers.js\'s settings the way vendor.mjs expects; check how it does.'); // speak
 writeFileSync(to('kokoro', 'kokoro.web.js'), kokoro.replace(/\n?\/\/# sourceMappingURL=\S+\s*$/, '\n') // speak
   .replace(VOICES_AT, () => '${new URL("voices/",import.meta.url).href}') // speak
-  .replace(VOICES_CACHE, () => 'caches.open("slop-read-aloud")')); // speak
+  .replace(VOICES_CACHE, () => 'caches.open("slop-read-aloud")') // speak
+  .replace(EXPORTS[0], () => `${EXPORTS[0].slice(0, -1)},${SETTINGS[0][1]} as transformersEnv}`)); // speak
 copy(from('@huggingface', 'transformers', 'dist', 'ort-wasm-simd-threaded.jsep.mjs'), to('kokoro', 'ort-wasm-simd-threaded.jsep.js')); // speak
 copyFileSync(from('@huggingface', 'transformers', 'dist', 'ort-wasm-simd-threaded.jsep.wasm'), to('kokoro', 'ort-wasm-simd-threaded.jsep.wasm')); // speak
 copyFileSync(from('kokoro-js', 'LICENSE'), to('kokoro', 'LICENSE')); // speak

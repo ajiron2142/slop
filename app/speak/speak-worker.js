@@ -1,4 +1,4 @@
-import { KokoroTTS, TextSplitterStream, env } from '../../vendor/kokoro/kokoro.web.js';
+import { KokoroTTS, TextSplitterStream, env, transformersEnv } from '../../vendor/kokoro/kokoro.web.js';
 
 // Read aloud's voice engine, in a worker so the page never stalls while it speaks. Kokoro-82M runs here,
 // on this computer: the text never leaves it. Messages in: { id, text, voice, speed } to read, { stop }.
@@ -7,15 +7,18 @@ import { KokoroTTS, TextSplitterStream, env } from '../../vendor/kokoro/kokoro.w
 
 // The model and its voices come with slop (vendor/kokoro/model/ and voices/), so nothing loads from
 // anywhere else: Transformers.js may only look here, and vendor.mjs points kokoro-js's voices here too.
-env.allowRemoteModels = false;
-env.localModelPath = new URL('../../vendor/kokoro/', import.meta.url).href;
+// (transformersEnv is Transformers.js's own settings, which vendor.mjs exports; in a browser they skip
+// local files unless told otherwise.)
+transformersEnv.allowLocalModels = true;
+transformersEnv.allowRemoteModels = false;
+transformersEnv.localModelPath = new URL('../../vendor/kokoro/', import.meta.url).href;
 const MODEL = 'model';
 
 // The browser keeps the model and voices in one cache of Read aloud's own, so they load once. Its name is
 // in speak.js too (the voices use it through vendor.mjs's edit), for removing Read aloud.
 const CACHE = 'slop-read-aloud';
-env.useBrowserCache = false;
-env.useCustomCache = true;
+transformersEnv.useBrowserCache = false;
+transformersEnv.useCustomCache = true;
 
 // The ONNX runtime's WebAssembly is vendored, so nothing loads from a CDN (the page's policy only runs
 // its own scripts anyway).
@@ -33,7 +36,7 @@ let engine = null;
 // The 8-bit model (about 90 MB), on the processor: the only one slop carries. Kokoro's smaller models
 // don't run on a graphics card (WebGPU), and the full-size one that does is about 330 MB.
 async function load() {
-  env.customCache = await caches.open(CACHE);
+  transformersEnv.customCache = await caches.open(CACHE);
   let shown = -1;
   return KokoroTTS.from_pretrained(MODEL, {
     device: 'wasm',

@@ -65,7 +65,7 @@ export default async function ({ browser, site, mock, check }) {
   check('the switch turns on', (await pressed()) === 'true');
   await p.reload();
   await p.waitForSelector('#settings-btn');
-  check('and stays on after a reload', (await pressed()) === 'true');
+  check('and stays on after a reload', await until(async () => (await pressed()) === 'true', 5000));
   await p.click('#settings-btn');
   await unfold(p, '#speak-settings');
   check('the voice is kept after a reload too', (await pickers()).join('|') === 'Emma · British woman');
