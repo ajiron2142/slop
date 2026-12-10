@@ -1,20 +1,27 @@
-// Read aloud (optional add-on): a finished reply has a Read aloud button and a reply being written has
-// none; what's read leaves out code; the voice and speed are saved; when the voice can't download, the
-// button says so. The voice itself (Kokoro, from Hugging Face) never downloads here: every request to
-// Hugging Face is stopped, so the suite is fast and needs no network.
+// Read aloud (optional add-on): a finished reply has a Listen button and a reply being written has none;
+// what's read leaves out code; the voice and the switch by the message box are kept; the voice really
+// speaks, from the model and voices slop carries, and nothing is fetched from anywhere but slop itself;
+// with the switch on, a new reply is read once it's finished.
 import { openApp, idle, send, until, unfold } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
-  const asked = [];
-  await context.route('https://huggingface.co/**', (route) => {
-    asked.push(route.request().url());
+  // Every request the page makes outside slop and the fake LiteLLM is stopped and noted.
+  const outside = [];
+  const ours = [];
+  await context.route('**/*', (route) => {
+    const url = route.request().url();
+    if (url.startsWith(site) || url.startsWith(mock.url)) {
+      if (url.includes('/vendor/kokoro/')) ours.push(url);
+      return route.continue();
+    }
+    outside.push(url);
     return route.abort();
   });
 
   await send(p, 'echo hello there');
-  check('a finished reply has a Read aloud button beside Copy',
-    (await p.textContent('.msg.assistant .speak-btn')) === 'Read aloud'
+  check('a finished reply has a Listen button beside Copy',
+    (await p.textContent('.msg.assistant .speak-btn')) === 'Listen'
     && (await p.$('.msg.assistant .speak-btn + .copy-reply')) !== null);
 
   await p.fill('#input', 'slow reply please');
@@ -30,40 +37,53 @@ export default async function ({ browser, site, mock, check }) {
   check('it reads the words as they show, a line per paragraph, item and row, and skips code',
     read === 'Plan\nFirst do this.\nThen that.\none\ntwo\na, b\n1, 2');
 
+  const pressed = () => p.getAttribute('#speak-auto', 'aria-pressed');
+  check('the switch by the message box starts off', (await pressed()) === 'false');
+
   await p.click('#settings-btn');
-  check('Settings has Read aloud in a fold of its own', (await unfold(p, '#speak-settings')) === 'Read aloud voice and speed');
+  check('Settings has Read aloud in a fold of its own', (await unfold(p, '#speak-settings')) === 'Read aloud voice');
   const pickers = () => p.$$eval('#speak-settings .picker .model', (bs) => bs.map((b) => b.textContent));
-  check('the voice starts as Heart at normal speed', (await pickers()).join('|') === 'Heart · American woman · A|1×');
-  await p.click('#speak-settings .picker >> nth=0 >> .model');
+  check('it has only the voice, starting as Heart', (await pickers()).join('|') === 'Heart · American woman');
+  await p.click('#speak-settings .picker .model');
   await p.keyboard.type('Emma');
   await p.keyboard.press('Enter');
-  await p.click('#speak-settings .picker >> nth=1 >> .model');
-  await p.keyboard.type('1.25');
-  await p.keyboard.press('Enter');
-  check('picking a voice and a speed shows them', await until(async () => (await pickers()).join('|') === 'Emma · British woman · B-|1.25×'));
+  check('picking a voice shows it', await until(async () => (await pickers()).join('|') === 'Emma · British woman'));
+
+  // The real voice, from vendor/kokoro/: Try this voice turns into Stop once the first sound has come.
+  await p.click('#speak-settings .speak-btn');
+  const ok = await until(async () => (await p.textContent('#speak-settings .speak-btn')) === 'Stop', 120000);
+  check('Try this voice speaks, with the model and voice slop carries', ok);
+  if (!ok) console.log('     button:', await p.textContent('#speak-settings .speak-btn'), await p.getAttribute('#speak-settings .speak-btn', 'title'));
+  check('it loaded the 8-bit model and Emma\'s voice from slop itself',
+    ours.some((u) => u.endsWith('/vendor/kokoro/model/onnx/model_quantized.onnx'))
+    && ours.some((u) => u.endsWith('/vendor/kokoro/voices/bf_emma.bin')));
+  await p.click('#speak-settings .speak-btn');
+  check('and Stop stops it', await until(async () => (await p.textContent('#speak-settings .speak-btn')) === 'Try this voice', 5000));
   await p.click('#close-settings');
+
+  await p.click('#speak-auto');
+  check('the switch turns on', (await pressed()) === 'true');
   await p.reload();
   await p.waitForSelector('#settings-btn');
+  check('and stays on after a reload', (await pressed()) === 'true');
   await p.click('#settings-btn');
   await unfold(p, '#speak-settings');
-  check('and they\'re kept after a reload', (await pickers()).join('|') === 'Emma · British woman · B-|1.25×');
+  check('the voice is kept after a reload too', (await pickers()).join('|') === 'Emma · British woman');
+  await p.click('#close-settings');
+
+  await send(p, 'echo read me');
+  const last = '.msg.assistant:last-of-type .speak-btn';
+  check('with the switch on, a finished reply is read straight away',
+    await until(async () => (await p.getAttribute(last, 'aria-pressed')) === 'true', 5000));
+  await p.click('#speak-auto');
+  check('turning the switch off stops it', (await pressed()) === 'false'
+    && await until(async () => (await p.getAttribute(last, 'aria-pressed')) === 'false', 5000));
 
   check('the page lets WebAssembly run, which the voice needs',
     (await p.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content')).includes('script-src \'self\' \'wasm-unsafe-eval\''));
-
-  // The voice can't download here, so trying it fails, and says so.
-  const before = errors.length;
-  await p.click('#speak-settings .speak-btn');
-  check('Try this voice fails with a message when the voice can\'t download',
-    await until(async () => (await p.textContent('#speak-settings .speak-btn')) === 'Voice failed', 20000));
-  const why = await p.getAttribute('#speak-settings .speak-btn', 'title');
-  check('the engine started and asked Hugging Face for the voice, so the failure is the download',
-    asked.length > 0 && Boolean(why) && why !== 'The voice engine didn\'t start.');
-  if (!asked.length || !why) console.log('     asked:', asked.length, 'why:', why);
-  check('and then it\'s ready to try again', await until(async () => (await p.textContent('#speak-settings .speak-btn')) === 'Try this voice', 5000));
-
-  // A download blocked on purpose logs its own network errors; everything before it must be clean.
-  check('no errors in the browser console', before === 0);
-  if (before) console.log('    ', errors.slice(0, before).join('\n     '));
+  check('nothing was fetched from outside slop', outside.length === 0);
+  if (outside.length) console.log('    ', outside.slice(0, 5).join('\n     '));
+  check('no errors in the browser console', errors.length === 0);
+  if (errors.length) console.log('    ', errors.slice(0, 5).join('\n     '));
   await context.close();
 }

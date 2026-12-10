@@ -30,7 +30,15 @@ const pinned = JSON.parse(readFileSync(from('@huggingface', 'transformers', 'pac
 if (built !== pinned) { // speak
   throw new Error(`kokoro-js was built with @huggingface/transformers ${built}; pin that version in package.json (it has ${pinned}).`); // speak
 } // speak
-copy(from('kokoro-js', 'dist', 'kokoro.web.js'), to('kokoro', 'kokoro.web.js')); // speak
+// speak: kokoro-js fetches each voice from Hugging Face; slop carries them (scripts/kokoro-files.sh), so the
+// copy fetches them from vendor/kokoro/voices/ beside it instead, and keeps them in Read aloud's own browser
+// cache (speak-worker.js). These are the only edits to a vendored file.
+const VOICES_AT = 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/'; // speak
+const VOICES_CACHE = 'caches.open("kokoro-voices")'; // speak
+if (kokoro.split(VOICES_AT).length !== 2 || kokoro.split(VOICES_CACHE).length !== 2) throw new Error('kokoro-js no longer loads its voices the way vendor.mjs expects; check how it does.'); // speak
+writeFileSync(to('kokoro', 'kokoro.web.js'), kokoro.replace(/\n?\/\/# sourceMappingURL=\S+\s*$/, '\n') // speak
+  .replace(VOICES_AT, () => '${new URL("voices/",import.meta.url).href}') // speak
+  .replace(VOICES_CACHE, () => 'caches.open("slop-read-aloud")')); // speak
 copy(from('@huggingface', 'transformers', 'dist', 'ort-wasm-simd-threaded.jsep.mjs'), to('kokoro', 'ort-wasm-simd-threaded.jsep.js')); // speak
 copyFileSync(from('@huggingface', 'transformers', 'dist', 'ort-wasm-simd-threaded.jsep.wasm'), to('kokoro', 'ort-wasm-simd-threaded.jsep.wasm')); // speak
 copyFileSync(from('kokoro-js', 'LICENSE'), to('kokoro', 'LICENSE')); // speak

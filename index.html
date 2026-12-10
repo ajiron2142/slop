@@ -65,6 +65,7 @@
       <form id="composer" class="composer">
         <button type="button" id="attach-btn" class="icon-btn attach" aria-label="Attach images or text files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <input type="file" id="file-input" multiple hidden>
+        <button type="button" id="speak-auto" class="icon-btn speak-auto" aria-pressed="false" aria-label="Read new replies aloud"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button><!-- speak -->
         <textarea id="input" rows="1" placeholder="Write a message…" aria-label="Message"></textarea>
         <button type="submit" id="send-btn" class="send" aria-label="Send">Send</button>
       </form>
@@ -107,7 +108,7 @@
     </label>
     <div class="field">Theme <div class="picker block" id="theme-picker"></div></div>
     <label class="check"><input type="checkbox" id="set-stats"> Show detailed stats <span>Adds a Stats button to each reply.</span></label>
-    <details class="settings-fold"><summary>Read aloud <small>voice and speed</small></summary><!-- speak -->
+    <details class="settings-fold"><summary>Read aloud <small>voice</small></summary><!-- speak -->
       <div id="speak-settings" class="speak-settings"></div></details><!-- speak: filled by app/speak/speak.js -->
     <h3 class="settings-sec">Connectors</h3><!-- gitlab m365 mcp: goes with the last of them -->
     <details class="settings-fold"><summary>GitLab <small>optional</small></summary><!-- gitlab -->

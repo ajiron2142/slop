@@ -642,6 +642,8 @@ async function complete(chat) {
     await reloadChatList();
     if (finish && msg.content && !chat.meta.titled) nameChat(chat); // titles
   }
+  // speak: with the switch on, a reply you didn't stop is read once it's finished, in the chat you're in.
+  if (finish && finish !== 'stopped' && state.active?.meta.id === chat.meta.id) speak.finished(msg); // speak
   render();
 }
 
@@ -904,9 +906,10 @@ const mcp = createMcp({
   onChange: () => render(),
 });
 
-// speak: its part of Settings and the Read aloud button beside each reply's Copy.
+// speak: its part of Settings, the Listen button beside each reply's Copy and the switch by the message box.
 const speak = createSpeak({
   box: $('speak-settings'),
+  auto: $('speak-auto'),
   getSettings: () => state.settings,
   saveSettings: changeSettings,
 });

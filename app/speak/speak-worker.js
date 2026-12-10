@@ -5,8 +5,17 @@ import { KokoroTTS, TextSplitterStream, env } from '../../vendor/kokoro/kokoro.w
 // Messages out, each with the id it belongs to: { loading: percent }, { audio, rate } per sentence,
 // { done }, { error }.
 
-// The model's files come from Hugging Face the first time and the browser keeps them after that.
-const MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
+// The model and its voices come with slop (vendor/kokoro/model/ and voices/), so nothing loads from
+// anywhere else: Transformers.js may only look here, and vendor.mjs points kokoro-js's voices here too.
+env.allowRemoteModels = false;
+env.localModelPath = new URL('../../vendor/kokoro/', import.meta.url).href;
+const MODEL = 'model';
+
+// The browser keeps the model and voices in one cache of Read aloud's own, so they load once. Its name is
+// in speak.js too (the voices use it through vendor.mjs's edit), for removing Read aloud.
+const CACHE = 'slop-read-aloud';
+env.useBrowserCache = false;
+env.useCustomCache = true;
 
 // The ONNX runtime's WebAssembly is vendored, so nothing loads from a CDN (the page's policy only runs
 // its own scripts anyway).
@@ -21,20 +30,14 @@ let engine = null;
 
 // ---- load ----
 
-// With a graphics card (WebGPU) the full-precision model is fast; without one, the 8-bit model runs on
-// the processor. Kokoro's smaller models don't work on WebGPU yet, so it's one or the other.
+// The 8-bit model (about 90 MB), on the processor: the only one slop carries. Kokoro's smaller models
+// don't run on a graphics card (WebGPU), and the full-size one that does is about 330 MB.
 async function load() {
-  const gpu = await navigator.gpu?.requestAdapter();
-  let device = 'wasm';
-  let dtype = 'q8';
-  if (gpu) {
-    device = 'webgpu';
-    dtype = 'fp32';
-  }
+  env.customCache = await caches.open(CACHE);
   let shown = -1;
   return KokoroTTS.from_pretrained(MODEL, {
-    device,
-    dtype,
+    device: 'wasm',
+    dtype: 'q8',
     progress_callback: (p) => {
       // Only the model file is big enough to be worth a percentage.
       if (p.status !== 'progress' || !p.file.endsWith('.onnx')) return;

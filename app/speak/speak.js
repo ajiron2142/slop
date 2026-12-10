@@ -2,53 +2,39 @@ import { el } from '../dom.js';
 import { renderMarkdown } from '../markdown.js';
 import { createPicker } from '../components/picker.js';
 
-// Read aloud (optional add-on): a Read aloud button under each finished reply reads it with Kokoro-82M,
+// Read aloud (optional add-on): a Listen button beside each finished reply's Copy reads it with Kokoro-82M,
 // an open voice model that runs in this browser (speak-worker.js), sentence by sentence, so it starts
-// speaking after the first sentence. Code blocks aren't read. Its part of Settings picks the voice and
-// the speed, and has a Try button. Nothing is sent anywhere: the model downloads once from Hugging Face.
+// speaking after the first sentence. Code blocks aren't read. A speaker switch by the message box reads
+// each new reply as soon as it's finished. Its part of Settings picks the voice, with a Try button. The
+// model and voices come with slop (vendor/kokoro/), so nothing is fetched from anywhere else or sent.
 //
-// To remove it: delete app/speak/, vendor/kokoro/ and tests/suites/speak.mjs, every line tagged "speak"
-// (main.js, components/messages.js, index.html, scripts/vendor.mjs, tests/run.mjs, .github/dependabot.yml),
-// package.json's kokoro-js and @huggingface/transformers, the Read aloud lines in README.md and
-// vendor/README.md, and 'wasm-unsafe-eval' in index.html's security policy.
+// To remove it: delete app/speak/, vendor/kokoro/, scripts/kokoro-files.sh and tests/suites/speak.mjs,
+// every line tagged "speak" (main.js, components/messages.js, index.html, scripts/vendor.mjs, tests/run.mjs,
+// .github/dependabot.yml), package.json's kokoro-js and @huggingface/transformers, the Read aloud lines in
+// README.md and vendor/README.md, and 'wasm-unsafe-eval' in index.html's security policy. Browsers that used
+// it keep the model and voices (about 100 MB) in the cache "slop-read-aloud"; to clear that for everyone,
+// leave `caches.delete('slop-read-aloud')` in main.js for a while.
 
 const SPEAKER_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>';
 const STOP_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>';
 
-// Kokoro's English voices, best first within each accent, with the grade its makers give each one.
+// The English voices slop carries (scripts/kokoro-files.sh lists the same ones), best first in each group.
 const VOICES = [
-  ['af_heart', 'Heart', 'American woman', 'A'],
-  ['af_bella', 'Bella', 'American woman', 'A-'],
-  ['af_nicole', 'Nicole', 'American woman', 'B-'],
-  ['af_aoede', 'Aoede', 'American woman', 'C+'],
-  ['af_kore', 'Kore', 'American woman', 'C+'],
-  ['af_sarah', 'Sarah', 'American woman', 'C+'],
-  ['af_alloy', 'Alloy', 'American woman', 'C'],
-  ['af_nova', 'Nova', 'American woman', 'C'],
-  ['af_sky', 'Sky', 'American woman', 'C-'],
-  ['af_jessica', 'Jessica', 'American woman', 'D'],
-  ['af_river', 'River', 'American woman', 'D'],
-  ['am_fenrir', 'Fenrir', 'American man', 'C+'],
-  ['am_michael', 'Michael', 'American man', 'C+'],
-  ['am_puck', 'Puck', 'American man', 'C+'],
-  ['am_echo', 'Echo', 'American man', 'D'],
-  ['am_eric', 'Eric', 'American man', 'D'],
-  ['am_liam', 'Liam', 'American man', 'D'],
-  ['am_onyx', 'Onyx', 'American man', 'D'],
-  ['am_santa', 'Santa', 'American man', 'D-'],
-  ['am_adam', 'Adam', 'American man', 'F+'],
-  ['bf_emma', 'Emma', 'British woman', 'B-'],
-  ['bf_isabella', 'Isabella', 'British woman', 'C'],
-  ['bf_alice', 'Alice', 'British woman', 'D'],
-  ['bf_lily', 'Lily', 'British woman', 'D'],
-  ['bm_fable', 'Fable', 'British man', 'C'],
-  ['bm_george', 'George', 'British man', 'C'],
-  ['bm_lewis', 'Lewis', 'British man', 'D+'],
-  ['bm_daniel', 'Daniel', 'British man', 'D'],
+  ['af_heart', 'Heart', 'American woman'],
+  ['af_bella', 'Bella', 'American woman'],
+  ['af_nicole', 'Nicole', 'American woman'],
+  ['af_aoede', 'Aoede', 'American woman'],
+  ['af_kore', 'Kore', 'American woman'],
+  ['af_sarah', 'Sarah', 'American woman'],
+  ['am_fenrir', 'Fenrir', 'American man'],
+  ['am_michael', 'Michael', 'American man'],
+  ['am_puck', 'Puck', 'American man'],
+  ['bf_emma', 'Emma', 'British woman'],
+  ['bf_isabella', 'Isabella', 'British woman'],
+  ['bm_fable', 'Fable', 'British man'],
+  ['bm_george', 'George', 'British man'],
 ];
-const SPEEDS = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
 const DEFAULT_VOICE = 'af_heart';
-const DEFAULT_SPEED = 1;
 
 // What gets read: the reply's words as they show, one line per paragraph, line break, list item, heading
 // or table row (each line is read as its own sentence), without code blocks.
@@ -69,8 +55,9 @@ export function speakable(markdown) {
     .join('\n');
 }
 
-// `getSettings()` gives the voice and speed; `saveSettings(changes)` asks main.js to keep a new one.
-export function createSpeak({ box, getSettings, saveSettings }) {
+// `getSettings()` gives the voice and the switch; `saveSettings(changes)` asks main.js to keep a new one.
+// `auto` is the switch's button by the message box.
+export function createSpeak({ box, auto, getSettings, saveSettings }) {
   // The worker starts on the first Read aloud, so a page that never speaks never loads the model.
   let worker = null;
   let runs = 0;
@@ -78,8 +65,13 @@ export function createSpeak({ box, getSettings, saveSettings }) {
   // along it is. null when nothing reads.
   let playing = null;
 
-  const voiceOf = () => getSettings().speakVoice ?? DEFAULT_VOICE;
-  const speedOf = () => getSettings().speakSpeed ?? DEFAULT_SPEED;
+  // A voice saved earlier that slop no longer carries falls back to the first one.
+  const voiceOf = () => {
+    const saved = getSettings().speakVoice;
+    if (VOICES.some(([id]) => id === saved)) return saved;
+    return DEFAULT_VOICE;
+  };
+  const autoOf = () => getSettings().speakAuto === true;
 
   // ---- the buttons ----
 
@@ -171,11 +163,13 @@ export function createSpeak({ box, getSettings, saveSettings }) {
         if (playing) failed(playing.key, e.message || 'The voice engine didn\'t start.');
       });
     }
-    // Made on the click itself: browsers only let a page start sound right after you click.
+    // Made on the click itself where there is one: browsers only let a page start sound after you've
+    // clicked or typed in it. An auto-read comes after you sent a message, so that counts too.
     const ctx = new AudioContext();
+    ctx.resume();
     playing = { key, id: ++runs, ctx, next: 0, left: 0, done: false, status: 'Starting…' };
     show(key);
-    worker.postMessage({ id: playing.id, text, voice: voiceOf(), speed: speedOf() });
+    worker.postMessage({ id: playing.id, text, voice: voiceOf(), speed: 1 });
   }
 
   // The button under a finished reply.
@@ -184,7 +178,7 @@ export function createSpeak({ box, getSettings, saveSettings }) {
     const btn = el('button', 'reply-btn speak-btn');
     btn.type = 'button';
     btn.dataset.key = key;
-    btn.dataset.idle = 'Read aloud';
+    btn.dataset.idle = 'Listen';
     btn.title = 'Read this reply aloud, on this computer';
     look(btn, key);
     btn.addEventListener('click', () => {
@@ -197,10 +191,30 @@ export function createSpeak({ box, getSettings, saveSettings }) {
     return btn;
   }
 
+  // ---- the switch: read each new reply ----
+
+  function drawAuto() {
+    const on = autoOf();
+    auto.setAttribute('aria-pressed', String(on));
+    auto.title = 'Read new replies aloud';
+    if (on) auto.title = 'New replies are read aloud. Click to stop that.';
+  }
+  auto.addEventListener('click', () => {
+    const on = !autoOf();
+    saveSettings({ speakAuto: on });
+    if (!on) stop();
+    drawAuto();
+  });
+  drawAuto();
+
+  // main.js calls this when a reply has finished; with the switch on, it's read straight away.
+  function finished(msg) {
+    if (autoOf() && msg.content) start(String(msg.ts), speakable(msg.content));
+  }
+
   // ---- settings ----
 
-  const voiceItems = VOICES.map(([id, name, who, grade]) => ({ id, name: `${name} · ${who} · ${grade}` }));
-  const speedItems = SPEEDS.map((n) => ({ id: String(n), name: `${n}×` }));
+  const voiceItems = VOICES.map(([id, name, who]) => ({ id, name: `${name} · ${who}` }));
 
   const voiceField = el('div', 'field', 'Voice');
   const voiceRoot = el('div', 'picker block');
@@ -213,17 +227,6 @@ export function createSpeak({ box, getSettings, saveSettings }) {
     },
   });
 
-  const speedField = el('div', 'field', 'Speed');
-  const speedRoot = el('div', 'picker block');
-  speedField.append(speedRoot);
-  const speeds = createPicker(speedRoot, {
-    label: 'Speed',
-    onSelect: (id) => {
-      saveSettings({ speakSpeed: Number(id) });
-      speeds.set(speedItems, id);
-    },
-  });
-
   const tryBtn = el('button', 'btn speak-btn');
   tryBtn.type = 'button';
   tryBtn.dataset.key = 'try';
@@ -233,23 +236,17 @@ export function createSpeak({ box, getSettings, saveSettings }) {
       stop();
       return;
     }
-    const name = VOICES.find(([id]) => id === voiceOf())?.[1] ?? 'this voice';
+    const name = VOICES.find(([id]) => id === voiceOf())[1];
     start('try', `Hi, I'm ${name}. This is how I'll read replies to you.`);
   });
-  const hint = el(
-    'p',
-    'hint',
-    'The voice runs in this browser, so nothing you read is sent anywhere. The first time, it downloads '
-      + 'from Hugging Face: about 330 MB with a graphics card, 90 MB without one. After that it loads from '
-      + 'this browser.',
-  );
+  const hint = el('p', 'hint', 'The voice comes with slop and runs in this browser, so nothing you read is sent anywhere.');
 
   function draw() {
     voices.set(voiceItems, voiceOf());
-    speeds.set(speedItems, String(speedOf()));
     look(tryBtn, 'try');
-    box.replaceChildren(voiceField, speedField, tryBtn, hint);
+    drawAuto();
+    box.replaceChildren(voiceField, tryBtn, hint);
   }
 
-  return { button, draw };
+  return { button, draw, finished };
 }

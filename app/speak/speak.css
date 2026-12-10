@@ -1,7 +1,10 @@
-/* Read aloud (optional add-on): its part of Settings. The button under a reply is a .reply-btn like Copy. */
+/* Read aloud (optional add-on): its part of Settings and the switch by the message box. The Listen button
+   under a reply is a .reply-btn like Copy. */
 .speak-settings { display: grid; gap: 10px; }
 .speak-settings .field { margin-bottom: 0; }
 .speak-settings .btn { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
 .speak-settings .btn .icon { width: 14px; height: 14px; }
 .speak-settings .hint { margin: 0; }
 .speak-btn[aria-pressed="true"] { color: var(--ink); }
+.composer .speak-auto { width: 44px; height: 44px; color: var(--muted); }
+.composer .speak-auto[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -3px 0 var(--accent); }
