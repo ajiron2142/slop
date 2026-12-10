@@ -25,13 +25,13 @@ export default async function ({ browser, site, mock, check }) {
 
   const read = await p.evaluate(async () => {
     const { speakable } = await import('/app/speak/speak.js');
-    return speakable('# Plan\n\nFirst do this. Then that.\n\n```js\nconst x = 1;\n```\n\n- one\n- two\n\n| a | b |\n|---|---|\n| 1 | 2 |');
+    return speakable('# Plan\n\nFirst do this.\nThen that.\n\n```js\nconst x = 1;\n```\n\n- one\n- two\n\n| a | b |\n|---|---|\n| 1 | 2 |');
   });
   check('it reads the words as they show, a line per paragraph, item and row, and skips code',
-    read === 'Plan\nFirst do this. Then that.\none\ntwo\na, b\n1, 2');
+    read === 'Plan\nFirst do this.\nThen that.\none\ntwo\na, b\n1, 2');
 
   await p.click('#settings-btn');
-  check('Settings has Read aloud in a fold of its own', (await unfold(p, '#speak-settings')) === 'Read aloudvoice and speed');
+  check('Settings has Read aloud in a fold of its own', (await unfold(p, '#speak-settings')) === 'Read aloud voice and speed');
   const pickers = () => p.$$eval('#speak-settings .picker .model', (bs) => bs.map((b) => b.textContent));
   check('the voice starts as Heart at normal speed', (await pickers()).join('|') === 'Heart · American woman · A|1×');
   await p.click('#speak-settings .picker >> nth=0 >> .model');

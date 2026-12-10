@@ -50,16 +50,21 @@ const SPEEDS = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
 const DEFAULT_VOICE = 'af_heart';
 const DEFAULT_SPEED = 1;
 
-// What gets read: the reply's words as they show, one line per paragraph, list item, heading or table
-// row (each line is read as its own sentence), without code blocks.
+// What gets read: the reply's words as they show, one line per paragraph, line break, list item, heading
+// or table row (each line is read as its own sentence), without code blocks.
 export function speakable(markdown) {
   const page = new DOMParser().parseFromString(renderMarkdown(markdown), 'text/html');
   for (const pre of page.querySelectorAll('pre')) pre.remove();
+  // Line breaks in the HTML (between table cells, or a paragraph written over several lines) aren't ends
+  // of sentences, so they become spaces before the real ones are marked.
+  const walk = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) walk.currentNode.data = walk.currentNode.data.replace(/\s+/g, ' ');
+  for (const br of page.querySelectorAll('br')) br.replaceWith('\n');
   for (const cell of page.querySelectorAll('td, th')) cell.append(', ');
   for (const block of page.querySelectorAll('p, li, h1, h2, h3, h4, h5, h6, tr, blockquote')) block.append('\n');
   return page.body.textContent
     .split('\n')
-    .map((line) => line.trim().replace(/,$/, ''))
+    .map((line) => line.replace(/ +/g, ' ').trim().replace(/,$/, ''))
     .filter(Boolean)
     .join('\n');
 }
