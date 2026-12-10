@@ -71,7 +71,8 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
     if (VOICES.some(([id]) => id === saved)) return saved;
     return DEFAULT_VOICE;
   };
-  const autoOf = () => getSettings().speakAuto === true;
+  // Settings load after this is made, so until then the switch reads as off.
+  const autoOf = () => getSettings()?.speakAuto === true;
 
   // ---- the buttons ----
 
@@ -205,7 +206,6 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
     if (!on) stop();
     drawAuto();
   });
-  drawAuto();
 
   // main.js calls this when a reply has finished; with the switch on, it's read straight away.
   function finished(msg) {

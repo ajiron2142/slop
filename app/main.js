@@ -1015,6 +1015,7 @@ const settings = createSettings({
     m365.disconnect(); // m365
     state.settings = await loadSettings();
     mcp.draw(); // mcp: no servers left
+    speak.draw(); // speak: the switch goes back to off
     state.active = null;
     state.draftFolder = null;
     state.draftM365 = false; // m365
@@ -1113,6 +1114,7 @@ async function init() {
   navigator.storage?.persist?.().catch(() => {});
   const { config, note: configNote } = await readConfig();
   state.settings = await loadSettings();
+  speak.draw(); // speak: the switch as saved
   applyTheme(state.settings.theme);
   sidebar.setCollapsed(state.settings.sidebarCollapsed);
   rememberForBoot({ collapsed: state.settings.sidebarCollapsed });
