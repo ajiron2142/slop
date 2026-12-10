@@ -365,6 +365,7 @@ async function onAPhone({ browser, site, mock, check }) {
   await p.tap('#close-settings');
   await p.setViewportSize({ width: 390, height: 560 });
   // LiteLLM model names can be long (a provider prefix and a date); the button ends in "…" instead.
+  await p.$eval('.chat-title', (h) => { h.textContent = 'Why is route-service stuck in CrashLoopBackOff'; });
   await p.$eval('#model-picker .model', (b) => { b.textContent = 'bedrock-claude-opus-4-1-20250805-v1:0'; });
   const model = await p.locator('#model-picker .model').boundingBox();
   check('on a phone, a long model name stays inside the header', model.x + model.width <= 390);
