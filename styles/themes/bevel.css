@@ -45,12 +45,21 @@
   --indigo-raised: inset 3px 3px 0 var(--indigo-hi), inset -3px -3px 0 var(--indigo-lo);
   --indigo-raised-sm: inset 2px 2px 0 var(--indigo-hi), inset -2px -2px 0 var(--indigo-lo);
   --indigo-pressed: inset 3px 3px 0 var(--indigo-lo), inset -3px -3px 0 var(--indigo-hi);
+  --indigo-pressed-sm: inset 2px 2px 0 var(--indigo-lo), inset -2px -2px 0 var(--indigo-hi);
   --outline: 2px solid var(--bevel-lo);
+  /* Pop-ups float a little above the page. */
+  --lift: 0 18px 40px -18px rgba(0, 0, 0, 0.7);
 
   caret-color: var(--spark);
+  /* Native controls (checkboxes, scrollbars) draw dark too. */
+  color-scheme: dark;
 }
-.theme-bevel ::selection { background: var(--spark); color: #0a0a0d; }
-.theme-bevel :is(button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--spark); outline-offset: 0; }
+.theme-bevel ::selection { color: var(--bevel-lo); background: var(--spark); }
+/* Drawn just inside the edge, so a list or a pop-up never clips it, and in place of each box's own focus colour. */
+.theme-bevel :is(button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--spark);
+  outline-offset: -2px;
+}
 
 /* Chosen or on: the same sunken row as the open chat, with a yellow notch, since a tint of --surface
    wouldn't show on Bevel's panels. */
@@ -58,78 +67,122 @@
   background: var(--well);
   box-shadow: inset 4px 0 0 var(--spark), var(--sunken-sm);
 }
+/* The darkest line vanishes on Bevel's grey, so the thin rules that have to show take the bevel's light. */
+.theme-bevel .body :is(th, td, hr, blockquote) { border-color: var(--bevel-hi); }
+.theme-bevel .user .body blockquote { color: var(--user-ink); }
+/* Disabled controls lose their bevel, so they don't look pressable. */
+.theme-bevel :is(.btn, .model, .send):disabled { color: var(--muted); box-shadow: none; }
 
 /* ---- header ---- */
 .theme-bevel .chat-header { background: var(--surface); border-bottom: var(--outline); box-shadow: var(--raised); }
 .theme-bevel .chat-title { font-weight: 700; letter-spacing: -0.01em; }
-/* The meter and the model sit on one 32px line. */
-.theme-bevel :is(.meter, .chat-header .model) { box-sizing: border-box; height: 32px; display: inline-flex; align-items: center; border-radius: 0; font-size: 12px; }
-.theme-bevel .meter { padding: 0 10px; color: var(--muted); background: var(--well); border: var(--outline); box-shadow: var(--sunken-sm); }
-.theme-bevel .meter:hover, .theme-bevel .meter[aria-expanded="true"] { color: var(--ink); background: var(--well); }
-.theme-bevel .meter-ring { --accent: var(--spark); }
-.theme-bevel .model { color: var(--ink); background: var(--surface); border: var(--outline); border-radius: 0; box-shadow: var(--raised-sm); }
+/* The meter and the model sit on one 32px line. The model stays a block, so its name can still end in "…". */
+.theme-bevel :is(.meter, .chat-header .model) { box-sizing: border-box; height: 32px; font-size: 12px; }
+.theme-bevel :is(.meter, .chat-header .model) { border-radius: 0; }
+.theme-bevel .chat-header .model { padding: 0 12px; line-height: 28px; }
+.theme-bevel .meter { align-items: center; padding: 0 10px; color: var(--muted); background: var(--well); }
+.theme-bevel .meter { border: var(--outline); box-shadow: var(--sunken-sm); }
+.theme-bevel :is(.meter:hover, .meter[aria-expanded="true"]) { color: var(--ink); background: var(--well); }
+/* The ring's empty part would be as dark as the well it sits in. */
+.theme-bevel .meter-ring { --accent: var(--spark); --line: var(--bevel-hi); }
+.theme-bevel .model { color: var(--ink); background: var(--surface); border: var(--outline); border-radius: 0; }
+.theme-bevel .model { box-shadow: var(--raised-sm); }
 .theme-bevel .icon-btn { color: var(--ink); }
 @media (hover: hover) { .theme-bevel .icon-btn:hover { background: var(--well); } }
 
 /* ---- messages ---- */
-.theme-bevel .who { font-family: var(--font-meta); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.theme-bevel .who { font-family: var(--font-meta); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.theme-bevel .who { color: var(--muted); }
 .theme-bevel .user .who { text-align: right; }
 .theme-bevel .user .body { border: var(--outline); box-shadow: var(--indigo-raised); }
 .theme-bevel .assistant .body { border: var(--outline); box-shadow: var(--raised); }
 .theme-bevel .body li::marker { color: var(--spark); }
 .theme-bevel .body a { text-decoration-color: var(--spark); text-decoration-thickness: 2px; }
-.theme-bevel .body code { padding: 1px 5px; background: var(--well); box-shadow: inset 1px 1px 0 var(--bevel-lo), inset -1px -1px 0 var(--well-hi); }
+.theme-bevel .body code { padding: 1px 5px; background: var(--well); }
+.theme-bevel .body code { box-shadow: inset 1px 1px 0 var(--bevel-lo), inset -1px -1px 0 var(--well-hi); }
 .theme-bevel .body pre code { padding: 0; box-shadow: none; }
-.theme-bevel .streaming .body > :last-child::after, .theme-bevel .streaming .body:empty::before { background: var(--spark); }
+.theme-bevel :is(.streaming .body > :last-child::after, .streaming .body:empty::before) { background: var(--spark); }
 /* Code: a sunken well under a raised title bar, like a small window. */
 .theme-bevel .body .code { background: var(--well); border: var(--outline); }
-.theme-bevel .code-head { padding: 6px 6px 6px 12px; background: var(--surface); border-bottom: var(--outline); box-shadow: var(--raised-sm); }
+.theme-bevel .code-head { padding: 6px 6px 6px 12px; background: var(--surface); border-bottom: var(--outline); }
+.theme-bevel .code-head { box-shadow: var(--raised-sm); }
 .theme-bevel .body .code pre { background: var(--well); }
-.theme-bevel :is(.code .copy, .reply-btn) { flex: none; height: 26px; padding: 0 9px; gap: 6px; color: var(--ink); background: var(--surface); border: var(--outline); border-radius: 0; box-shadow: var(--raised-sm); }
-.theme-bevel :is(.code .copy, .reply-btn):active { box-shadow: var(--sunken-sm); }
+.theme-bevel :is(.code .copy, .reply-btn) {
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  gap: 6px;
+  color: var(--ink);
+  background: var(--surface);
+  border: var(--outline);
+  border-radius: 0;
+  box-shadow: var(--raised-sm);
+}
+.theme-bevel :is(.code .copy, .reply-btn):is(:active, [aria-expanded="true"]) { background: var(--well); }
+.theme-bevel :is(.code .copy, .reply-btn):is(:active, [aria-expanded="true"]) { box-shadow: var(--sunken-sm); }
 .theme-bevel :is(.file-chip, .tray-chip) { border: var(--outline); border-radius: 0; box-shadow: var(--raised-sm); }
+.theme-bevel .tray-remove { border-radius: 0; }
 
 /* ---- composer: a raised bar; the text box sinks in, + and Send stand up, all 48px tall ---- */
 .theme-bevel .composer { gap: 8px; background: var(--surface); border-top: var(--outline); box-shadow: var(--raised); }
-.theme-bevel .composer textarea { height: 48px; min-height: 48px; padding: 12px 14px; background: var(--well); border: var(--outline); box-shadow: var(--sunken); }
-.theme-bevel .composer textarea:focus { border-color: var(--spark); }
-.theme-bevel .composer .attach { width: 48px; height: 48px; color: var(--ink); background: var(--surface); border: var(--outline); border-radius: 0; box-shadow: var(--raised); }
+/* 48 = 2 + 11 + a 22px line + 11 + 2, so the box doesn't grow at its first line. */
+.theme-bevel .composer textarea { height: 48px; min-height: 48px; padding: 11px 14px; background: var(--well); }
+.theme-bevel .composer textarea { border: var(--outline); box-shadow: var(--sunken); }
+.theme-bevel .composer .attach { width: 48px; height: 48px; color: var(--ink); background: var(--surface); }
+.theme-bevel .composer .attach { border: var(--outline); border-radius: 0; box-shadow: var(--raised); }
+.theme-bevel .composer .attach:is(:active, [aria-expanded="true"]) { background: var(--well); }
+.theme-bevel .composer .attach:is(:active, [aria-expanded="true"]) { box-shadow: var(--sunken); }
 .theme-bevel .composer .attach .icon { stroke-width: 2.4; }
-.theme-bevel .send { height: 48px; padding: 0 18px; font-weight: 700; border: var(--outline); box-shadow: var(--indigo-raised); }
-.theme-bevel .send:hover { opacity: 1; }
+/* Send's label is in Departure Mono, which has one weight; a bold would be faked. */
+.theme-bevel .send { height: 48px; padding: 0 18px; font-weight: 400; border: var(--outline); }
+.theme-bevel .send { box-shadow: var(--indigo-raised); }
+.theme-bevel .send:hover { opacity: 1; filter: brightness(1.12); }
 .theme-bevel .send:active { transform: none; box-shadow: var(--indigo-pressed); }
 .theme-bevel .drop { border-color: var(--spark); }
 
 /* ---- sidebar ---- */
 .theme-bevel.sidebar { background: var(--surface); border-right: var(--outline); box-shadow: var(--raised); }
-.theme-bevel .btn { color: var(--ink); background: var(--surface); border: var(--outline); border-radius: 0; box-shadow: var(--raised-sm); }
+.theme-bevel .btn { color: var(--ink); background: var(--surface); border: var(--outline); border-radius: 0; }
+.theme-bevel .btn { box-shadow: var(--raised-sm); }
 .theme-bevel .btn:hover { background: var(--surface); }
 .theme-bevel .btn:active { box-shadow: var(--sunken-sm); }
-.theme-bevel .btn.primary { color: #ffffff; background: var(--accent); border: var(--outline); box-shadow: var(--indigo-raised-sm); }
-.theme-bevel .btn.danger { color: var(--del); border: var(--outline); }
-.theme-bevel .search { background: var(--well); border: var(--outline); border-radius: 0; box-shadow: var(--sunken-sm); }
-.theme-bevel .search:focus { border-color: var(--spark); }
+.theme-bevel .btn.primary { color: var(--on-accent); background: var(--accent); box-shadow: var(--indigo-raised-sm); }
+.theme-bevel .btn.primary:active { box-shadow: var(--indigo-pressed-sm); }
+.theme-bevel .btn.danger { color: var(--del); }
+/* The 2px edge would push the icons 2px off where they sit in the collapsed sidebar. */
+.theme-bevel :is(#new-chat, .settings-btn) { padding-left: 9px; }
+.theme-bevel .search { background: var(--well); border: var(--outline); border-radius: 0; }
+.theme-bevel .search { box-shadow: var(--sunken-sm); }
 .theme-bevel .chat-list li:hover { background: var(--well); }
 .theme-bevel .chat-list li.active { background: var(--well); box-shadow: inset 4px 0 0 var(--spark), var(--sunken-sm); }
 
 /* ---- Settings, menus and pop-ups: raised panels with the same outline ---- */
-.theme-bevel.settings, .theme-bevel :is(.picker-pop, .meter-pop, .attach-menu) {
+.theme-bevel.settings,
+.theme-bevel :is(.picker-pop, .meter-pop, .attach-menu, .gitlab-picker) {
   background: var(--surface);
   border: var(--outline);
-  box-shadow: var(--raised), 0 18px 40px -18px rgba(0, 0, 0, 0.7);
+  border-radius: 0;
+  box-shadow: var(--raised), var(--lift);
 }
-.theme-bevel.settings label :is(input, textarea), .theme-bevel .picker-search {
+.theme-bevel.settings label :is(input:not([type="checkbox"]), textarea),
+.theme-bevel :is(.picker-search, .gitlab-picker input) {
   color: var(--ink);
   background: var(--well);
   border: var(--outline);
   border-radius: 0;
   box-shadow: var(--sunken-sm);
 }
-.theme-bevel.settings label :is(input, textarea):focus { border-color: var(--spark); }
 .theme-bevel .picker-search { margin: 6px; width: calc(100% - 12px); }
 .theme-bevel .settings-fold { border: var(--outline); box-shadow: var(--raised-sm); }
+/* No sign-in: the URL and key show plainly, with no fold around them (settings.css). */
+.theme-bevel .settings-fold.plain { border: 0; box-shadow: none; }
+/* Where the keyboard is: a yellow ring, kept beside the notch when it's on the chosen row. */
 .theme-bevel .picker-option.active { box-shadow: inset 0 0 0 2px var(--spark); }
-.theme-bevel .picker-option:hover:not([aria-selected="true"]), .theme-bevel .attach-menu button:hover { background: var(--well); }
+.theme-bevel .picker-option.active[aria-selected="true"] {
+  box-shadow: inset 0 0 0 2px var(--spark), inset 6px 0 0 var(--spark);
+}
+.theme-bevel .picker-option:hover:not([aria-selected="true"]) { background: var(--well); }
+.theme-bevel .attach-menu button:hover { background: var(--well); }
 .theme-bevel .meter-bar { height: 8px; background: var(--well); border-radius: 0; box-shadow: var(--sunken-sm); }
 .theme-bevel .meter-bar::before { background: var(--spark); border-radius: 0; }
 .theme-bevel .meter-bar.warn::before { background: var(--meter-warn); }
@@ -140,33 +193,54 @@
 .theme-bevel .settings-status.bad { color: var(--del); }
 
 /* Code colours: yellow keywords as the spark, green strings, light indigo numbers, pink attributes. */
-.theme-bevel { --code-keyword: #ffd23f; --code-string: #9ee58a; --code-number: #b3b7ff; --code-title: #f1f1f4; --code-attr: #f0a6ff; --code-comment: #9a9cab; }
+.theme-bevel {
+  --code-keyword: #ffd23f;
+  --code-string: #9ee58a;
+  --code-number: #b3b7ff;
+  --code-title: #f1f1f4;
+  --code-attr: #f0a6ff;
+  --code-comment: #9a9cab;
+}
 
 /* Added and removed, and the Stats card's time breakdown. */
-.theme-bevel { --add: #9ee58a; --del: #ff8f8f; --time-wait: #5a5c6e; --time-write: #ffd23f; }
+.theme-bevel { --add: #9ee58a; --del: #ff8f8f; --time-wait: #8a8ea8; --time-write: #ffd23f; }
 
 /* ---- errors, notices and the Stats card ---- */
-.theme-bevel .msg.error .body { color: var(--del); background: var(--surface); border: var(--outline); border-radius: 0; box-shadow: inset 4px 0 0 var(--del), var(--raised); }
+.theme-bevel .msg.error .body { color: var(--del); background: var(--surface); }
+.theme-bevel .msg.error .body { border: var(--outline); border-radius: 0; }
+.theme-bevel .msg.error .body { box-shadow: inset 4px 0 0 var(--del), var(--raised); }
 .theme-bevel .notice { background: var(--well); border-bottom: var(--outline); }
 .theme-bevel .stats-card { border: var(--outline); border-radius: 0; box-shadow: var(--raised-sm); }
 .theme-bevel .stats-ctx { background: var(--well); border-radius: 0; }
 .theme-bevel .stats-ctx span { background: var(--indigo-hi); }
 .theme-bevel :is(.stats-tokens span, .stats-legend span::before) { border-radius: 0; }
 
-/* ---- Consult: a raised panel like the other pop-ups ---- */ /* consult */
-.theme-bevel .consult-pop { background: var(--surface); border: var(--outline); border-radius: 0; box-shadow: var(--raised), 0 18px 40px -18px rgba(0, 0, 0, 0.7); }
-.theme-bevel .consult-head { border-bottom: var(--outline); }
-.theme-bevel .consult-q { color: #ffffff; background: var(--accent); border: var(--outline); box-shadow: var(--indigo-raised-sm); }
-.theme-bevel .consult-input { background: var(--well); border: var(--outline); border-radius: 0; box-shadow: var(--sunken-sm); }
-.theme-bevel .consult-input:focus { border-color: var(--spark); outline: none; }
-.theme-bevel .consult-ask { font-weight: 700; border: var(--outline); border-radius: 0; box-shadow: var(--indigo-raised-sm); }
-
-
-/* Indigo is too dark to read as text or a thin edge on Bevel's grey, so these take the light indigo. */
-.theme-bevel .default-reset,
-.theme-bevel .tray-chip .git-sync { color: var(--indigo-hi); }
-.theme-bevel .act-spin { border-top-color: var(--spark); }
-.theme-bevel .flow-box.on { border-color: var(--indigo-hi); }
-
-/* A picture's thumbnail on its chip: square with a dark edge, like everything else in Bevel. */
+/* ---- add-ons: flat, in Bevel's colours. Indigo is too dark for text or a thin edge on the grey,
+   so those take the light indigo, and the darkest line takes the bevel's light. ---- */
+.theme-bevel .default-reset { color: var(--indigo-hi); }
+.theme-bevel .tray-chip .git-sync { color: var(--indigo-hi); } /* git */
+.theme-bevel .act-spin { border-top-color: var(--spark); } /* activity */
+.theme-bevel :is(.act-box, .act-flow) { border-color: var(--bevel-hi); } /* activity */
+.theme-bevel .act-box:focus { border-color: var(--indigo-hi); } /* activity */
+.theme-bevel .flow-box:not(.done, .on, .bad) { border-color: var(--bevel-hi); } /* flow */
+.theme-bevel .flow-box.on { border-color: var(--indigo-hi); } /* flow */
+.theme-bevel .flow-wires path:not(.done, .on) { stroke: var(--bevel-hi); } /* flow */
+.theme-bevel :is(.flow-wires path.on, .flow-fill) { stroke: var(--indigo-hi); } /* flow */
+.theme-bevel .flow-track { stroke: var(--well-hi); } /* flow */
+.theme-bevel .edit-box { border-color: var(--indigo-hi); } /* edit */
+.theme-bevel .gitlab-picker input:focus { border-color: var(--indigo-hi); } /* gitlab */
+/* The branch picker's chip is its flat bottom edge, not a chip of its own. */
+.theme-bevel .tray-chip.gitlab-head-chip { border: 0; border-top: var(--outline); box-shadow: none; } /* gitlab */
+/* A picture's thumbnail on its chip: square with a dark edge, like everything else. */
 .theme-bevel .tray-chip img { border-radius: 0; outline: var(--outline); }
+
+/* ---- Consult: a raised panel like the other pop-ups ---- */
+.theme-bevel .consult-pop { background: var(--surface); border: var(--outline); border-radius: 0; } /* consult */
+.theme-bevel .consult-pop { box-shadow: var(--raised), var(--lift); } /* consult */
+.theme-bevel .consult-head { border-bottom: var(--outline); } /* consult */
+.theme-bevel .consult-q { color: var(--on-accent); background: var(--accent); border: var(--outline); } /* consult */
+.theme-bevel .consult-q { box-shadow: var(--indigo-raised-sm); } /* consult */
+.theme-bevel .consult-input { background: var(--well); border: var(--outline); border-radius: 0; } /* consult */
+.theme-bevel .consult-input { box-shadow: var(--sunken-sm); } /* consult */
+.theme-bevel .consult-ask { border: var(--outline); border-radius: 0; } /* consult */
+.theme-bevel .consult-ask { box-shadow: var(--indigo-raised-sm); } /* consult */

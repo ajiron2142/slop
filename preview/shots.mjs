@@ -17,6 +17,61 @@ const browser = await chromium.launch();
 await mkdir(`${root}/shots`, { recursive: true });
 const problems = [];
 
+// Checks a real browser can make that a picture can't show reliably: text below the contrast floor, boxes
+// that stick out past their frame, and fonts that didn't load. Returns one line per problem.
+const lookForProblems = (page, frameSelector) => page.evaluate((frameSel) => {
+  const found = new Set();
+  const parse = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+  const lum = ([r, g, b]) => {
+    const f = (v) => {
+      const x = v / 255;
+      if (x <= 0.03928) return x / 12.92;
+      return ((x + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const name = (el) => {
+    const parts = [];
+    for (let n = el; n && parts.length < 3 && n !== document.body; n = n.parentElement) {
+      const classes = [...n.classList].filter((c) => !c.startsWith('theme-')).map((c) => `.${c}`).join('');
+      parts.unshift(n.tagName.toLowerCase() + classes);
+    }
+    return parts.join(' > ');
+  };
+  const backgroundOf = (el) => {
+    for (let n = el; n; n = n.parentElement) {
+      const c = parse(getComputedStyle(n).backgroundColor);
+      if (c.length === 3 || (c.length === 4 && c[3] > 0.5)) return c.slice(0, 3);
+    }
+    return [255, 255, 255];
+  };
+  for (const el of document.querySelectorAll('body *')) {
+    const box = el.getBoundingClientRect();
+    if (!box.width || !box.height) continue;
+    const st = getComputedStyle(el);
+    if (st.visibility === 'hidden' || Number(st.opacity) === 0) continue;
+    const ownText = [...el.childNodes].some((t) => t.nodeType === 3 && t.textContent.trim());
+    if (ownText && !el.closest('pre, svg, [disabled], .flow-dim')) {
+      const r = ratio(parse(st.color).slice(0, 3), backgroundOf(el));
+      const size = parseFloat(st.fontSize);
+      let floor = 4.5;
+      if (size >= 24 || (size >= 18.66 && Number(st.fontWeight) >= 700)) floor = 3;
+      if (r < floor) found.add(`contrast ${r.toFixed(2)}: ${name(el)} "${el.textContent.trim().slice(0, 30)}"`);
+    }
+    const frame = el.closest(frameSel);
+    let right = window.innerWidth;
+    if (frame) right = frame.getBoundingClientRect().right;
+    if (box.right > right + 1 && !el.closest('pre, .act-box, textarea')) {
+      found.add(`sticks out ${Math.round(box.right - right)}px: ${name(el)}`);
+    }
+  }
+  for (const font of ['12px "Archivo"', 'bold 12px "Archivo"', '12px "Departure Mono"']) {
+    if (!document.fonts.check(font)) found.add(`font not loaded: ${font}`);
+  }
+  return [...found];
+}, frameSelector);
+
 const SIZES = [
   { name: 'desktop-1920', viewport: { width: 1920, height: 1080 } },
   { name: 'desktop-1440', viewport: { width: 1440, height: 900 } },
@@ -40,6 +95,7 @@ for (const size of SIZES) {
       await act();
       await page.waitForTimeout(250);
       await shot(what);
+      problems.push(...(await lookForProblems(page, '.app')).map((p) => `${size.name} ${what}: ${p}`));
     } catch (e) {
       problems.push(`${size.name} ${what}: ${e.message.split('\n')[0]}`);
     }
@@ -66,6 +122,7 @@ for (const size of [SIZES[1], SIZES[2]]) {
   page.on('pageerror', (e) => problems.push(`gallery ${size.name}: ${e.message}`));
   await page.goto(`${site.url}/preview/gallery.html`);
   await page.evaluate(() => document.fonts.ready);
+  problems.push(...(await lookForProblems(page, '.piece')).map((p) => `gallery ${size.name}: ${p}`));
   const frames = await page.$$('.frame');
   for (const [i, frame] of frames.entries()) {
     const name = await frame.$eval('h2', (h) => h.textContent.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
@@ -74,7 +131,7 @@ for (const size of [SIZES[1], SIZES[2]]) {
   await context.close();
 }
 
-console.log(problems.join('\n') || 'No problems.');
+console.log([...new Set(problems)].join('\n') || 'No problems.');
 await browser.close();
 site.close();
 mock.close();
