@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bevel, every screen (preview only)</title>
+<!-- Preview only, not part of slop: every screen's markup, as slop's code builds it, styled by slop's own CSS
+     and the Bevel theme, so preview/shots.mjs can screenshot each one in a real browser. Delete preview/
+     before merging. -->
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../styles/base.css">
+<link rel="stylesheet" href="../styles/components/sidebar.css">
+<link rel="stylesheet" href="../styles/components/messages.css">
+<link rel="stylesheet" href="../styles/components/composer.css">
+<link rel="stylesheet" href="../styles/components/picker.css">
+<link rel="stylesheet" href="../styles/components/settings.css">
+<link rel="stylesheet" href="../styles/components/default-note.css">
+<link rel="stylesheet" href="../styles/components/meter.css">
+<link rel="stylesheet" href="../app/git/git.css">
+<link rel="stylesheet" href="../app/viewer/viewer.css">
+<link rel="stylesheet" href="../app/gitlab/gitlab.css">
+<link rel="stylesheet" href="../app/m365/m365.css">
+<link rel="stylesheet" href="../app/mcp/mcp.css">
+<link rel="stylesheet" href="../app/patch/patch.css">
+<link rel="stylesheet" href="../app/activity/activity.css">
+<link rel="stylesheet" href="../app/flow/flow.css">
+<link rel="stylesheet" href="../app/edit/edit.css">
+<link rel="stylesheet" href="../styles/themes/bevel.css">
+<style>/* app/consult/consult.css, from the consult branch, so its screens draw here */
+/* Consult (optional add-on): its switch in the + menu, the chip with its model picker, and the popover.
+   The switch looks like Microsoft 365's: off, grey; on, ink and marked (.mark, base.css). */
+.attach-menu [data-action="consult"] { color: var(--muted); transition: color var(--ink-time) ease; }
+.attach-menu [data-action="consult"] .icon { transition: color var(--ink-time) ease; }
+.attach-menu [data-action="consult"][aria-checked="true"],
+.attach-menu [data-action="consult"][aria-checked="true"] .icon { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) {
+  .attach-menu [data-action="consult"], .attach-menu [data-action="consult"] .icon { transition: none; }
+}
+
+/* The chip holds a picker, so it may be wider than the others. */
+.tray-chip.consult { max-width: 360px; }
+.tray-chip.consult .icon { width: 16px; height: 16px; color: var(--muted); }
+.consult-open { padding: 0; font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.consult-open:hover, .consult-open[aria-expanded="true"] { text-decoration: underline; }
+.consult-picker .model { max-width: 180px; padding: 2px 8px; font-size: 11.5px; }
+
+/* The popover sits over the bottom of the chat, just above the chips (its bottom is set in consult.js). */
+.consult-pop {
+  position: absolute;
+  z-index: 20;
+  right: var(--edge);
+  left: var(--edge);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  max-width: 640px;
+  max-height: min(70vh, 560px);
+  margin-inline: auto;
+  overflow: hidden;
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.4);
+}
+.consult-pop[hidden] { display: none; }
+.consult-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--line); }
+.consult-title { font-size: 13.5px; font-weight: 600; }
+.consult-model { font-family: var(--font-meta); font-size: 12px; font-weight: 400; color: var(--muted); }
+.consult-log { display: grid; align-content: start; gap: 8px; min-height: 0; padding: 12px 14px; overflow-y: auto; }
+.consult-log:empty { display: none; }
+.consult-q { justify-self: end; max-width: 85%; padding: 6px 12px; font-size: 14px; white-space: pre-wrap; background: var(--surface); border-radius: var(--bubble-radius); }
+.consult-a.body { padding: 0; font-size: 14px; }
+.consult-copy { justify-self: start; }
+.consult-error { margin: 0; font-size: 13px; color: var(--del); }
+.consult-form { display: flex; align-items: flex-end; gap: 8px; padding: 10px 14px 4px; }
+.consult-input { flex: 1; min-width: 0; max-height: 120px; padding: 8px 10px; font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); resize: none; field-sizing: content; }
+.consult-ask { padding: 7px 14px; font: inherit; font-size: 13.5px; color: var(--on-accent); background: var(--accent); border: 0; border-radius: var(--radius-md); cursor: pointer; }
+.consult-note { margin: 0; padding: 4px 14px 10px; font-size: 12px; color: var(--muted); }
+</style>
+<style>
+/* Page only, not part of the theme: lays the screens out in frames and pins pop-ups in place. */
+html, body { height: auto; overflow: visible; }
+body { margin: 0; background: #101116; color: #f1f1f4; font-family: "Archivo", system-ui, sans-serif; }
+.page { max-width: 940px; margin: 0 auto; padding: 18px 14px 60px; }
+.page > h1 { font-size: 24px; margin: 0 0 6px; }
+.page > p { margin: 0 0 14px; color: #b4b6c4; line-height: 1.5; font-size: 15px; }
+.picks { margin: 0 0 26px; padding: 14px 16px 14px 34px; background: #2c2d37; box-shadow: inset 3px 3px 0 #8a8ea8, inset -3px -3px 0 #0a0a0d; outline: 2px solid #0a0a0d; font-size: 14.5px; line-height: 1.5; }
+.picks li { margin: 0 0 8px; }
+.picks li::marker { color: #ffd23f; }
+.picks span { display: block; }
+.picks .alt { color: #b4b6c4; }
+.screens { display: block; }
+.frame { width: min(900px, 100%); margin: 0 auto 40px; }
+.frame > h2 { font-size: 18px; margin: 0 0 2px; }
+.frame > p { margin: 0 0 10px; color: #b4b6c4; font-size: 13.5px; line-height: 1.45; }
+.piece { position: relative; margin: 0 0 14px; outline: 2px solid #000; overflow: hidden; }
+.piece .app { display: block; height: auto; }
+.piece .app.collapsed { display: grid; grid-template-columns: 56px minmax(0, 1fr); }
+.piece .chat { height: auto; min-height: 0; }
+.piece .messages { overflow: visible; flex: none; }
+.piece .sidebar { position: static !important; transform: none !important; width: auto !important; inset: auto !important; }
+.piece .scrim { display: none !important; }
+.piece :is(.picker-pop, .attach-menu, .meter-pop, .consult-pop, .gitlab-picker, dialog) {
+  position: static !important; inset: auto !important; transform: none !important;
+  margin: 8px 0 !important; max-width: 100% !important; max-height: none !important; width: auto !important; }
+.piece dialog { display: block; margin: 0 !important; border: 0; }
+.piece .meter-anchor, .piece .picker { position: static; }
+.piece .drop { min-height: 180px; }
+.piece .drop[hidden] { display: none !important; }
+</style>
+</head><body><main class="page">
+<h1>Bevel, every screen</h1>
+<div class="screens">
+<section class="frame"><h2>Chat</h2><p>Header, a reply with its tool calls folded, chips and the message box. Under it, the box while a reply is written.</p><div class="piece"><section class="chat themed theme-bevel"><header class="chat-header">
+  <button class="icon-btn menu-btn" aria-label="Show chats"><svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <h1 class="chat-title">api stuck at 0/3</h1>
+  <div class="meter-row"><div class="meter-anchor"><button class="meter"><span class="meter-ring" style="--p:38%"></span><span class="meter-label">38% · $0.04</span></button></div></div>
+  <div class="picker"><button class="model">claude-sonnet-4-5</button></div>
+</header><div class="messages">
+<article class="msg user" data-ts="1765340001000">
+  <span class="who">You</span>
+  <div class="body"><p class="plain">Why is the api deployment in ops-staging stuck at 0/3 ready? Check the manifests.</p></div>
+  <div class="edit-row"><button class="reply-btn edit-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>Edit</button></div>
+</article>
+<article class="msg assistant" data-ts="1765340002000">
+  <span class="who" title="claude-sonnet-4-5">Model</span>
+  <div class="activity has-flow">
+    <button class="act-row act-head" type="button" aria-expanded="false"><span class="act-tw">▸</span><span class="act-mark act-spin" hidden></span><span class="act-name">3 steps · 1 note · thought 4.2s</span><span class="act-time">18.6s</span></button>
+    <div class="act-list" hidden>
+      <button class="act-row act-step" type="button" data-step="0" aria-expanded="false" data-label=""><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Thinking</span><span class="act-time">4.2s</span></button>
+      <button class="act-row act-step" type="button" data-step="1" aria-expanded="false" data-label=""><span class="act-tw">▸</span><span class="act-mark"></span><span class="act-name">Note: Let me look at the deployment and its probes first.</span><span class="act-time"></span></button>
+      <button class="act-row act-step" type="button" data-step="2" aria-expanded="false" data-label="Listed ops-manifests/apps/api"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Listed ops-manifests/apps/api · 6 lines, 142 B</span><span class="act-time">38 ms</span></button>
+      <button class="act-row act-step" type="button" data-step="3" aria-expanded="false" data-label="Read ops-manifests/apps/api/deployment.yaml"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Read ops-manifests/apps/api/deployment.yaml · 58 lines, 1.6 KB</span><span class="act-time">1.2s</span></button>
+      <button class="act-row act-step" type="button" data-step="4" aria-expanded="false" data-label="Read GitLab platform/ops-manifests/-/blob/main/apps/api/values-staging.yaml"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Read GitLab platform/ops-manifests/-/blob/main/apps/api/values-staging.yaml · 31 lines, 812 B</span><span class="act-time">2.4s</span></button>
+    </div>
+    <div class="act-flow" hidden>
+      <div class="flow-tree">
+        <svg class="flow-wires" aria-hidden="true"></svg>
+        <div class="flow-box" data-flow-box="you"><span class="flow-badge"></span><span class="flow-kind">You</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-box" data-flow-box="model"><span class="flow-badge"></span><span class="flow-kind">Model</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-kids"></div>
+      </div>
+    </div>
+  </div>
+  <div class="body">
+    <p>The pods never pass their readiness probe. The deployment probes <code>/healthz</code> on port <code>8080</code>, but <code>values-staging.yaml</code> sets <code>PORT=9090</code>, so the app listens on 9090 and every probe gets connection refused.</p>
+    <p>Point the probe at the same port as the container:</p>
+    <div class="code"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" data-action="copy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copy</span></button></div><pre><code class="language-yaml hljs"><span class="hljs-attr">readinessProbe:</span>
+  <span class="hljs-attr">httpGet:</span>
+    <span class="hljs-attr">path:</span> <span class="hljs-string">/healthz</span>
+    <span class="hljs-attr">port:</span> <span class="hljs-number">9090</span>
+  <span class="hljs-attr">initialDelaySeconds:</span> <span class="hljs-number">5</span>  <span class="hljs-comment"># was 0</span></code></pre></div>
+    <p>Then <code>oc rollout restart deploy/api -n ops-staging</code>.</p>
+  </div>
+  <div class="reply-actions">
+    <button class="reply-btn stats-btn" type="button" data-action="stats" aria-expanded="false">ⓘ Stats</button>
+    <button class="reply-btn copy-reply" type="button" title="Copy this reply, formatted for Teams, Outlook and Word"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+  </div>
+</article>
+</div>
+<div id="tray" class="tray">
+  <span class="tray-chip folder git" title="Connected folder (read-only)
+Git branch fix/readiness-port: 2 to push, 1 to pull (as of your last fetch)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-6 4-11.2 8.2"/></svg><span class="tray-name">ops-manifests</span><span class="git-sep">·</span><span class="git-branch">fix/readiness-port</span><span class="git-sync">⇡2⇣1</span><button class="tray-remove" type="button" aria-label="Disconnect folder ops-manifests">×</button></span>
+  <span class="tray-chip gitlab" title="GitLab project platform/ops-manifests on main (read-only)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21l-9-7 3-10 3 7h6l3-7 3 10z"/></svg><span class="tray-name">platform/ops-manifests</span><span class="git-sep">·</span><button class="gitlab-branch" type="button" aria-label="Branch main, pick another"><span class="git-branch">main</span><span class="gitlab-caret">▾</span></button><button class="tray-remove" type="button" aria-label="Disconnect GitLab project platform/ops-manifests">×</button></span>
+  <span class="tray-chip m365" title="Microsoft 365 (read-only): the model can search and read your mail, Teams messages and files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v8H3zM3 5l6 4.5L15 5M13 15h8v5h-3l-2 2v-2h-3z"/></svg><span class="tray-name">Microsoft 365</span><button class="tray-remove" type="button" aria-label="Turn off Microsoft 365 for this chat">×</button></span>
+  <span class="tray-chip mcp" title="MCP server https://mcp.ops.example.com/mcp (read-only): 7 tools"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="1.47" d="M3.7 11.13L11.99 2.84C13.13 1.7 14.99 1.7 16.13 2.84V2.84C17.27 3.98 17.27 5.84 16.13 6.98L9.87 13.24M9.96 13.16L16.13 6.98C17.27 5.84 19.13 5.84 20.27 6.98L20.32 7.03C21.46 8.17 21.46 10.03 20.32 11.17L12.82 18.67C12.44 19.05 12.44 19.67 12.82 20.05L14.36 21.59M14.06 4.91L7.93 11.04C6.78 12.19 6.78 14.04 7.93 15.19V15.19C9.07 16.33 10.93 16.33 12.07 15.19L18.2 9.06"/></svg><span class="tray-name">OpenShift (staging)</span><button class="tray-remove" type="button" aria-label="Turn off OpenShift (staging)">×</button></span>
+  <span class="tray-chip mcp" title="API https://argocd.ops.example.com/swagger.json (read-only): 12 tools"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H7a2 2 0 0 0-2 2v3.5a2.5 2.5 0 0 1-2.5 2.5 2.5 2.5 0 0 1 2.5 2.5V18a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v3.5a2.5 2.5 0 0 0 2.5 2.5 2.5 2.5 0 0 0-2.5 2.5V18a2 2 0 0 1-2 2h-1"/><path stroke-width="2.2" d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg><span class="tray-name">Argo CD API</span><button class="tray-remove" type="button" aria-label="Turn off Argo CD API">×</button></span>
+  <span class="tray-chip paste" title="Pasted text, 1,184 lines. Kept in this tab only; the model searches and reads it as needed."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span class="tray-name">1.2k lines</span><button class="tray-remove" type="button" aria-label="Remove pasted text (1.2k lines)">×</button></span>
+  <span class="tray-chip"><img src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Crect width='44' height='44' fill='%23181b1f'/%3E%3Cpath d='M2 34 L10 30 L16 32 L22 18 L28 22 L34 8 L42 12' fill='none' stroke='%2373bf69' stroke-width='3'/%3E%3C/svg%3E" alt=""><span class="tray-name">grafana-cpu-spike.png</span><button class="tray-remove" type="button" aria-label="Remove grafana-cpu-spike.png">×</button></span>
+  <span class="tray-chip"><span class="tray-name">values-staging.yaml</span><button class="tray-remove" type="button" aria-label="Remove values-staging.yaml">×</button></span>
+</div>
+<form id="composer" class="composer">
+  <button type="button" id="attach-btn" class="icon-btn attach" aria-label="Attach files and more" aria-haspopup="menu" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <input type="file" id="file-input" multiple hidden>
+  <textarea id="input" rows="1" placeholder="Write a message…" aria-label="Message" style="height: 52px;">Compare the probe in my branch with main and the pod events.</textarea>
+  <button type="submit" id="send-btn" class="send" aria-label="Send">Send</button>
+</form></section></div><div class="piece"><section class="chat themed theme-bevel"><form class="composer busy">
+  <button type="button" class="icon-btn attach" aria-label="Attach files and more" aria-haspopup="menu" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <input type="file" multiple hidden>
+  <textarea rows="1" placeholder="Write a message…" aria-label="Message" style="height: 52px;"></textarea>
+  <button type="submit" class="send stop" aria-label="Stop">Send</button>
+</form></section></div></section>
+<section class="frame"><h2>Tool calls</h2><p>Open while the reply runs, one step opened, stopped by you, and after a reload.</p><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant streaming" data-ts="1765340102000">
+  <span class="who">Model</span>
+  <div class="activity has-flow">
+    <button class="act-row act-head" type="button" aria-expanded="true"><span class="act-tw">▾</span><span class="act-mark act-spin"></span><span class="act-name">Running gitlab_read</span><span class="act-time">9.4s</span></button>
+    <div class="act-list">
+      <button class="act-row act-step flow-dim" type="button" data-step="0" aria-expanded="false" data-label=""><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Thinking</span><span class="act-time">3.1s</span></button>
+      <button class="act-row act-step flow-dim" type="button" data-step="1" aria-expanded="false" data-label=""><span class="act-tw">▸</span><span class="act-mark"></span><span class="act-name">Note: I'll compare the folder copy with what's on main in GitLab.</span><span class="act-time"></span></button>
+      <button class="act-row act-step flow-dim" type="button" data-step="2" aria-expanded="false" data-label="Listed ops-manifests/apps/api"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Listed ops-manifests/apps/api · 6 lines, 142 B</span><span class="act-time">41 ms</span></button>
+      <button class="act-row act-step flow-dim" type="button" data-step="3" aria-expanded="false" data-label="Couldn't open ops-manifests/apps/api/route.yaml"><span class="act-tw">▸</span><span class="act-mark">✕</span><span class="act-name">Couldn't open ops-manifests/apps/api/route.yaml · 1 line, 34 B</span><span class="act-time">22 ms</span></button>
+      <button class="act-row act-step" type="button" data-step="4" aria-expanded="false" data-label=""><span class="act-tw">▸</span><span class="act-mark act-spin"></span><span class="act-name">Running gitlab_read</span><span class="act-time">2.7s</span></button>
+    </div>
+    <div class="act-flow">
+      <div class="flow-tree">
+        <svg class="flow-wires" aria-hidden="true">
+          <path d="M14,40 L14,48" class="done flow-dim"/>
+          <path d="M14,104 L14,135 Q14,141 20,141 L28,141" class="done flow-dim"/>
+          <path d="M14,104 L14,201 Q14,207 20,207 L28,207" class="on"/>
+        </svg>
+        <div class="flow-box done flow-dim" data-flow-box="you"><span class="flow-badge"></span><span class="flow-kind">You</span><span class="flow-name">Your message</span><span class="flow-meta" hidden></span><span class="flow-marks" hidden></span></div>
+        <div class="flow-box done flow-dim" data-flow-box="model"><span class="flow-badge"></span><span class="flow-kind">Model</span><span class="flow-name">claude-sonnet-4-5</span><span class="flow-meta">thought 3.1s</span><span class="flow-marks"><span class="flow-mk think" data-step="0" title="Thinking"></span></span></div>
+        <div class="flow-kids">
+          <div class="flow-box done has-bad flow-dim" data-flow-box="folder"><span class="flow-badge" title="1 call failed: click to pick them out">1</span><span class="flow-kind">Folder</span><span class="flow-name">ops-manifests</span><span class="flow-meta">2 calls</span><span class="flow-marks"><span class="flow-mk" data-step="2" title="Listed ops-manifests/apps/api"></span><span class="flow-mk bad" data-step="3" title="Couldn't open ops-manifests/apps/api/route.yaml"></span></span></div>
+          <div class="flow-box on" data-flow-box="gitlab"><span class="flow-badge"></span><span class="flow-kind">GitLab project</span><span class="flow-name">platform/ops-manifests</span><span class="flow-meta">branch main · 1 call</span><span class="flow-marks"><span class="flow-mk run" data-step="4" title="Running gitlab_read"><svg viewBox="0 0 10 10" aria-hidden="true"><circle class="flow-track" cx="5" cy="5" r="4"/><circle class="flow-fill" cx="5" cy="5" r="4"/></svg></span></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="body"></div>
+</article>
+</div></section></div><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant" data-ts="1765340202000">
+  <span class="who" title="gpt-4.1">Model</span>
+  <div class="activity has-flow">
+    <button class="act-row act-head" type="button" aria-expanded="true"><span class="act-tw">▾</span><span class="act-mark act-spin" hidden></span><span class="act-name">3 steps</span><span class="act-time">12.9s</span></button>
+    <div class="act-list">
+      <button class="act-row act-step" type="button" data-step="0" aria-expanded="true" data-label="Searched &quot;imagePullSecrets&quot; in ops-manifests/apps"><span class="act-tw">▾</span><span class="act-mark">✓</span><span class="act-name">Searched "imagePullSecrets" in ops-manifests/apps · 4 lines, 268 B</span><span class="act-time">96 ms</span></button>
+      <textarea class="act-box" readonly rows="1" spellcheck="false" style="height: 154px;">search_files {"query":"imagePullSecrets","path":"ops-manifests/apps"}
+→ 4 lines, 268 B
+
+ops-manifests/apps/api/deployment.yaml:22:      imagePullSecrets:
+ops-manifests/apps/api/deployment.yaml:23:        - name: quay-pull
+ops-manifests/apps/worker/deployment.yaml:19:      imagePullSecrets:
+ops-manifests/apps/worker/deployment.yaml:20:        - name: quay-pull</textarea>
+      <button class="act-row act-step" type="button" data-step="1" aria-expanded="true" data-label="Used get_events on OpenShift (staging)"><span class="act-tw">▾</span><span class="act-mark">✓</span><span class="act-name">Used get_events on OpenShift (staging) · 3 lines, 301 B</span><span class="act-time">1.8s</span></button>
+      <textarea class="act-box" readonly rows="1" spellcheck="false" style="height: 128px;">mcp1_get_events {"namespace":"ops-staging","field_selector":"involvedObject.name=api-7c9d8f6b5-x2kqp"}
+→ 3 lines, 301 B
+
+Warning  Failed     kubelet  Failed to pull image "quay.io/acme/api:2.14.0": unauthorized
+Warning  Failed     kubelet  Error: ErrImagePull
+Normal   BackOff    kubelet  Back-off pulling image "quay.io/acme/api:2.14.0"</textarea>
+      <button class="act-row act-step" type="button" data-step="2" aria-expanded="true" data-label="Couldn't use get_secret on OpenShift (staging)"><span class="act-tw">▾</span><span class="act-mark">✕</span><span class="act-name">Couldn't use get_secret on OpenShift (staging) · 1 line, 52 B</span><span class="act-time">30.0s</span></button>
+      <textarea class="act-box" readonly rows="1" spellcheck="false" style="height: 76px;">mcp1_get_secret {"namespace":"ops-staging","name":"quay-pull"}
+→ 1 line, 52 B
+
+Error: the server didn't answer within 30 seconds</textarea>
+    </div>
+    <div class="act-flow">
+      <div class="flow-tree">
+        <svg class="flow-wires" aria-hidden="true">
+          <path d="M14,40 L14,48" class="done"/>
+          <path d="M14,88 L14,119 Q14,125 20,125 L28,125" class="done"/>
+          <path d="M14,88 L14,185 Q14,191 20,191 L28,191" class="done"/>
+          <path d="M14,88 L14,241 Q14,247 20,247 L28,247" class="done"/>
+        </svg>
+        <div class="flow-box done" data-flow-box="you"><span class="flow-badge"></span><span class="flow-kind">You</span><span class="flow-name">Your message</span><span class="flow-meta" hidden></span><span class="flow-marks" hidden></span></div>
+        <div class="flow-box done" data-flow-box="model"><span class="flow-badge"></span><span class="flow-kind">Model</span><span class="flow-name">gpt-4.1</span><span class="flow-meta" hidden></span><span class="flow-marks" hidden></span></div>
+        <div class="flow-kids">
+          <div class="flow-box done" data-flow-box="folder"><span class="flow-badge"></span><span class="flow-kind">Folder</span><span class="flow-name">ops-manifests</span><span class="flow-meta">1 call</span><span class="flow-marks"><span class="flow-mk" data-step="0" title="Searched &quot;imagePullSecrets&quot; in ops-manifests/apps"></span></span></div>
+          <div class="flow-box done has-bad" data-flow-box="mcp1"><span class="flow-badge" title="1 call failed: click to pick them out">1</span><span class="flow-kind">MCP server</span><span class="flow-name">OpenShift (staging)</span><span class="flow-meta">mcp.ops.example.com · 2 calls</span><span class="flow-marks"><span class="flow-mk" data-step="1" title="Used get_events on OpenShift (staging)"></span><span class="flow-mk bad" data-step="2" title="Couldn't use get_secret on OpenShift (staging)"></span></span></div>
+          <div class="flow-box done" data-flow-box="reply"><span class="flow-badge"></span><span class="flow-kind">Reply</span><span class="flow-name">Written</span><span class="flow-meta" hidden></span><span class="flow-marks" hidden></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="body">
+    <p>The pull secret <code>quay-pull</code> is rejected by Quay (<code>unauthorized</code>). Rotate the robot token and update the secret:</p>
+    <div class="code"><div class="code-head"><span class="code-lang">bash</span><button class="copy" type="button" data-action="copy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copy</span></button></div><pre><code class="language-bash hljs">oc create secret docker-registry quay-pull -n ops-staging \
+  --docker-server=quay.io --docker-username=<span class="hljs-string">'acme+ci'</span> \
+  --docker-password=<span class="hljs-string">"<span class="hljs-variable">$QUAY_TOKEN</span>"</span> --dry-run=client -o yaml | oc apply -f -</code></pre></div>
+  </div>
+  <div class="reply-actions">
+    <button class="reply-btn copy-reply" type="button" title="Copy this reply, formatted for Teams, Outlook and Word"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+  </div>
+</article>
+</div></section></div><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant" data-ts="1765340302000">
+  <span class="who" title="claude-haiku-4-5">Model</span>
+  <div class="activity has-flow">
+    <button class="act-row act-head" type="button" aria-expanded="true"><span class="act-tw">▾</span><span class="act-mark act-spin" hidden></span><span class="act-name">2 steps · stopped</span><span class="act-time">6.3s</span></button>
+    <div class="act-list">
+      <button class="act-row act-step" type="button" data-step="0" aria-expanded="false" data-label="Listed platform/ops-manifests/-/tree/main/charts"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Listed platform/ops-manifests/-/tree/main/charts · 12 lines, 388 B</span><span class="act-time">1.1s</span></button>
+      <button class="act-row act-step" type="button" data-step="1" aria-expanded="false" data-label="Stopped gitlab_search"><span class="act-tw">▸</span><span class="act-mark">✕</span><span class="act-name">Stopped gitlab_search · no result</span><span class="act-time">3.9s</span></button>
+    </div>
+    <div class="act-flow">
+      <div class="flow-tree">
+        <svg class="flow-wires" aria-hidden="true">
+          <path d="M14,40 L14,48" class="done"/>
+          <path d="M14,88 L14,119 Q14,125 20,125 L28,125" class="done"/>
+          <path d="M14,88 L14,173 Q14,179 20,179 L28,179" class="done"/>
+        </svg>
+        <div class="flow-box done" data-flow-box="you"><span class="flow-badge"></span><span class="flow-kind">You</span><span class="flow-name">Your message</span><span class="flow-meta" hidden></span><span class="flow-marks" hidden></span></div>
+        <div class="flow-box done" data-flow-box="model"><span class="flow-badge"></span><span class="flow-kind">Model</span><span class="flow-name">claude-haiku-4-5</span><span class="flow-meta" hidden></span><span class="flow-marks" hidden></span></div>
+        <div class="flow-kids">
+          <div class="flow-box done has-bad" data-flow-box="gitlab"><span class="flow-badge" title="1 call failed: click to pick them out">1</span><span class="flow-kind">GitLab project</span><span class="flow-name">platform/ops-manifests</span><span class="flow-meta">branch main · 2 calls</span><span class="flow-marks"><span class="flow-mk" data-step="0" title="Listed platform/ops-manifests/-/tree/main/charts"></span><span class="flow-mk bad" data-step="1" title="Stopped gitlab_search"></span></span></div>
+          <div class="flow-box stopped" data-flow-box="reply"><span class="flow-badge"></span><span class="flow-kind">Reply</span><span class="flow-name">Stopped</span><span class="flow-meta" hidden></span><span class="flow-marks" hidden></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="body"><p>The charts folder has one chart per app; I was about to search for</p></div>
+  <div class="reply-actions">
+    <button class="reply-btn stats-btn" type="button" data-action="stats" aria-expanded="false">ⓘ Stats</button>
+    <button class="reply-btn copy-reply" type="button" title="Copy this reply, formatted for Teams, Outlook and Word"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+  </div>
+</article>
+</div></section></div><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant" data-ts="1765340402000">
+  <span class="who" title="claude-sonnet-4-5">Model</span>
+  <div class="tool-log">Listed ops-manifests/apps/api · Read ops-manifests/apps/api/deployment.yaml · Read GitLab platform/ops-manifests/-/blob/main/apps/api/values-staging.yaml</div>
+  <div class="body"><p>The readiness probe and the container port disagree (8080 vs 9090).</p></div>
+  <div class="reply-actions">
+    <button class="reply-btn copy-reply" type="button" title="Copy this reply, formatted for Teams, Outlook and Word"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+  </div>
+</article>
+</div></section></div></section>
+<section class="frame"><h2>Thinking</h2><p>While it streams, the other running steps, and after the reply ends.</p><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant streaming" data-ts="1765340502000">
+  <span class="who">Model</span>
+  <div class="activity">
+    <button class="act-row act-head" type="button" aria-expanded="true"><span class="act-tw">▾</span><span class="act-mark act-spin"></span><span class="act-name">Thinking</span><span class="act-time">5.8s</span></button>
+    <div class="act-list">
+      <button class="act-row act-step" type="button" data-step="0" aria-expanded="true" data-label=""><span class="act-tw">▾</span><span class="act-mark act-spin"></span><span class="act-name">Thinking</span><span class="act-time">5.1s</span></button>
+      <textarea class="act-box think" readonly rows="1" spellcheck="false" style="height: 128px;">The user wants HPA to scale on queue depth, not CPU. On OpenShift 4.14 that means either KEDA (the Custom Metrics Autoscaler operator) or a custom metrics adapter for Prometheus. KEDA is simpler: a ScaledObject with a prometheus trigger on rabbitmq_queue_messages_ready. I should mention the operator needs cluster-admin to install, and they only have namespace-admin, so they'd need the platform team to install it once…</textarea>
+    </div>
+    <div class="act-flow" hidden>
+      <div class="flow-tree">
+        <svg class="flow-wires" aria-hidden="true"></svg>
+        <div class="flow-box" data-flow-box="you"><span class="flow-badge"></span><span class="flow-kind">You</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-box" data-flow-box="model"><span class="flow-badge"></span><span class="flow-kind">Model</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-kids"></div>
+      </div>
+    </div>
+  </div>
+  <div class="body"></div>
+</article>
+</div></section></div><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant streaming" data-ts="1765340512000">
+  <span class="who">Model</span>
+  <div class="activity">
+    <button class="act-row act-head" type="button" aria-expanded="false"><span class="act-tw">▸</span><span class="act-mark act-spin"></span><span class="act-name">Writing</span><span class="act-time">8.2s</span></button>
+    <div class="act-list" hidden>
+      <button class="act-row act-step" type="button" data-step="0" aria-expanded="false" data-label=""><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Thinking</span><span class="act-time">6.4s</span></button>
+    </div>
+    <div class="act-flow" hidden>
+      <div class="flow-tree">
+        <svg class="flow-wires" aria-hidden="true"></svg>
+        <div class="flow-box" data-flow-box="you"><span class="flow-badge"></span><span class="flow-kind">You</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-box" data-flow-box="model"><span class="flow-badge"></span><span class="flow-kind">Model</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-kids"></div>
+      </div>
+    </div>
+  </div>
+  <div class="body"><p>Use KEDA's ScaledObject with a Prometheus trigger. Since you're namespace-admin, ask the platform team to install the Custom Metrics Autoscaler operator once, then</p></div>
+</article>
+<article class="msg assistant streaming" data-ts="1765340513000">
+  <span class="who">Model</span>
+  <div class="activity">
+    <button class="act-row act-head" type="button" aria-expanded="false"><span class="act-tw">▸</span><span class="act-mark act-spin"></span><span class="act-name">Waiting for claude-opus-4-1</span><span class="act-time">1.3s</span></button>
+    <div class="act-list" hidden></div>
+    <div class="act-flow" hidden>
+      <div class="flow-tree">
+        <svg class="flow-wires" aria-hidden="true"></svg>
+        <div class="flow-box" data-flow-box="you"><span class="flow-badge"></span><span class="flow-kind">You</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-box" data-flow-box="model"><span class="flow-badge"></span><span class="flow-kind">Model</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-kids"></div>
+      </div>
+    </div>
+  </div>
+  <div class="body"></div>
+</article>
+</div></section></div><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant" data-ts="1765340522000">
+  <span class="who" title="claude-opus-4-1">Model</span>
+  <div class="activity">
+    <button class="act-row act-head" type="button" aria-expanded="false"><span class="act-tw">▸</span><span class="act-mark act-spin" hidden></span><span class="act-name">thought 6.4s</span><span class="act-time">21.7s</span></button>
+    <div class="act-list" hidden>
+      <button class="act-row act-step" type="button" data-step="0" aria-expanded="false" data-label=""><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Thinking</span><span class="act-time">6.4s</span></button>
+    </div>
+    <div class="act-flow" hidden>
+      <div class="flow-tree">
+        <svg class="flow-wires" aria-hidden="true"></svg>
+        <div class="flow-box" data-flow-box="you"><span class="flow-badge"></span><span class="flow-kind">You</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-box" data-flow-box="model"><span class="flow-badge"></span><span class="flow-kind">Model</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-kids"></div>
+      </div>
+    </div>
+  </div>
+  <div class="body"><p>Use KEDA's <code>ScaledObject</code> with a Prometheus trigger on <code>rabbitmq_queue_messages_ready</code>, min 2 and max 12 replicas.</p></div>
+  <div class="reply-actions">
+    <button class="reply-btn copy-reply" type="button" title="Copy this reply, formatted for Teams, Outlook and Word"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+  </div>
+</article>
+<article class="msg assistant" data-ts="1765340532000">
+  <span class="who" title="deepseek-r1">Model</span>
+  <div class="activity">
+    <button class="act-row act-head" type="button" aria-expanded="false"><span class="act-tw">▸</span><span class="act-mark act-spin" hidden></span><span class="act-name">thought 12.0s</span><span class="act-time">12.4s</span></button>
+    <div class="act-list" hidden>
+      <button class="act-row act-step" type="button" data-step="0" aria-expanded="false" data-label=""><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Thinking</span><span class="act-time">12.0s</span></button>
+    </div>
+    <div class="act-flow" hidden>
+      <div class="flow-tree">
+        <svg class="flow-wires" aria-hidden="true"></svg>
+        <div class="flow-box" data-flow-box="you"><span class="flow-badge"></span><span class="flow-kind">You</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-box" data-flow-box="model"><span class="flow-badge"></span><span class="flow-kind">Model</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-kids"></div>
+      </div>
+    </div>
+  </div>
+  <div class="body"></div>
+  <div class="reply-note">No answer: the model finished without writing anything (it sent only its reasoning, which isn't shown).</div>
+  <div class="reply-actions">
+    <button class="reply-btn stats-btn" type="button" data-action="stats" aria-expanded="false">ⓘ Stats</button>
+  </div>
+</article>
+</div></section></div></section>
+<section class="frame"><h2>Flow tree</h2><p>The map of where a reply looked, with a failure picked out. Flat, per pick 2.</p><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant" data-ts="1765340602000">
+  <span class="who" title="claude-sonnet-4-5">Model</span>
+  <div class="activity has-flow">
+    <button class="act-row act-head" type="button" aria-expanded="true"><span class="act-tw">▾</span><span class="act-mark act-spin" hidden></span><span class="act-name">7 steps · thought 2.2s</span><span class="act-time">41.3s</span></button>
+    <div class="act-list">
+      <button class="act-row act-step flow-dim" type="button" data-step="0" aria-expanded="false" data-label=""><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Thinking</span><span class="act-time">2.2s</span></button>
+      <button class="act-row act-step flow-dim" type="button" data-step="1" aria-expanded="false" data-label="Read paste lines 1–200"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Read paste lines 1–200 · 200 lines, 18.4 KB</span><span class="act-time">4 ms</span></button>
+      <button class="act-row act-step" type="button" data-step="2" aria-expanded="false" data-label="Couldn't open ops-manifests/apps/api/hpa.yaml"><span class="act-tw">▸</span><span class="act-mark">✕</span><span class="act-name">Couldn't open ops-manifests/apps/api/hpa.yaml · 1 line, 34 B</span><span class="act-time">19 ms</span></button>
+      <button class="act-row act-step flow-dim" type="button" data-step="3" aria-expanded="false" data-label="Read ops-manifests/apps/api/deployment.yaml:1–40"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Read ops-manifests/apps/api/deployment.yaml:1–40 · 40 lines, 1.1 KB</span><span class="act-time">27 ms</span></button>
+      <button class="act-row act-step" type="button" data-step="4" aria-expanded="false" data-label="Couldn't search autoscaling"><span class="act-tw">▸</span><span class="act-mark">✕</span><span class="act-name">Couldn't search autoscaling · 1 line, 41 B</span><span class="act-time">12 ms</span></button>
+      <button class="act-row act-step flow-dim" type="button" data-step="5" aria-expanded="false" data-label="Read GitLab platform/ops-manifests/-/merge_requests/482"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Read GitLab platform/ops-manifests/-/merge_requests/482 · 64 lines, 3.2 KB</span><span class="act-time">1.9s</span></button>
+      <button class="act-row act-step flow-dim" type="button" data-step="6" aria-expanded="false" data-label="Searched Microsoft 365 for &quot;api outage&quot;"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Searched Microsoft 365 for "api outage" · 18 lines, 2.4 KB</span><span class="act-time">3.4s</span></button>
+      <button class="act-row act-step flow-dim" type="button" data-step="7" aria-expanded="false" data-label="Used query_prometheus on Thanos"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Used query_prometheus on Thanos · 9 lines, 640 B</span><span class="act-time">2.1s</span></button>
+    </div>
+    <div class="act-flow">
+      <div class="flow-tree">
+        <svg class="flow-wires" aria-hidden="true">
+          <path d="M14,40 L14,48" class="done flow-dim"/>
+          <path d="M14,104 L14,135 Q14,141 20,141 L28,141" class="done flow-dim"/>
+          <path d="M14,104 L14,201 Q14,207 20,207 L28,207" class="done"/>
+          <path d="M14,104 L14,267 Q14,273 20,273 L28,273" class="done flow-dim"/>
+          <path d="M14,104 L14,333 Q14,339 20,339 L28,339" class="done flow-dim"/>
+          <path d="M14,104 L14,399 Q14,405 20,405 L28,405" class="done flow-dim"/>
+          <path d="M14,104 L14,453 Q14,459 20,459 L28,459" class="done flow-dim"/>
+        </svg>
+        <div class="flow-box done flow-dim" data-flow-box="you"><span class="flow-badge"></span><span class="flow-kind">You</span><span class="flow-name">Your message</span><span class="flow-meta" hidden></span><span class="flow-marks" hidden></span></div>
+        <div class="flow-box done flow-dim" data-flow-box="model"><span class="flow-badge"></span><span class="flow-kind">Model</span><span class="flow-name">claude-sonnet-4-5</span><span class="flow-meta">thought 2.2s</span><span class="flow-marks"><span class="flow-mk think" data-step="0" title="Thinking"></span></span></div>
+        <div class="flow-kids">
+          <div class="flow-box done flow-dim" data-flow-box="paste"><span class="flow-badge"></span><span class="flow-kind">Pasted text</span><span class="flow-name">Pastes in this chat</span><span class="flow-meta">1 call</span><span class="flow-marks"><span class="flow-mk" data-step="1" title="Read paste lines 1–200"></span></span></div>
+          <div class="flow-box done has-bad" data-flow-box="folder"><span class="flow-badge" title="2 calls failed: click to pick them out">2</span><span class="flow-kind">Folder</span><span class="flow-name">ops-manifests</span><span class="flow-meta">3 calls</span><span class="flow-marks"><span class="flow-mk bad" data-step="2" title="Couldn't open ops-manifests/apps/api/hpa.yaml"></span><span class="flow-mk flow-dim" data-step="3" title="Read ops-manifests/apps/api/deployment.yaml:1–40"></span><span class="flow-mk bad" data-step="4" title="Couldn't search autoscaling"></span></span></div>
+          <div class="flow-box done flow-dim" data-flow-box="gitlab"><span class="flow-badge"></span><span class="flow-kind">GitLab project</span><span class="flow-name">platform/ops-manifests</span><span class="flow-meta">branch release/2.14 · 1 call</span><span class="flow-marks"><span class="flow-mk" data-step="5" title="Read GitLab platform/ops-manifests/-/merge_requests/482"></span></span></div>
+          <div class="flow-box done flow-dim" data-flow-box="m365"><span class="flow-badge"></span><span class="flow-kind">Microsoft 365</span><span class="flow-name">rebel@example.com</span><span class="flow-meta">1 call</span><span class="flow-marks"><span class="flow-mk" data-step="6" title="Searched Microsoft 365 for &quot;api outage&quot;"></span></span></div>
+          <div class="flow-box done flow-dim" data-flow-box="mcp2"><span class="flow-badge"></span><span class="flow-kind">MCP server</span><span class="flow-name">Thanos</span><span class="flow-meta">thanos-mcp.ops.example.com · 1 call</span><span class="flow-marks"><span class="flow-mk" data-step="7" title="Used query_prometheus on Thanos"></span></span></div>
+          <div class="flow-box bad flow-dim" data-flow-box="reply"><span class="flow-badge"></span><span class="flow-kind">Reply</span><span class="flow-name">Didn't finish</span><span class="flow-meta" hidden></span><span class="flow-marks" hidden></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="body"><p>MR !482 dropped the HPA from the chart, and Thanos shows CPU pinned at 100% from 09:12. Re-adding the HPA with</p></div>
+  <div class="reply-note">Didn't finish: the connection ended before the reply was complete. Say "continue" to get the rest.</div>
+  <div class="reply-actions">
+    <button class="reply-btn copy-reply" type="button" title="Copy this reply, formatted for Teams, Outlook and Word"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+  </div>
+</article>
+</div></section></div></section>
+<section class="frame"><h2>Connectors in a reply</h2><p>Git, folder, GitLab, Microsoft 365, MCP and OpenAPI results, done, failed and running.</p><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant" data-ts="1765372900000">
+  <span class="who">Model</span>
+  <div class="activity">
+    <button class="act-row act-head" type="button" aria-expanded="true"><span class="act-tw">▾</span><span class="act-mark act-spin" hidden></span><span class="act-name">4 steps · thought 2.1s</span><span class="act-time">9.8s</span></button>
+    <div class="act-list">
+      <button class="act-row act-step" type="button" data-step="0" aria-expanded="false" data-label=""><span class="act-tw">▸</span><span class="act-mark"></span><span class="act-name">Thinking</span><span class="act-time">2.1s</span></button>
+      <button class="act-row act-step" type="button" data-step="1" aria-expanded="true" data-label="Read git log"><span class="act-tw">▾</span><span class="act-mark">✓</span><span class="act-name">Read git log · 4 lines, 248 B</span><span class="act-time">0.3s</span></button>
+      <textarea class="act-box" readonly rows="1" spellcheck="false" style="height: 104px;">git_log {"limit":3}
+→ 4 lines, 248 B
+
+a1b2c3d 2026-12-09 Rebel (HEAD -> main, origin/main) Raise route-service memory
+9f8e7d6 2026-12-08 Rebel Add readiness probe
+5c4b3a2 2026-12-05 Rebel (tag: v1.8.2) Bump image</textarea>
+      <button class="act-row act-step" type="button" data-step="2" aria-expanded="false" data-label="Diffed uncommitted changes in ocp-gitops/deploy"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Diffed uncommitted changes in ocp-gitops/deploy · 22 lines, 1.1 KB</span><span class="act-time">0.6s</span></button>
+      <button class="act-row act-step" type="button" data-step="3" aria-expanded="false" data-label="Couldn't read ocp-gitops/secrets.yaml"><span class="act-tw">▸</span><span class="act-mark">✕</span><span class="act-name">Couldn't read ocp-gitops/secrets.yaml · 1 line, 40 B</span><span class="act-time">0.1s</span></button>
+    </div>
+  </div>
+  <div class="body"><p>Two commits are unpushed; the working tree only touches <code>deploy/</code>.</p></div>
+</article>
+</div></section></div><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant streaming" data-ts="1765373000000">
+  <span class="who">Model</span>
+  <div class="activity">
+    <button class="act-row act-head" type="button" aria-expanded="true"><span class="act-tw">▾</span><span class="act-mark act-spin"></span><span class="act-name">Running m365_read</span><span class="act-time">14.2s</span></button>
+    <div class="act-list">
+      <button class="act-row act-step" type="button" data-step="0" aria-expanded="false" data-label="Searched GitLab for &quot;readinessProbe&quot;"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Searched GitLab for "readinessProbe" · 12 lines, 1.4 KB</span><span class="act-time">1.2s</span></button>
+      <button class="act-row act-step" type="button" data-step="1" aria-expanded="false" data-label="Read GitLab deploy/base/deployment.yaml"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Read GitLab deploy/base/deployment.yaml · 64 lines, 2.0 KB</span><span class="act-time">0.8s</span></button>
+      <button class="act-row act-step" type="button" data-step="2" aria-expanded="true" data-label="Used list_pods on OpenShift MCP"><span class="act-tw">▾</span><span class="act-mark">✓</span><span class="act-name">Used list_pods on OpenShift MCP · 4 lines, 212 B</span><span class="act-time">2.4s</span></button>
+      <textarea class="act-box" readonly rows="1" spellcheck="false" style="height: 104px;">mcp__openshift__list_pods {"namespace":"platform-dev"}
+→ 4 lines, 212 B
+
+route-service-7f9c8d-x2k4p  Running  0 restarts
+route-service-7f9c8d-q8w1m  CrashLoopBackOff  7 restarts</textarea>
+      <button class="act-row act-step" type="button" data-step="3" aria-expanded="false" data-label="get_quota on Capacity API failed"><span class="act-tw">▸</span><span class="act-mark">✕</span><span class="act-name">get_quota on Capacity API failed · 1 line, 58 B</span><span class="act-time">0.9s</span></button>
+      <button class="act-row act-step" type="button" data-step="4" aria-expanded="false" data-label="Searched Microsoft 365 for &quot;route-service outage&quot;"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Searched Microsoft 365 for "route-service outage" · 18 lines, 3.2 KB</span><span class="act-time">3.0s</span></button>
+      <button class="act-row act-step" type="button" data-step="5" aria-expanded="false" data-label=""><span class="act-tw">▸</span><span class="act-mark act-spin"></span><span class="act-name">Running m365_read</span><span class="act-time">1.7s</span></button>
+    </div>
+  </div>
+  <div class="body"></div>
+</article>
+</div></section></div></section>
+<section class="frame"><h2>Patches and diffs</h2><p>A suggested patch with two files, a renamed file after Copy, and a plain diff.</p><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant" data-ts="1765372800000">
+  <span class="who" title="claude-sonnet-4-5">Model</span>
+  <div class="body">
+    <p>Here's the change to raise the memory limit and add a readiness probe:</p>
+    <div class="patch">
+      <div class="patch-head"><b>Patch</b><span class="patch-counts">3 files · <span class="patch-add">+14</span> <span class="patch-del">−3</span></span><span class="patch-space"></span><button class="patch-copy" type="button" title="Copies a git apply command for these 3 files. Paste it in your repo folder and press Enter."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copy for terminal</span></button></div>
+      <div class="patch-file">
+        <button class="patch-row" type="button" aria-expanded="true"><span class="patch-tw">▾</span><span class="patch-path">deploy/base/deployment.yaml</span><span class="patch-counts"><span class="patch-add">+6</span> <span class="patch-del">−2</span></span></button>
+        <pre class="patch-diff"><span class="hunk">@@ -18,8 +18,12 @@ spec:</span>
+<span>       containers:</span>
+<span>         - name: route-service</span>
+<span>           image: image-registry.openshift-image-registry.svc:5000/platform/route-service:1.8.2</span>
+<span class="del">-          resources:</span>
+<span class="del">-            limits: { memory: 256Mi }</span>
+<span class="add">+          resources:</span>
+<span class="add">+            limits: { memory: 512Mi }</span>
+<span class="add">+          readinessProbe:</span>
+<span class="add">+            httpGet: { path: /healthz, port: 8080 }</span>
+<span class="add">+            initialDelaySeconds: 5</span>
+<span class="add">+            periodSeconds: 10</span>
+<span>           ports:</span>
+</pre>
+      </div>
+      <div class="patch-file">
+        <button class="patch-row" type="button" aria-expanded="false"><span class="patch-tw">▸</span><span class="patch-path">deploy/overlays/prod/hpa.yaml<span class="patch-tag new">new</span></span><span class="patch-counts"><span class="patch-add">+8</span></span></button>
+        <pre class="patch-diff" hidden><span class="hunk">@@ -0,0 +1,8 @@</span>
+<span class="add">+apiVersion: autoscaling/v2</span>
+</pre>
+      </div>
+      <div class="patch-file">
+        <button class="patch-row" type="button" aria-expanded="false"><span class="patch-tw">▸</span><span class="patch-path">deploy/legacy/dc.yaml<span class="patch-tag deleted">deleted</span></span><span class="patch-counts"><span class="patch-del">−1</span></span></button>
+        <pre class="patch-diff" hidden><span class="hunk">@@ -1 +0,0 @@</span>
+<span class="del">-kind: DeploymentConfig</span>
+</pre>
+      </div>
+      <div class="patch-foot">Paste it in your repo folder and press Enter: git applies all of it or nothing, and lists what changed.</div>
+    </div>
+    <p>It doubles the memory limit and only routes traffic once <code>/healthz</code> answers.</p>
+  </div>
+</article>
+</div></section></div><div class="piece"><section class="chat themed theme-bevel"><div class="messages"><article class="msg assistant"><div class="body">
+<div class="patch">
+  <div class="patch-head"><b>Patch</b><span class="patch-counts">1 file · <span class="patch-add">+1</span> <span class="patch-del">−1</span></span><span class="patch-space"></span><button class="patch-copy" type="button" title="Copies a git apply command for this file. Paste it in your repo folder and press Enter."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copied</span></button></div>
+  <div class="patch-file">
+    <button class="patch-row" type="button" aria-expanded="true"><span class="patch-tw">▾</span><span class="patch-path">charts/route-service/values-prod.yaml<span class="patch-tag renamed">renamed</span></span><span class="patch-counts"><span class="patch-add">+1</span> <span class="patch-del">−1</span></span></button>
+    <pre class="patch-diff"><span class="hunk">@@ -3,3 +3,3 @@</span>
+<span> replicaCount: 3</span>
+<span class="del">-route: { host: routes.apps.ocp-dev.example.com }</span>
+<span class="add">+route: { host: routes.apps.ocp-prod.example.com }</span>
+</pre>
+  </div>
+  <div class="patch-foot">Paste it in your repo folder and press Enter: git applies all of it or nothing, and lists what changed.</div>
+</div>
+</div></article></div></section></div><div class="piece"><section class="chat themed theme-bevel"><div class="messages"><article class="msg assistant">
+<div class="body">
+  <div class="code">
+    <div class="code-head"><span class="code-lang">diff</span><button class="copy" type="button" data-action="copy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copy</span></button></div>
+    <pre><code class="language-diff">Change the limit like this:
+-  memory: 256Mi
++  memory: 512Mi</code></pre>
+  </div>
+  <div class="patch-note">Not a patch slop can apply: line 1 should start the patch with "diff --git a/… b/…", or with a "--- a/…" line and its "+++ b/…" line: "Change the limit like this:".</div>
+</div>
+</article></div></section></div></section>
+<section class="frame"><h2>Reply notes, Stats and errors</h2><p>Notes under a reply, the Stats card, and an error with Retry.</p><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant" data-ts="1765340902000">
+  <span class="who" title="gpt-4.1-mini">Model</span>
+  <div class="body">
+    <p>Here's the full NetworkPolicy set for the namespace, one per tier:</p>
+    <div class="code"><div class="code-head"><span class="code-lang">yaml</span><button class="copy" type="button" data-action="copy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copy</span></button></div><pre><code class="language-yaml hljs"><span class="hljs-attr">apiVersion:</span> <span class="hljs-string">networking.k8s.io/v1</span>
+<span class="hljs-attr">kind:</span> <span class="hljs-string">NetworkPolicy</span>
+<span class="hljs-attr">metadata:</span>
+  <span class="hljs-attr">name:</span> <span class="hljs-string">allow-from-router</span>
+<span class="hljs-attr">spec:</span>
+  <span class="hljs-attr">podSelector:</span>
+    <span class="hljs-attr">matchLabels:</span>
+      <span class="hljs-attr">tier:</span> <span class="hljs-string">fro</span></code></pre></div>
+  </div>
+  <div class="reply-note">Cut off: the model reached the most it can write in one reply. Say "continue" to get the rest.</div>
+  <div class="reply-actions">
+    <button class="reply-btn stats-btn" type="button" data-action="stats" aria-expanded="false">ⓘ Stats</button>
+    <button class="reply-btn copy-reply" type="button" title="Copy this reply, formatted for Teams, Outlook and Word"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+  </div>
+</article>
+<article class="msg assistant" data-ts="1765340912000">
+  <span class="who" title="azure/gpt-4o">Model</span>
+  <div class="body"><p>I can help with that. To bypass the</p></div>
+  <div class="reply-note">Blocked: the provider's content filter stopped this reply. Your message above and this reply are left out of the chat from now on, so you can carry on; Edit your message to try it again without the part that tripped the filter.</div>
+  <div class="reply-actions">
+    <button class="reply-btn copy-reply" type="button" title="Copy this reply, formatted for Teams, Outlook and Word"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+  </div>
+</article>
+<article class="msg assistant" data-ts="1765340922000">
+  <span class="who" title="llama-3.3-70b">Model</span>
+  <div class="body"></div>
+  <div class="reply-note">No answer: the model finished without writing anything.</div>
+  <div class="reply-actions">
+    <button class="reply-btn stats-btn" type="button" data-action="stats" aria-expanded="false">ⓘ Stats</button>
+  </div>
+</article>
+</div></section></div><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant" data-ts="1765341002000">
+  <span class="who" title="bedrock/claude-sonnet-4-5">Model</span>
+  <div class="body"><p>Both clusters are on 4.14.12; the staging one has two nodes still on the old MachineConfig. Run <code>oc get mcp</code> to watch them roll.</p></div>
+  <div class="stats-card">
+    <div class="stats-head"><span class="stats-end">Completed</span><span class="stats-model">bedrock/claude-sonnet-4-5</span></div>
+    <div class="stats-nums"><span>48,906<small>tokens</small></span><span>14.2 s<small>total</small></span><span>61<small>tok/s</small></span><span>$0.052</span></div>
+    <div class="stats-sec">
+      <div class="stats-label">Tokens<span>3 calls to the model</span></div>
+      <div class="stats-tokens"><span class="cached" style="flex-grow: 38912;"></span><span class="new" style="flex-grow: 9310;"></span><span class="written" style="flex-grow: 684;"></span></div>
+      <div class="stats-legend"><span class="cached">Sent, cached <b>38,912</b></span><span class="new">Sent, new <b>9,310</b></span><span class="written">Written <b>684</b></span></div>
+    </div>
+    <div class="stats-sec">
+      <div class="stats-label">Context<span>17,402 of 200,000 · 9%</span></div>
+      <div class="stats-ctx"><span style="width: 8.701%;"></span></div>
+    </div>
+    <div class="stats-foot">Its last call isn't counted: it was stopped or failed before the token report came, so this reply cost at least this.</div>
+  </div>
+  <div class="reply-actions">
+    <button class="reply-btn stats-btn" type="button" data-action="stats" aria-expanded="true">ⓘ Stats</button>
+    <button class="reply-btn copy-reply" type="button" title="Copy this reply, formatted for Teams, Outlook and Word"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+  </div>
+</article>
+<article class="msg assistant" data-ts="1765341012000">
+  <span class="who" title="azure/gpt-4.1">Model</span>
+  <div class="body"><p>Draining the node first is safer:</p></div>
+  <div class="stats-card">
+    <div class="stats-head"><span class="stats-end odd">Stopped by you</span><span class="stats-model">azure/gpt-4.1</span></div>
+    <div class="stats-nums"><span>3.8 s<small>total</small></span></div>
+    <div class="stats-foot">Token counts arrive at the end of a reply, so a stopped one has none.</div>
+  </div>
+  <div class="reply-actions">
+    <button class="reply-btn stats-btn" type="button" data-action="stats" aria-expanded="true">ⓘ Stats</button>
+    <button class="reply-btn copy-reply" type="button" title="Copy this reply, formatted for Teams, Outlook and Word"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+  </div>
+</article>
+<article class="msg assistant" data-ts="1765341022000">
+  <span class="who" title="gpt-4.1-mini">Model</span>
+  <div class="body"><p>…and the last of the 40 RoleBindings is</p></div>
+  <div class="reply-note">Cut off: the model reached the most it can write in one reply. Say "continue" to get the rest.</div>
+  <div class="stats-card">
+    <div class="stats-head"><span class="stats-end bad">Cut off: hit the length limit</span><span class="stats-model">gpt-4.1-mini</span></div>
+    <div class="stats-nums"><span>35,214<small>tokens</small></span><span>1 m 52 s<small>total</small></span><span>297<small>tok/s</small></span><span>Price unknown</span></div>
+    <div class="stats-sec">
+      <div class="stats-label">Tokens<span>1 call to the model</span></div>
+      <div class="stats-tokens"><span class="new" style="flex-grow: 2446;"></span><span class="written" style="flex-grow: 32768;"></span></div>
+      <div class="stats-legend"><span class="new">Sent, new <b>2,446</b></span><span class="written">Written <b>32,768</b></span></div>
+    </div>
+    <div class="stats-sec">
+      <div class="stats-label">Context<span>35,214 · limit unknown</span></div>
+    </div>
+  </div>
+  <div class="reply-actions">
+    <button class="reply-btn stats-btn" type="button" data-action="stats" aria-expanded="true">ⓘ Stats</button>
+    <button class="reply-btn copy-reply" type="button" title="Copy this reply, formatted for Teams, Outlook and Word"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+  </div>
+</article>
+</div></section></div><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg assistant" data-ts="1765341102000">
+  <span class="who" title="claude-sonnet-4-5">Model</span>
+  <div class="activity has-flow">
+    <button class="act-row act-head" type="button" aria-expanded="false"><span class="act-tw">▸</span><span class="act-mark act-spin" hidden></span><span class="act-name">1 step</span><span class="act-time">6.1s</span></button>
+    <div class="act-list" hidden>
+      <button class="act-row act-step" type="button" data-step="0" aria-expanded="false" data-label="Read ops-manifests/apps/api/deployment.yaml"><span class="act-tw">▸</span><span class="act-mark">✓</span><span class="act-name">Read ops-manifests/apps/api/deployment.yaml · 58 lines, 1.6 KB</span><span class="act-time">31 ms</span></button>
+    </div>
+    <div class="act-flow" hidden>
+      <div class="flow-tree">
+        <svg class="flow-wires" aria-hidden="true"></svg>
+        <div class="flow-box" data-flow-box="you"><span class="flow-badge"></span><span class="flow-kind">You</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-box" data-flow-box="model"><span class="flow-badge"></span><span class="flow-kind">Model</span><span class="flow-name"></span><span class="flow-meta"></span><span class="flow-marks"></span></div>
+        <div class="flow-kids"></div>
+      </div>
+    </div>
+  </div>
+  <div class="body"></div>
+  <div class="stats-card">
+    <div class="stats-head"><span class="stats-end bad">Failed: see the error below</span><span class="stats-model">claude-sonnet-4-5</span></div>
+    <div class="stats-nums"><span>9,882<small>tokens</small></span><span>6.1 s<small>total</small></span><span>$0.031</span></div>
+    <div class="stats-sec">
+      <div class="stats-label">Tokens<span>1 call to the model</span></div>
+      <div class="stats-tokens"><span class="new" style="flex-grow: 9640;"></span><span class="written" style="flex-grow: 242;"></span></div>
+      <div class="stats-legend"><span class="new">Sent, new <b>9,640</b></span><span class="written">Written <b>242</b></span></div>
+    </div>
+    <div class="stats-sec">
+      <div class="stats-label">Context<span>9,882 of 200,000 · 5%</span></div>
+      <div class="stats-ctx"><span style="width: 4.941%;"></span></div>
+    </div>
+  </div>
+  <div class="reply-actions">
+    <button class="reply-btn stats-btn" type="button" data-action="stats" aria-expanded="true">ⓘ Stats</button>
+  </div>
+</article>
+<article class="msg error" data-ts="1765341103000">
+  <span class="who">Error</span>
+  <div class="body"><p class="plain">HTTP 429: litellm.RateLimitError: AnthropicException - Rate limit exceeded for bedrock/claude-sonnet-4-5. Try again in 20 seconds.</p></div>
+  <button class="btn retry" data-action="retry">Retry</button>
+</article>
+</div></section></div></section>
+<section class="frame"><h2>Editing a message</h2><p>The Edit button under your message, then the edit box.</p><div class="piece"><section class="chat themed theme-bevel"><div class="messages">
+<article class="msg user" data-ts="1765340701000">
+  <span class="who">You</span>
+  <div class="files"><img class="file-thumb" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='180'%3E%3Crect width='280' height='180' fill='%23223'/%3E%3Ctext x='20' y='95' fill='%23ccd' font-family='monospace' font-size='14'%3EArgo CD: OutOfSync%3C/text%3E%3C/svg%3E" alt="argocd-outofsync.png"><span class="file-chip">route.yaml</span></div>
+  <div class="body"><p class="plain">Argo CD shows api as OutOfSync after every sync. Here's the screenshot and the route.</p></div>
+  <div class="edit-row"><button class="reply-btn edit-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>Edit</button></div>
+</article>
+<article class="msg user editing" data-ts="1765340801000">
+  <span class="who">You</span>
+  <div class="editor">
+    <textarea class="edit-box" aria-label="Edit your message" style="height: 86px;">Argo CD shows api as OutOfSync after every sync. Is it the route's host field being defaulted by the router?</textarea>
+    <div class="edit-buttons"><button class="btn" type="button">Cancel</button><button class="btn primary" type="button">Save</button></div>
+  </div>
+  <div class="edit-row"><button class="reply-btn edit-btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>Edit</button></div>
+</article>
+</div></section></div></section>
+<section class="frame"><h2>Chips and the + menu</h2><p>Every chip in the tray, the git folder chip states, the paste chip, the + menu with its switches, and the drop overlay.</p><div class="piece"><section class="chat themed theme-bevel">
+<div class="tray">
+  <span class="tray-chip gitlab" title="GitLab project platform/route-service on main (read-only)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21l-9-7 3-10 3 7h6l3-7 3 10z"/></svg><span class="tray-name">platform/route-service</span><span class="git-sep">·</span><button class="gitlab-branch" type="button" aria-label="Branch main, pick another"><span class="git-branch">main</span><span class="gitlab-caret">▾</span></button><button class="tray-remove" type="button" aria-label="Disconnect GitLab project platform/route-service">×</button></span>
+  <span class="tray-chip m365" title="Microsoft 365 (read-only): the model can search and read your mail, Teams messages and files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v8H3zM3 5l6 4.5L15 5M13 15h8v5h-3l-2 2v-2h-3z"/></svg><span class="tray-name">Microsoft 365</span><button class="tray-remove" type="button" aria-label="Turn off Microsoft 365 for this chat">×</button></span>
+  <span class="tray-chip mcp" title="MCP server https://mcp.apps.ocp-dev.example.com/mcp: 6 read-only tools"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="1.47" d="M3.7 11.13L11.99 2.84C13.13 1.7 14.99 1.7 16.13 2.84V2.84C17.27 3.98 17.27 5.84 16.13 6.98L9.87 13.24M9.96 13.16L16.13 6.98C17.27 5.84 19.13 5.84 20.27 6.98L20.32 7.03C21.46 8.17 21.46 10.03 20.32 11.17L12.82 18.67C12.44 19.05 12.44 19.67 12.82 20.05L14.36 21.59M14.06 4.91L7.93 11.04C6.78 12.19 6.78 14.04 7.93 15.19V15.19C9.07 16.33 10.93 16.33 12.07 15.19L18.2 9.06"/></svg><span class="tray-name">OpenShift MCP</span><button class="tray-remove" type="button" aria-label="Turn off OpenShift MCP">×</button></span>
+  <span class="tray-chip mcp" title="OpenAPI spec https://capacity.example.com/swagger/v1/swagger.json: 3 read-only tools"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H7a2 2 0 0 0-2 2v3.5a2.5 2.5 0 0 1-2.5 2.5 2.5 2.5 0 0 1 2.5 2.5V18a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v3.5a2.5 2.5 0 0 0 2.5 2.5 2.5 2.5 0 0 0-2.5 2.5V18a2 2 0 0 1-2 2h-1"/><path stroke-width="2.2" d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg><span class="tray-name">Capacity API</span><button class="tray-remove" type="button" aria-label="Turn off Capacity API">×</button></span>
+</div>
+</section></div><div class="piece"><section class="chat themed theme-bevel">
+<div id="tray" class="tray">
+  <span class="tray-chip folder git" title="Connected folder (read-only)
+Git branch main: 2 to push, 1 to pull (as of your last fetch)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-6 4-11.2 8.2"/></svg><span class="tray-name">ocp-gitops</span><span class="git-sep">·</span><span class="git-branch">main</span><span class="git-sync">⇡2⇣1</span><button class="tray-remove" type="button" aria-label="Disconnect folder ocp-gitops">×</button></span>
+</div>
+</section></div><div class="piece"><section class="chat themed theme-bevel">
+<div class="tray">
+  <span class="tray-chip folder git" title="Connected folder (read-only)
+Git branch feature/hpa"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-6 4-11.2 8.2"/></svg><span class="tray-name">route-service</span><span class="git-sep">·</span><span class="git-branch">feature/hpa</span><button class="tray-remove" type="button" aria-label="Disconnect folder route-service">×</button></span>
+  <span class="tray-chip folder git" title="Connected folder (read-only)
+Git: slop can't read this repository: it uses SHA-256 ids, which slop can't read"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-6 4-11.2 8.2"/></svg><span class="tray-name">infra-sha256</span><span class="git-sep">·</span><span class="git-branch">can't read</span><button class="tray-remove" type="button" aria-label="Disconnect folder infra-sha256">×</button></span>
+  <span class="tray-chip folder" title="Connected folder (read-only)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="tray-name">runbooks</span><button class="tray-remove" type="button" aria-label="Disconnect folder runbooks">×</button></span>
+</div>
+</section></div><div class="piece"><section class="chat themed theme-bevel">
+<div class="tray">
+  <span class="tray-chip paste" title="Pasted text, 4,812 lines. Kept in this tab only; the model searches and reads it as needed."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span class="tray-name">4.8k lines</span><button class="tray-remove" type="button" aria-label="Remove pasted text (4.8k lines)">×</button></span>
+</div>
+</section></div><div class="piece"><section class="chat themed theme-bevel">
+<button type="button" class="icon-btn attach" aria-label="Attach files and more" aria-haspopup="menu" aria-expanded="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<div id="attach-menu" class="attach-menu" role="menu" style="left: 284px; bottom: 82px;">
+  <button type="button" role="menuitem" data-action="files"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>Attach files</button>
+  <button type="button" role="menuitem" data-action="folder"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Connect folder (read-only)</button>
+  <button type="button" role="menuitem" data-action="gitlab"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21l-9-7 3-10 3 7h6l3-7 3 10z"/></svg>Connect GitLab project…</button>
+  <button type="button" role="menuitemcheckbox" aria-checked="true" data-action="m365"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v8H3zM3 5l6 4.5L15 5M13 15h8v5h-3l-2 2v-2h-3z"/></svg><span class="mark">Microsoft 365</span></button>
+  <div id="mcp-menu" class="mcp-menu" role="none">
+    <button type="button" role="menuitemcheckbox" aria-checked="true" data-action="mcp" data-server="mcp1" title="MCP server https://mcp.ops.example.com/mcp: 7 read-only tools"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="1.47" d="M3.7 11.13L11.99 2.84C13.13 1.7 14.99 1.7 16.13 2.84V2.84C17.27 3.98 17.27 5.84 16.13 6.98L9.87 13.24M9.96 13.16L16.13 6.98C17.27 5.84 19.13 5.84 20.27 6.98L20.32 7.03C21.46 8.17 21.46 10.03 20.32 11.17L12.82 18.67C12.44 19.05 12.44 19.67 12.82 20.05L14.36 21.59M14.06 4.91L7.93 11.04C6.78 12.19 6.78 14.04 7.93 15.19V15.19C9.07 16.33 10.93 16.33 12.07 15.19L18.2 9.06"/></svg><span class="mark">OpenShift (staging)</span></button>
+    <button type="button" role="menuitemcheckbox" aria-checked="false" data-action="mcp" data-server="mcp2" title="MCP server https://thanos-mcp.ops.example.com/mcp: 3 read-only tools"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="1.47" d="M3.7 11.13L11.99 2.84C13.13 1.7 14.99 1.7 16.13 2.84V2.84C17.27 3.98 17.27 5.84 16.13 6.98L9.87 13.24M9.96 13.16L16.13 6.98C17.27 5.84 19.13 5.84 20.27 6.98L20.32 7.03C21.46 8.17 21.46 10.03 20.32 11.17L12.82 18.67C12.44 19.05 12.44 19.67 12.82 20.05L14.36 21.59M14.06 4.91L7.93 11.04C6.78 12.19 6.78 14.04 7.93 15.19V15.19C9.07 16.33 10.93 16.33 12.07 15.19L18.2 9.06"/></svg><span class="mark">Thanos</span></button>
+    <button type="button" role="menuitemcheckbox" aria-checked="false" data-action="mcp" data-server="mcp3" title="API https://argocd.ops.example.com/swagger.json: 12 read-only tools"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H7a2 2 0 0 0-2 2v3.5a2.5 2.5 0 0 1-2.5 2.5 2.5 2.5 0 0 1 2.5 2.5V18a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v3.5a2.5 2.5 0 0 0 2.5 2.5 2.5 2.5 0 0 0-2.5 2.5V18a2 2 0 0 1-2 2h-1"/><path stroke-width="2.2" d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg><span class="mark">Argo CD API</span></button>
+  </div>
+</div>
+</section></div><div class="piece"><section class="chat themed theme-bevel"><div class="messages"><div class="empty">Start a conversation.</div></div>
+<div id="drop" class="drop">Drop images or text files to attach</div>
+</section></div></section>
+<section class="frame"><h2>Model picker</h2><p>Open with the Recent group and the chosen model, then filtered and with no matches.</p><div class="piece"><section class="chat themed theme-bevel">
+<div class="picker" id="model-picker">
+  <button class="model" type="button" aria-haspopup="listbox" aria-expanded="true" aria-label="Model">claude-sonnet-4-5</button>
+  <div class="picker-pop" style="top: 52px; right: 12px;">
+    <input class="picker-search" type="search" autocomplete="off" placeholder="Search model…" role="combobox" aria-controls="picker-1-list" aria-expanded="true" aria-activedescendant="picker-1-opt-0">
+    <ul class="picker-list" id="picker-1-list" role="listbox" style="max-height: 320px;">
+      <li class="picker-group">Recent</li>
+      <li class="picker-option active" id="picker-1-opt-0" role="option" aria-selected="true" data-index="0"><span class="mark">claude-sonnet-4-5</span></li>
+      <li class="picker-option" id="picker-1-opt-1" role="option" aria-selected="false" data-index="1"><span class="mark">gpt-4.1</span></li>
+      <li class="picker-group">All</li>
+      <li class="picker-option" id="picker-1-opt-2" role="option" aria-selected="false" data-index="2"><span class="mark">azure-gpt-4o</span></li>
+      <li class="picker-option" id="picker-1-opt-3" role="option" aria-selected="false" data-index="3"><span class="mark">bedrock-claude-haiku-4-5</span></li>
+      <li class="picker-option" id="picker-1-opt-4" role="option" aria-selected="true" data-index="4"><span class="mark">claude-sonnet-4-5</span></li>
+      <li class="picker-option" id="picker-1-opt-5" role="option" aria-selected="false" data-index="5"><span class="mark">gpt-4.1</span></li>
+      <li class="picker-option" id="picker-1-opt-6" role="option" aria-selected="false" data-index="6"><span class="mark">llama-3.3-70b-instruct</span></li>
+    </ul>
+  </div>
+</div>
+</section></div><div class="piece"><section class="chat themed theme-bevel">
+<div class="picker">
+  <button class="model" type="button" aria-haspopup="listbox" aria-expanded="true" aria-label="Model">claude-sonnet-4-5</button>
+  <div class="picker-pop" style="top: 52px; right: 12px;">
+    <input class="picker-search" type="search" autocomplete="off" placeholder="Search model…" role="combobox" aria-controls="picker-1-list" aria-expanded="true" aria-activedescendant="picker-1-opt-1" value="claude">
+    <ul class="picker-list" id="picker-1-list" role="listbox" style="max-height: 320px;">
+      <li class="picker-option" id="picker-1-opt-0" role="option" aria-selected="false" data-index="0"><span class="mark">bedrock-claude-haiku-4-5</span></li>
+      <li class="picker-option active" id="picker-1-opt-1" role="option" aria-selected="false" data-index="1"><span class="mark">bedrock-claude-opus-4-1</span></li>
+      <li class="picker-option" id="picker-1-opt-2" role="option" aria-selected="true" data-index="2"><span class="mark">claude-sonnet-4-5</span></li>
+    </ul>
+  </div>
+</div>
+<div class="picker">
+  <button class="model" type="button" aria-haspopup="listbox" aria-expanded="true" aria-label="Model">claude-sonnet-4-5</button>
+  <div class="picker-pop" style="top: 52px; right: 12px;">
+    <input class="picker-search" type="search" autocomplete="off" placeholder="Search model…" role="combobox" aria-controls="picker-1-list" aria-expanded="true" value="mistral">
+    <ul class="picker-list" id="picker-1-list" role="listbox" style="max-height: 320px;"><li class="picker-empty">No matches</li></ul>
+  </div>
+</div>
+<div class="picker"><button class="model" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Model" disabled>Nothing to pick</button><div class="picker-pop" hidden></div></div>
+</section></div></section>
+<section class="frame"><h2>Usage popup</h2><p>The full popup, then the budget bar at 75% and 90%, an unknown window, and tiny or over 100%.</p><div class="piece"><section class="chat themed theme-bevel">
+<header class="chat-header">
+  <button id="menu-btn" class="icon-btn menu-btn" aria-label="Show chats"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <h1 class="chat-title">Route-service CrashLoopBackOff</h1>
+  <div id="meter-row" class="meter-row">
+    <div class="meter-anchor">
+      <div id="meter-pop" class="meter-pop" role="dialog" aria-label="Usage for this chat">
+        <div class="meter-line"><span>Context window</span><span class="meter-detail">26.4k / 200k <b>13%</b></span></div>
+        <div class="meter-bar " style="--p: 13%;"></div>
+        <div class="meter-line"><span>Chat cost</span><span class="meter-detail"><b>$0.042+</b></span></div>
+        <div class="meter-cap">1 call not counted: stopped or failed before the token report came, so the cost is at least this.</div>
+        <div class="meter-line"><span>Key budget</span><span class="meter-detail">resets Jan 1 <b>42%</b></span></div>
+        <div class="meter-bar " style="--p: 42%;"></div>
+        <div class="meter-cap">$21.04 of $50.00 spent</div>
+      </div>
+      <button type="button" id="meter-btn" class="meter" aria-expanded="true" aria-controls="meter-pop" aria-label="Usage for this chat"><span class="meter-ring" style="--p: 13%;"></span><span class="meter-label">13% · $0.04+</span></button>
+    </div>
+  </div>
+  <div class="picker" id="model-picker"><button class="model" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Model">claude-sonnet-4-5</button><div class="picker-pop" hidden></div></div>
+</header>
+</section></div><div class="piece"><section class="chat themed theme-bevel">
+<div class="meter-pop" role="dialog" aria-label="Usage for this chat">
+  <div class="meter-line"><span>Context window</span><span class="meter-detail">118k / 128k <b>92%</b></span></div>
+  <div class="meter-bar " style="--p: 92%;"></div>
+  <div class="meter-line"><span>Chat cost</span><span class="meter-detail"><b>$1.284</b></span></div>
+  <div class="meter-line"><span>Key budget</span><span class="meter-detail">resets Dec 15 <b>81%</b></span></div>
+  <div class="meter-bar warn" style="--p: 81%;"></div>
+  <div class="meter-cap">$40.50 of $50.00 spent</div>
+</div>
+<div class="meter-pop" role="dialog" aria-label="Usage for this chat">
+  <div class="meter-line"><span>Context window</span><span class="meter-detail">140k / 128k <b>&gt;100%</b></span></div>
+  <div class="meter-bar " style="--p: 100%;"></div>
+  <div class="meter-line"><span>Chat cost</span><span class="meter-detail"><b>—</b></span></div>
+  <div class="meter-line"><span>Key budget</span><span class="meter-detail"><b>97%</b></span></div>
+  <div class="meter-bar bad" style="--p: 97%;"></div>
+  <div class="meter-cap">$48.61 of $50.00 spent</div>
+</div>
+<div class="meter-pop" role="dialog" aria-label="Usage for this chat">
+  <div class="meter-line"><span>Context window</span><span class="meter-detail">1,184 tokens</span></div>
+  <div class="meter-line"><span>Chat cost</span><span class="meter-detail"><b>Free</b></span></div>
+</div>
+<button type="button" class="meter" aria-expanded="false" aria-controls="meter-pop" aria-label="Usage for this chat"><span class="meter-ring" style="--p: 0%;" hidden></span><span class="meter-label">1.2k tokens · Free</span></button>
+<button type="button" class="meter" aria-expanded="false" aria-controls="meter-pop" aria-label="Usage for this chat"><span class="meter-ring" style="--p: 0%;"></span><span class="meter-label">&lt;1% · &lt;$0.01</span></button>
+</section></div></section>
+<section class="frame"><h2>Sidebar</h2><p>Open with the chat you're in, then no chats and no matches, then the narrow rail.</p><div class="piece">
+<div class="app" id="app">
+  <aside class="sidebar themed theme-bevel" aria-label="Chats">
+    <div class="sidebar-top">
+      <button id="collapse-btn" class="icon-btn collapse-btn" aria-label="Collapse sidebar" aria-expanded="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+      <button id="new-chat" class="btn primary" aria-label="New chat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="label">New chat</span></button>
+    </div>
+    <input id="search" class="search" type="search" placeholder="Search chats" aria-label="Search chats">
+    <ul id="chat-list" class="chat-list">
+      <li class="active" data-id="c1"><button class="chat-open" data-action="open" title="Route-service CrashLoopBackOff">Route-service CrashLoopBackOff</button><button class="chat-delete" data-action="delete" aria-label="Delete &quot;Route-service CrashLoopBackOff&quot;">×</button></li>
+      <li data-id="c2"><button class="chat-open" data-action="open" title="Argo CD sync waves for the MES app">Argo CD sync waves for the MES app</button><button class="chat-delete" data-action="delete" aria-label="Delete &quot;Argo CD sync waves for the MES app&quot;">×</button></li>
+      <li data-id="c3"><button class="chat-open" data-action="open" title="Namespace quota vs LimitRange">Namespace quota vs LimitRange</button><button class="chat-delete" data-action="delete" aria-label="Delete &quot;Namespace quota vs LimitRange&quot;">×</button></li>
+      <li data-id="c4"><button class="chat-open" data-action="open" title="">Untitled</button><button class="chat-delete" data-action="delete" aria-label="Delete &quot;&quot;">×</button></li>
+    </ul>
+    <button id="settings-btn" class="btn settings-btn" aria-label="Settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="label">Settings</span></button>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <section class="chat themed theme-bevel" id="chat"><!-- see part A --></section>
+</div>
+</div><div class="piece"><aside class="sidebar themed theme-bevel">
+<ul class="chat-list"><li class="chat-empty">No chats yet</li></ul>
+<input class="search" type="search" placeholder="Search chats" aria-label="Search chats" value="terraform">
+<ul class="chat-list"><li class="chat-empty">No matches</li></ul>
+</aside></div><div class="piece">
+<div class="app collapsed">
+  <aside class="sidebar themed theme-bevel" aria-label="Chats">
+    <div class="sidebar-top">
+      <button id="collapse-btn" class="icon-btn collapse-btn" aria-label="Expand sidebar" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+      <button id="new-chat" class="btn primary" aria-label="New chat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="label">New chat</span></button>
+    </div>
+    <input id="search" class="search" type="search" placeholder="Search chats" aria-label="Search chats">
+    <ul id="chat-list" class="chat-list"><li class="active" data-id="c1"><button class="chat-open" data-action="open" title="Route-service CrashLoopBackOff">Route-service CrashLoopBackOff</button><button class="chat-delete" data-action="delete" aria-label="Delete &quot;Route-service CrashLoopBackOff&quot;">×</button></li></ul>
+    <button id="settings-btn" class="btn settings-btn" aria-label="Settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="label">Settings</span></button>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <section class="chat themed theme-bevel" id="chat"></section>
+</div>
+</div></section>
+<section class="frame"><h2>Settings</h2><p>The whole dialog, the top when something fails, the theme picker, sign-in in each state, and the Default note.</p><div class="piece">
+<dialog id="settings" class="settings themed theme-bevel" open>
+  <button id="close-settings" class="icon-btn settings-close" aria-label="Close settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <h2>Settings</h2>
+  <h3 class="settings-sec">Connection</h3>
+  <div id="signin" class="signin"><span class="signin-who">Signed in as rebel@example.com</span><button class="btn" type="button">Sign out</button><span class="signin-hint">The API key below is in use. Clear it to use your sign-in.</span></div>
+  <p id="settings-status" class="settings-status ok" role="status">Connected with your API key (14 models).</p>
+  <details id="own-server" class="settings-fold" open>
+    <summary>Use my own server or key <small>optional</small></summary>
+    <label>LiteLLM URL
+      <input id="set-base-url" type="url" placeholder="https://litellm.example.com" autocomplete="off" spellcheck="false" value="https://litellm.apps.ocp-dev.example.com"><span class="default-note" title="Default: https://litellm.apps.ocp-dev.example.com">Default</span>
+    </label>
+    <form id="key-form" class="key-form">
+      <input type="text" name="username" autocomplete="username" value="LiteLLM API key" hidden>
+      <label>API key
+        <input id="set-api-key" type="password" placeholder="sk-..." autocomplete="current-password" spellcheck="false" value="sk-xxxxxxxxxxxx">
+      </label>
+    </form>
+  </details>
+  <h3 class="settings-sec">Chat</h3>
+  <label>System prompt (optional)
+    <textarea id="set-system" rows="3">You are a platform engineer's assistant for OpenShift. Prefer oc over kubectl.</textarea><span class="default-note changed" title="Default: empty"><button class="default-reset" type="button">Reset to default</button></span>
+  </label>
+  <div class="field">Theme <div class="picker block" id="theme-picker"><button class="model" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Theme">Linen</button><div class="picker-pop" hidden><input class="picker-search" type="search" autocomplete="off" placeholder="Search theme…" role="combobox" aria-controls="picker-2-list" aria-expanded="true"><ul class="picker-list" id="picker-2-list" role="listbox"></ul></div></div><span class="default-note" hidden></span></div>
+  <label class="check"><input type="checkbox" id="set-stats" checked> Show detailed stats <span>Adds a Stats button to each reply.</span></label>
+  <h3 class="settings-sec">Connectors</h3>
+  <details class="settings-fold" open><summary>GitLab <small>optional</small></summary>
+    <div id="gitlab-settings" class="gitlab-settings"><label>GitLab address<input id="gitlab-url" type="url" placeholder="https://gitlab.example.com" value="https://gitlab.example.com" spellcheck="false" autocomplete="off" disabled><span class="gitlab-found"></span></label><div class="gitlab-row"><div class="gitlab-who"><span>Connected as rebelzombie19</span><small>openid read_api</small></div><button class="btn" type="button">Disconnect</button></div></div></details>
+  <details class="settings-fold"><summary>Microsoft 365 <small>optional</small></summary>
+    <div id="m365-settings" class="m365-settings"><!-- see m365 blocks --></div></details>
+  <details class="settings-fold"><summary>MCP servers <small>optional</small></summary>
+    <div id="mcp-settings" class="mcp-settings"><!-- see mcp blocks --></div></details>
+  <h3 class="settings-sec">Your data</h3>
+  <div class="row">
+    <button id="export-btn" class="btn">Export chats</button>
+    <button id="import-btn" class="btn">Import chats</button>
+    <input type="file" id="import-file" accept=".json,application/json" hidden>
+  </div>
+  <div class="row">
+    <button id="delete-all" class="btn danger">Delete all local data</button>
+  </div>
+  <p class="hint">Your key and chats are stored only in this browser. Requests go only to the base URL above.</p>
+</dialog>
+</div><div class="piece">
+<dialog class="settings themed theme-bevel" open>
+  <button class="icon-btn settings-close" aria-label="Close settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <h2>Settings</h2>
+  <h3 class="settings-sec">Connection</h3>
+  <div id="signin" class="signin" hidden></div>
+  <p id="settings-status" class="settings-status bad" role="status">LiteLLM answered HTTP 401: invalid API key.</p>
+  <details id="own-server" class="settings-fold plain" open>
+    <summary>Use my own server or key <small>optional</small></summary>
+    <label>LiteLLM URL
+      <input id="set-base-url" type="url" placeholder="https://litellm.example.com" autocomplete="off" spellcheck="false" value="https://litellm.apps.ocp-dev.example.com"><span class="default-note" hidden></span>
+    </label>
+    <form id="key-form" class="key-form"><input type="text" name="username" autocomplete="username" value="LiteLLM API key" hidden><label>API key <input id="set-api-key" type="password" placeholder="sk-..." autocomplete="current-password" spellcheck="false" value="sk-bad"></label></form>
+  </details>
+  <!-- … Chat, Connectors, Your data as in the block above … -->
+</dialog>
+<dialog class="settings themed theme-bevel" open>
+  <h3 class="settings-sec">Connection</h3>
+  <div id="signin" class="signin"><button class="btn primary" type="button">Sign in</button></div>
+  <p id="settings-status" class="settings-status " role="status"></p>
+  <details id="own-server" class="settings-fold">
+    <summary>Use my own server or key <small>optional</small></summary>
+  </details>
+</dialog>
+</div><div class="piece"><dialog class="settings themed theme-bevel" open>
+<div class="field">Theme <div class="picker block" id="theme-picker">
+  <button class="model" type="button" aria-haspopup="listbox" aria-expanded="true" aria-label="Theme">Linen</button>
+  <div class="picker-pop" style="top: 412px; left: 540px; width: 414px;">
+    <input class="picker-search" type="search" autocomplete="off" placeholder="Search theme…" role="combobox" aria-controls="picker-2-list" aria-expanded="true" aria-activedescendant="picker-2-opt-1">
+    <ul class="picker-list" id="picker-2-list" role="listbox" style="max-height: 280px;">
+      <li class="picker-option" id="picker-2-opt-0" role="option" aria-selected="false" data-index="0"><span class="mark">Default</span></li>
+      <li class="picker-option active" id="picker-2-opt-1" role="option" aria-selected="true" data-index="1"><span class="mark">Linen</span></li>
+      <li class="picker-option" id="picker-2-opt-2" role="option" aria-selected="false" data-index="2"><span class="mark">Bauhaus</span></li>
+    </ul>
+  </div>
+</div><span class="default-note changed" title="Default: bauhaus"><button class="default-reset" type="button">Reset to default</button></span></div>
+</dialog></div><div class="piece"><dialog class="settings themed theme-bevel" open>
+<div id="signin" class="signin"><button class="btn primary" type="button">Sign in</button></div>
+<div class="signin"><button class="btn primary" type="button">Sign in</button><span class="signin-error">The sign-in window was closed before it finished.</span></div>
+<div class="signin"><span class="signin-who">Signed in as rebel@example.com</span><button class="btn" type="button">Sign out</button></div>
+<div class="signin"><span class="signin-who">Signed in as rebel@example.com</span><button class="btn" type="button">Sign out</button><span class="signin-hint">The API key below is in use. Clear it to use your sign-in.</span></div>
+<div class="signin"><button class="btn primary" type="button">Sign in</button><span class="signin-hint">The API key below is in use. Clear it to use your sign-in.</span></div>
+</dialog></div><div class="piece"><dialog class="settings themed theme-bevel" open>
+<label>LiteLLM URL <input type="url" value="https://litellm.apps.ocp-dev.example.com"><span class="default-note" title="Default: https://litellm.apps.ocp-dev.example.com">Default</span></label>
+<label>LiteLLM URL <input type="url" value="https://litellm.example.org"><span class="default-note changed" title="Default: https://litellm.apps.ocp-dev.example.com"><button class="default-reset" type="button">Reset to default</button></span></label>
+<label>LiteLLM URL <input type="url" value=""><span class="default-note" hidden></span></label>
+</dialog></div></section>
+<section class="frame"><h2>Connector settings</h2><p>GitLab, Microsoft 365, and MCP with OpenAPI. Flat, per pick 2.</p><div class="piece"><dialog class="settings themed theme-bevel" open><details class="settings-fold" open><summary>GitLab <small>optional</small></summary>
+<div id="gitlab-settings" class="gitlab-settings">
+  <label>GitLab address<input id="gitlab-url" type="url" placeholder="https://gitlab.example.com" value="https://gitlab.example.com" spellcheck="false" autocomplete="off"><span class="gitlab-found ok">GitLab found</span><span class="default-note" hidden></span></label>
+  <div>
+    <ol class="gitlab-steps">
+      <li><div>Open your GitLab's applications page<a class="btn primary" href="https://gitlab.example.com/-/user_settings/applications" target="_blank" rel="noopener">Open GitLab applications</a></div></li>
+      <li><div>Add a new application with these values<div class="gitlab-values"><span class="k">Name</span><span class="v">slop</span><button class="btn gitlab-copy" type="button">Copy</button><span class="k">Redirect URI</span><span class="v">https://slop.apps.ocp-dev.example.com/</span><button class="btn gitlab-copy" type="button">Copied</button></div><span>Tick only these, and untick Confidential:</span><div class="gitlab-ticks"><span class="tick">openid</span><span class="tick">read_api</span><span class="tick no">Confidential</span></div></div></li>
+      <li><div>Save, then copy the Application ID it shows into the box below.</div></li>
+    </ol>
+  </div>
+  <label>Your app's Application ID<input id="gitlab-client-id" placeholder="paste it here after step 3" value="" spellcheck="false" autocomplete="off"><span class="default-note" hidden></span></label>
+  <div class="gitlab-row"><button class="btn primary" type="button" disabled>Connect GitLab</button><span class="gitlab-note"></span></div>
+</div>
+</details></dialog></div><div class="piece"><dialog class="settings themed theme-bevel" open><details class="settings-fold" open><summary>GitLab <small>optional</small></summary>
+<div class="gitlab-settings">
+  <label>GitLab address<input id="gitlab-url" type="url" placeholder="https://gitlab.example.com" value="https://git.example.com" spellcheck="false" autocomplete="off"><span class="gitlab-found bad">No GitLab sign-in at this address</span><span class="default-note" title="Default: https://gitlab.example.com"><button class="default-reset" type="button">Reset to default</button></span></label>
+  <div></div>
+  <label hidden>Your app's Application ID<input id="gitlab-client-id" placeholder="paste it here after step 3" value="" spellcheck="false" autocomplete="off"><span class="default-note" hidden></span></label>
+  <div class="gitlab-row" hidden><button class="btn primary" type="button" disabled>Connect GitLab</button><span class="gitlab-note"></span></div>
+</div>
+<div class="gitlab-settings">
+  <label>GitLab address<input id="gitlab-url" type="url" placeholder="https://gitlab.example.com" value="https://gitlab.example.com" spellcheck="false" autocomplete="off"><span class="gitlab-found ok">GitLab found</span><span class="default-note changed" title="Default: https://gitlab.example.com" hidden></span></label>
+  <div><!-- steps as above --></div>
+  <label>Your app's Application ID<input id="gitlab-client-id" placeholder="paste it here after step 3" value="3f1c9a0b7e" spellcheck="false" autocomplete="off"><span class="default-note" title="Default: 3f1c9a0b7e">Default</span></label>
+  <div class="gitlab-row"><button class="btn primary" type="button">Connect GitLab</button><span class="gitlab-note">Couldn't connect: the sign-in window was closed</span></div>
+</div>
+</details></dialog></div><div class="piece"><dialog class="settings themed theme-bevel" open><details class="settings-fold" open><summary>GitLab <small>optional</small></summary>
+<div class="gitlab-settings">
+  <label>GitLab address<input id="gitlab-url" type="url" placeholder="https://gitlab.example.com" value="https://gitlab.example.com" spellcheck="false" autocomplete="off" disabled><span class="gitlab-found"></span></label>
+  <div class="gitlab-row"><div class="gitlab-who"><span>Connected as rebelzombie19</span><small>openid read_api</small></div><button class="btn" type="button">Disconnect</button></div>
+</div>
+</details></dialog></div><div class="piece"><dialog class="settings themed theme-bevel" open><details class="settings-fold" open><summary>Microsoft 365 <small>optional</small></summary>
+<div id="m365-settings" class="m365-settings">
+  <label>Directory (tenant) ID<input id="m365-tenant" value="contoso" placeholder="xxxxxxxx-xxxx-… or contoso.onmicrosoft.com" spellcheck="false" autocomplete="off"><span class="default-note" hidden></span></label>
+  <label>Application (client) ID<input id="m365-client-id" value="" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" spellcheck="false" autocomplete="off"><span class="default-note" hidden></span></label>
+  <div class="m365-extras">
+    <div class="m365-hint">Also read, once its permission is approved for the app (it may need an admin):</div>
+    <label class="check"><input type="checkbox" id="m365-calendar" checked>Calendar<span>Calendars.Read</span></label>
+    <label class="check"><input type="checkbox" id="m365-files">OneDrive and SharePoint files<span>Files.Read.All</span></label>
+  </div>
+  <div class="m365-row"><button class="btn primary" type="button" disabled>Connect Microsoft 365</button><span class="m365-note">The tenant ID is a GUID or a domain like contoso.onmicrosoft.com.</span></div>
+</div>
+</details></dialog></div><div class="piece"><dialog class="settings themed theme-bevel" open><details class="settings-fold" open><summary>Microsoft 365 <small>optional</small></summary>
+<div class="m365-settings">
+  <div class="m365-row"><div class="m365-who"><span>Connected as rebel@example.onmicrosoft.com</span><small>Read-only: mail, Teams chats, calendar</small></div><button class="btn" type="button">Disconnect</button></div>
+</div>
+</details></dialog></div><div class="piece"><dialog class="settings themed theme-bevel" open><details class="settings-fold" open><summary>MCP servers <small>optional</small></summary>
+<div id="mcp-settings" class="mcp-settings">
+  <div class="mcp-server"><div class="mcp-who"><span class="mcp-name">OpenShift MCP</span><small>https://mcp.apps.ocp-dev.example.com/mcp</small><span class="mcp-count">6 read-only tools · 4 hidden: 4 not marked read-only</span></div><button class="btn" type="button">Disconnect</button></div>
+  <div class="mcp-server"><div class="mcp-who"><span class="mcp-name">Argo CD</span><small>https://argocd-mcp.example.com/mcp</small><span class="mcp-count">1 read-only tool</span><span class="mcp-problem">Couldn't list its tools just now (didn't answer within 30 seconds); using the ones from last time.</span></div><button class="btn" type="button">Disconnect</button></div>
+  <label>Server address<input id="mcp-url" type="url" placeholder="https://example.com/mcp" spellcheck="false" autocomplete="off" value="https://vault-mcp.example.com/mcp"></label>
+  <form class="mcp-token-form"><input type="text" name="username" autocomplete="username" value="MCP server token" hidden><label>Token (optional)<input id="mcp-token" type="password" placeholder="only if the server needs one" spellcheck="false" autocomplete="current-password"></label></form>
+  <div class="mcp-row"><button class="btn primary" type="button">Connect server</button><span class="mcp-note">Couldn't connect: the server answered HTTP 401</span></div>
+  <p class="mcp-hint">slop offers only the tools a server marks read-only, and never calls the others. It goes by what the server says, so connect servers you trust. The server has to allow this page's address for browser requests (CORS).</p>
+  <div class="openapi-form">
+    <div class="mcp-head">OpenAPI specs</div>
+    <div class="mcp-server"><div class="mcp-who"><span class="mcp-name">Capacity API</span><small>https://capacity.example.com/swagger/v1/swagger.json</small><span class="mcp-count">3 read-only tools · 5 hidden: 5 not GET</span></div><button class="btn" type="button">Disconnect</button></div>
+    <label>OpenAPI spec address (JSON)<input id="openapi-url" type="url" placeholder="https://example.com/swagger/v1/swagger.json" spellcheck="false" autocomplete="off"></label>
+    <label class="check"><input id="openapi-signin" type="checkbox">Use my browser sign-in (Kerberos, cookies)<span>The browser adds whatever sign-in it has for the API's site; slop never sees it.</span></label>
+    <div class="mcp-row"><button class="btn" type="button" disabled>Connect API</button><span class="mcp-note">Loading the spec…</span></div>
+    <p class="mcp-hint">Each GET operation becomes a read-only tool; other methods are never called. The API has to allow this page's address (CORS).</p>
+  </div>
+</div>
+</details></dialog></div><div class="piece"><dialog class="settings themed theme-bevel" open><details class="settings-fold" open><summary>MCP servers <small>optional</small></summary>
+<div class="mcp-settings">
+  <label>Server address<input id="mcp-url" type="url" placeholder="https://example.com/mcp" spellcheck="false" autocomplete="off"></label>
+  <form class="mcp-token-form"><input type="text" name="username" autocomplete="username" value="MCP server token" hidden><label>Token (optional)<input id="mcp-token" type="password" placeholder="only if the server needs one" spellcheck="false" autocomplete="current-password"></label></form>
+  <div class="mcp-row"><button class="btn primary" type="button" disabled>Connect server</button><span class="mcp-note"></span></div>
+  <p class="mcp-hint">slop offers only the tools a server marks read-only, and never calls the others. It goes by what the server says, so connect servers you trust. The server has to allow this page's address for browser requests (CORS).</p>
+  <div class="openapi-form">
+    <div class="mcp-head">OpenAPI specs</div>
+    <label>OpenAPI spec address (JSON)<input id="openapi-url" type="url" placeholder="https://example.com/swagger/v1/swagger.json" spellcheck="false" autocomplete="off"></label>
+    <label class="check"><input id="openapi-signin" type="checkbox">Use my browser sign-in (Kerberos, cookies)<span>The browser adds whatever sign-in it has for the API's site; slop never sees it.</span></label>
+    <div class="mcp-row"><button class="btn" type="button" disabled>Connect API</button><span class="mcp-note"></span></div>
+    <p class="mcp-hint">Each GET operation becomes a read-only tool; other methods are never called. The API has to allow this page's address (CORS).</p>
+  </div>
+</div>
+</details></dialog></div></section>
+<section class="frame"><h2>GitLab pickers</h2><p>Picking a project, and a branch from the chip.</p><div class="piece">
+<section class="chat themed theme-bevel">
+  <dialog class="gitlab-picker projects" open>
+    <input placeholder="Search your projects" spellcheck="false" autocomplete="off">
+    <div class="gitlab-projects">
+      <button class="gitlab-project" type="button"><span class="gitlab-project-name">route-service</span><span class="gitlab-project-group">platform/backend</span></button>
+      <button class="gitlab-project" type="button"><span class="gitlab-project-name">ocp-gitops</span><span class="gitlab-project-group">platform/infra</span></button>
+      <button class="gitlab-project" type="button"><span class="gitlab-project-name">argo-apps</span><span class="gitlab-project-group">platform/infra</span></button>
+      <button class="gitlab-project" type="button" disabled><span class="gitlab-project-name">helm-charts-next</span><span class="gitlab-project-group">platform/infra · no branches yet</span></button>
+    </div>
+  </dialog>
+  <dialog class="gitlab-picker projects" open>
+    <input placeholder="Search your projects" spellcheck="false" autocomplete="off" value="terraform">
+    <div class="gitlab-projects"><div class="gitlab-note">Nothing matches.</div></div>
+  </dialog>
+</section>
+</div><div class="piece">
+<section class="chat themed theme-bevel">
+  <dialog class="gitlab-picker branches" open style="left: 24px; bottom: 92px; min-width: 312px;">
+    <input placeholder="Find a branch" spellcheck="false" autocomplete="off">
+    <div class="gitlab-projects">
+      <button class="gitlab-project chosen" type="button"><span class="gitlab-branch-name mark">main<small>default</small></span><small class="gitlab-ago">2h</small></button>
+      <button class="gitlab-project" type="button"><span class="gitlab-branch-name mark">feature/hpa</span><small class="gitlab-ago">35m</small></button>
+      <button class="gitlab-project" type="button"><span class="gitlab-branch-name mark">fix/probe-timeouts</span><small class="gitlab-ago">3d</small></button>
+      <button class="gitlab-project" type="button"><span class="gitlab-branch-name mark">release/1.8</span><small class="gitlab-ago">2w</small></button>
+    </div>
+    <span class="tray-chip gitlab gitlab-head-chip" title="GitLab project platform/route-service on main (read-only)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21l-9-7 3-10 3 7h6l3-7 3 10z"/></svg><span class="tray-name">platform/route-service</span><span class="git-sep">·</span><button class="gitlab-branch" type="button" aria-label="Branch main, pick another"><span class="git-branch">main</span><span class="gitlab-caret">▴</span></button></span>
+  </dialog>
+</section>
+</div></section>
+<section class="frame"><h2>Consult</h2><p>Its chip and menu switch, the open popover with a question, answer and error, then empty and streaming.</p><div class="piece"><section class="chat themed theme-bevel">
+<div class="tray">
+  <span class="tray-chip consult" title="Consult: ask another model about this chat. Nothing you ask is added to the chat."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10v7H8l-4 3z"/><path d="M14 10h6v7l-3-2h-5v-2"/></svg><button class="consult-open tray-name" type="button" aria-haspopup="dialog" aria-expanded="true">Consult</button><span class="picker consult-picker"><button class="model" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Consult model">bedrock-claude-opus-4-1</button><div class="picker-pop" hidden><input class="picker-search" type="search" autocomplete="off" placeholder="Search consult model…" role="combobox" aria-controls="picker-3-list" aria-expanded="true"><ul class="picker-list" id="picker-3-list" role="listbox"></ul></div></span><button class="tray-remove" type="button" aria-label="Turn off Consult">×</button></span>
+</div>
+<div class="attach-menu" role="menu"><button type="button" role="menuitemcheckbox" aria-checked="true" data-action="consult"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10v7H8l-4 3z"/><path d="M14 10h6v7l-3-2h-5v-2"/></svg><span class="mark">Consult</span></button></div>
+</section></div><div class="piece">
+<section class="chat themed theme-bevel">
+  <div class="consult-pop" role="dialog" aria-label="Consult" style="bottom: 118px;">
+    <div class="consult-head"><span class="consult-title">Consult <span class="consult-model">bedrock-claude-opus-4-1</span></span><button class="icon-btn consult-close" type="button" aria-label="Close Consult">×</button></div>
+    <div class="consult-log">
+      <div class="consult-q">Is raising the memory limit enough, or is this a leak?</div>
+      <div class="consult-a body"><p>Probably a leak: the restarts line up with the nightly batch job, and RSS climbs steadily. Check <code>oc adm top pods</code> over an hour before doubling the limit.</p></div>
+      <button class="reply-btn consult-copy" type="button">Copy</button>
+      <div class="consult-q">Would a VPA help here?</div>
+      <div class="consult-a body"><p class="consult-error">LiteLLM answered HTTP 429: rate limit reached for this key.</p></div>
+    </div>
+    <form class="consult-form"><textarea class="consult-input" rows="1" aria-label="Ask the other model" placeholder="Ask bedrock-claude-opus-4-1…"></textarea><button class="consult-ask" type="submit">Ask</button></form>
+    <p class="consult-note">Asks bedrock-claude-opus-4-1 with this chat's 6 messages, copied when you opened this. Nothing here is added to the chat; closing clears it.</p>
+  </div>
+</section>
+</div><div class="piece"><section class="chat themed theme-bevel">
+<div class="consult-pop" role="dialog" aria-label="Consult" style="bottom: 118px;">
+  <div class="consult-head"><span class="consult-title">Consult <span class="consult-model">gpt-4.1</span></span><button class="icon-btn consult-close" type="button" aria-label="Close Consult">×</button></div>
+  <div class="consult-log"></div>
+  <form class="consult-form"><textarea class="consult-input" rows="1" aria-label="Ask the other model" placeholder="Ask gpt-4.1…"></textarea><button class="consult-ask" type="submit">Ask</button></form>
+  <p class="consult-note">Asks gpt-4.1 with this chat's 1 message, copied when you opened this. Nothing here is added to the chat; closing clears it.</p>
+</div>
+<div class="consult-pop" role="dialog" aria-label="Consult" style="bottom: 118px;">
+  <div class="consult-head"><span class="consult-title">Consult <span class="consult-model">gpt-4.1</span></span><button class="icon-btn consult-close" type="button" aria-label="Close Consult">×</button></div>
+  <div class="consult-log"><div class="consult-q">Summarise the rollout risk in one line.</div><div class="consult-a body"><p>Low, as long as the readiness probe</p></div></div>
+  <form class="consult-form"><textarea class="consult-input" rows="1" aria-label="Ask the other model" placeholder="Ask gpt-4.1…"></textarea><button class="consult-ask" type="submit">Stop</button></form>
+  <p class="consult-note">Asks gpt-4.1 with this chat's 6 messages, copied when you opened this. Nothing here is added to the chat; closing clears it.</p>
+</div>
+</section></div></section>
+<section class="frame"><h2>Empty chat, notices, images</h2><p>A new chat, the notice bar, a folder error, and the image viewer.</p><div class="piece"><section class="chat themed theme-bevel"><header class="chat-header">
+  <button class="icon-btn menu-btn" aria-label="Show chats"><svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <h1 class="chat-title">api stuck at 0/3</h1>
+  <div class="meter-row"><div class="meter-anchor"><button class="meter"><span class="meter-ring" style="--p:38%"></span><span class="meter-label">38% · $0.04</span></button></div></div>
+  <div class="picker"><button class="model">claude-sonnet-4-5</button></div>
+</header>
+<p id="notice" class="notice" role="status">The model is busy (HTTP 529: Overloaded). Trying again in 8 s…</p>
+<div class="messages">
+<div class="empty">Start a conversation.</div>
+</div></section></div><div class="piece"><section class="chat themed theme-bevel">
+<p id="notice" class="notice" role="status">Couldn't open the folder: The request is not allowed by the user agent or the platform in the current context.</p>
+</section></div><div class="piece">
+<section class="chat themed theme-bevel">
+  <dialog class="viewer" open aria-label="oc-get-pods.png. Press Esc or click to close.">
+    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='640' height='360' fill='%23222'/%3E%3Ctext x='24' y='48' fill='%23ccc' font-family='monospace' font-size='18'%3ENAME READY STATUS RESTARTS%3C/text%3E%3Ctext x='24' y='80' fill='%23ccc' font-family='monospace' font-size='18'%3Eroute-service-7f9 1/1 Running 0%3C/text%3E%3C/svg%3E" alt="oc-get-pods.png">
+    <div class="viewer-name">oc-get-pods.png</div>
+  </dialog>
+</section>
+</div></section>
+</div></main></body></html>

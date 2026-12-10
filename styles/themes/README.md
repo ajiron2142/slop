@@ -74,5 +74,6 @@ Set on `.chat` in the base and overridden by each theme:
 |---|---|---|
 | `linen.css` | Linen | The everyday one. Warm neutrals, soft ink bubbles and a floating composer. |
 | `bauhaus.css` | Bauhaus | Circle, square, triangle. Primary colours used sparingly and a quarter-round corner on your messages. |
+| `bevel.css` | Bevel | Dark, with chunky pixel bevels lit from the top left. Indigo for your messages and Send, a small yellow spark for the cursor, focus and the open chat. |
 
 More themes (Springfield, Sandia, Basalt and 21 others) are parked on the `themes-archive` branch while the core features settle. To bring one back, copy its file (and any fonts it uses) from that branch and add its `<link>` line.

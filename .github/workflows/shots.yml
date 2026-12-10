@@ -1,0 +1,24 @@
+# Preview only, not part of slop: on a push to bevel-preview, screenshot slop in the Bevel theme in a real
+# Chromium and keep the pictures as this run's artifact. Nothing is published. Delete before merging.
+name: Shots
+
+on:
+  push:
+    branches: [bevel-preview]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble # the browser the tests expect, already installed
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: node preview/shots.mjs bevel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bevel-shots
+          path: shots/*.png
