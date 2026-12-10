@@ -63,9 +63,11 @@ export default async function ({ browser, site, mock, check }) {
 
   await p.click('#speak-auto');
   check('the switch turns on', (await pressed()) === 'true');
+  // The setting is saved in the background; reload once it's there.
+  await until(() => p.evaluate(async () => (await (await import('./app/config.js')).loadSettings()).speakAuto === true));
   await p.reload();
   await p.waitForSelector('#settings-btn');
-  check('and stays on after a reload', await until(async () => (await pressed()) === 'true', 5000));
+  check('and stays on after a reload', (await pressed()) === 'true');
   await p.click('#settings-btn');
   await unfold(p, '#speak-settings');
   check('the voice is kept after a reload too', (await pickers()).join('|') === 'Emma · British woman');
