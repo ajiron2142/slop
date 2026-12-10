@@ -111,6 +111,18 @@ for (const size of SIZES) {
     if (size.phone) await page.click('.menu-btn');
   });
   await step('7-settings', () => page.evaluate(() => document.getElementById('settings-btn').click()));
+  // A long chat title and model name, in this theme and in Default, to tell a theme problem from a base one.
+  for (const id of [theme, '']) {
+    await page.evaluate(async (t) => {
+      (await import('./app/theme.js')).applyTheme(t);
+      document.querySelector('.chat-title').textContent = 'Why is route-service stuck in CrashLoopBackOff on staging';
+      document.querySelector('#model-picker .model').textContent = 'bedrock-claude-opus-4-1-20250805';
+    }, id);
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: `${root}/shots/app-${size.name}-8-long-names-${id || 'default'}.png` });
+    const found = await lookForProblems(page, '.app');
+    problems.push(...found.map((p) => `${size.name} long names, ${id || 'default'}: ${p}`));
+  }
   problems.push(...errors.map((e) => `${size.name} page error: ${e}`));
   await context.close();
 }

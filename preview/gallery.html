@@ -105,6 +105,8 @@ body { margin: 0; background: #101116; color: #f1f1f4; font-family: "Archivo", s
 .piece dialog { display: block; margin: 0 !important; border: 0; }
 .piece .meter-anchor, .piece .picker { position: static; }
 .piece .drop { min-height: 180px; }
+/* A pop-up drawn in place inside the header needs a row of its own. */
+.piece .chat-header:has(.meter-pop, .picker-pop:not([hidden])) { flex-wrap: wrap; }
 .piece .drop[hidden] { display: none !important; }
 </style>
 </head><body><main class="page">
