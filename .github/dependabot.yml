@@ -18,6 +18,8 @@ updates:
     ignore:
       # The workflows' Playwright image is pinned to the same version, so both change together by hand.
       - dependency-name: playwright
+      # speak: must match the version kokoro-js was built with (vendor/README.md), so it changes by hand.
+      - dependency-name: "@huggingface/transformers"
   # The actions the workflows use.
   - package-ecosystem: github-actions
     directory: /

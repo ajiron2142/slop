@@ -134,6 +134,7 @@ app/                  behaviour; the core is the files here, each add-on is a fo
   activity/           what a reply is doing and did, foldable under it
   flow/               the reply's tree beside its steps: where it went, one ring per call (builds on activity)
   edit/               Edit under your messages: reword one and the model answers again from there
+  speak/              Read aloud beside a reply's Copy: the Kokoro voice model, run in the browser
   git/                git, read-only: git_log / git_diff and the branch on the folder chip; reads .git itself
   gitlab/             GitLab, read-only: self-service connect in Settings, a project per chat, four tools
   m365/               Microsoft 365, read-only: mail, Teams chats, calendar and files, and cleaning what it reads
@@ -148,7 +149,7 @@ styles/
   components/         one file per core component, same names as app/components
   themes/             one self-contained file per theme (see its README)
 fonts/                self-hosted fonts; fonts.css declares them
-vendor/               marked, DOMPurify, idb-keyval, highlight.js (never edited)
+vendor/               marked, DOMPurify, idb-keyval, highlight.js, kokoro (Read aloud) (never edited)
 tests/                browser tests; not part of the deployed app (see tests/README.md)
 ```
 
@@ -231,10 +232,11 @@ Or with Node.js: `npm ci`, `npx playwright install chromium`, then `npm test`. P
 
 ## Security
 
-- A strict Content-Security-Policy in `index.html`: only this site's own scripts, styles, fonts and images, and connections only to `https://` URLs (and, when slop is served over http on your own computer, to its own files and servers on that computer).
+- A strict Content-Security-Policy in `index.html`: only this site's own scripts, styles, fonts and images, and connections only to `https://` URLs (and, when slop is served over http on your own computer, to its own files and servers on that computer). It also allows WebAssembly (`'wasm-unsafe-eval'`), which Read aloud's voice engine needs; that lets the page compile WebAssembly, not run text as JavaScript.
 - Model replies are rendered as markdown and always sanitised with DOMPurify; links open in a new tab without access to this page. Remote images in replies are blocked.
 - Everything else (titles, your messages, file names) is inserted as plain text, never as HTML.
 - Your API key and chats live only in this browser's IndexedDB and are sent nowhere except your LiteLLM URL. Clear the key (Settings saves each box when you leave it) to remove it, or use **Delete all local data**.
+- **Read aloud runs on your computer.** The reply's text goes to a voice model in a worker in this tab and nowhere else. The model and its voices download from Hugging Face (`onnx-community/Kokoro-82M-v1.0-ONNX`) on the first Read aloud, about 330 MB with a graphics card (WebGPU) or 90 MB without, and the browser keeps them after that. The code that runs them (kokoro-js and the ONNX runtime) is vendored like the other libraries.
 - Attachments are read in the browser: images up to 10 MB, text files cut at 100,000 characters. Imported chat files are validated before saving.
 - A connected folder is read-only: the browser grants read access only, and nothing in the app can write. The model can only reach files inside the folder you picked, and the browser asks for permission again after a reload. Every path the model sees or gives starts with the folder's name (`test/src/app.js` in a folder called `test`), so it's always clear where a file is; a path without it is refused. Browsers never tell a page where the folder is on your disk, so that's as full as a path gets. Files the model reads are sent to your LiteLLM URL like any message. What listing and searching leave out comes only from the folder's own `.gitignore` files (each one covers its folder and below, as in git), plus `.git` itself; a folder without one is read in full, and a folder you name explicitly is always listed. Searches also skip lockfiles, minified files and binaries, and stop at 100 matching lines. Long files come back 1,000 lines at a time, and files over 4 MB aren't read. Disconnect with the × on the folder chip.
 - **Smart paste keeps long pastes in this tab only.** A paste over 500 lines (or about 40,000 characters) becomes a chip instead of text. The model gets the first and last 10 lines and two tools, `search_paste` and `read_paste`, to look at the rest, so it only sends what it needs. The text is never saved: a reload forgets it, and the chat keeps just the chip.
@@ -255,3 +257,4 @@ Or with Node.js: `npm ci`, `npx playwright install chromium`, then `npm test`. P
 - Chat history with search, export/import, Stop / Retry, Edit, and adding to a reply while it's written
 - Themes, switchable in Settings, each with its own code colours
 - Usage meter (context used and cost per chat), with optional detailed stats per reply
+- Read aloud: a button beside each reply's Copy reads it out with an open voice model (Kokoro-82M) that runs in the browser, starting after the first sentence; pick the voice and speed in Settings (Chrome and Edge)

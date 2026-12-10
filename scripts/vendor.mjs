@@ -20,4 +20,19 @@ copyFileSync(from('@highlightjs', 'cdn-assets', 'LICENSE'), to('highlight', 'LIC
 // Only the languages already vendored (the ones app/highlight.js lists).
 for (const file of readdirSync(to('highlight', 'languages'))) copy(from('@highlightjs', 'cdn-assets', 'es', 'languages', file), to('highlight', 'languages', file));
 
+// speak: kokoro-js's web build has Transformers.js and its ONNX runtime inside it, and loads the runtime's
+// WebAssembly from the Transformers.js version it was built with, so those two files must come from that
+// exact version (package.json pins it to match). The .mjs becomes .js so any static server sends a
+// JavaScript MIME type.
+const kokoro = readFileSync(from('kokoro-js', 'dist', 'kokoro.web.js'), 'utf8'); // speak
+const built = kokoro.match(/version:"(\d+\.\d+\.\d+)"/)[1]; // speak
+const pinned = JSON.parse(readFileSync(from('@huggingface', 'transformers', 'package.json'), 'utf8')).version; // speak
+if (built !== pinned) { // speak
+  throw new Error(`kokoro-js was built with @huggingface/transformers ${built}; pin that version in package.json (it has ${pinned}).`); // speak
+} // speak
+copy(from('kokoro-js', 'dist', 'kokoro.web.js'), to('kokoro', 'kokoro.web.js')); // speak
+copy(from('@huggingface', 'transformers', 'dist', 'ort-wasm-simd-threaded.jsep.mjs'), to('kokoro', 'ort-wasm-simd-threaded.jsep.js')); // speak
+copyFileSync(from('@huggingface', 'transformers', 'dist', 'ort-wasm-simd-threaded.jsep.wasm'), to('kokoro', 'ort-wasm-simd-threaded.jsep.wasm')); // speak
+copyFileSync(from('kokoro-js', 'LICENSE'), to('kokoro', 'LICENSE')); // speak
+
 console.log('Copied into vendor/. Now run npm test.');

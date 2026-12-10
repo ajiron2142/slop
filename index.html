@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https: 'self' http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+  <!-- speak: 'wasm-unsafe-eval' in this policy lets Read aloud's voice engine compile WebAssembly -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https: 'self' http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
   <title>Chat</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="fonts/fonts.css">
@@ -24,6 +25,7 @@
   <link rel="stylesheet" href="app/activity/activity.css"><!-- activity -->
   <link rel="stylesheet" href="app/flow/flow.css"><!-- flow -->
   <link rel="stylesheet" href="app/edit/edit.css"><!-- edit -->
+  <link rel="stylesheet" href="app/speak/speak.css"><!-- speak -->
   <!-- Themes: one line each. Add a theme by adding its file and a line here.
        media="not all" lets them download without delaying the first paint; the chosen one is switched on. -->
   <link rel="stylesheet" href="styles/themes/linen.css" media="not all" data-theme="linen" data-name="Linen">
@@ -105,6 +107,8 @@
     </label>
     <div class="field">Theme <div class="picker block" id="theme-picker"></div></div>
     <label class="check"><input type="checkbox" id="set-stats"> Show detailed stats <span>Adds a Stats button to each reply.</span></label>
+    <details class="settings-fold"><summary>Read aloud <small>voice and speed</small></summary><!-- speak -->
+      <div id="speak-settings" class="speak-settings"></div></details><!-- speak: filled by app/speak/speak.js -->
     <h3 class="settings-sec">Connectors</h3><!-- gitlab m365 mcp: goes with the last of them -->
     <details class="settings-fold"><summary>GitLab <small>optional</small></summary><!-- gitlab -->
       <div id="gitlab-settings" class="gitlab-settings"></div></details><!-- gitlab: filled by app/gitlab/gitlab.js -->

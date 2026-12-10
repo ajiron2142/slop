@@ -43,6 +43,7 @@ import { // git
   gitStatusOf, // git
 } from './git/git.js'; // git
 import { editNode } from './edit/edit.js'; // edit
+import { createSpeak } from './speak/speak.js'; // speak
 
 const state = {
   settings: null,
@@ -98,6 +99,7 @@ const openSettings = (message) => {
   gitlab.draw(); // gitlab
   m365.draw(); // m365
   mcp.draw(); // mcp
+  speak.draw(); // speak
   settings.open(message);
 };
 
@@ -902,12 +904,20 @@ const mcp = createMcp({
   onChange: () => render(),
 });
 
+// speak: its part of Settings and the Read aloud button beside each reply's Copy.
+const speak = createSpeak({
+  box: $('speak-settings'),
+  getSettings: () => state.settings,
+  saveSettings: changeSettings,
+});
+
 const activity = createActivity({ flow: createFlow() }); // activity, flow
 const messages = createMessages($('messages'), {
   onRetry: retry,
   activity: (m) => activity.node(state.active?.meta.id, m), // activity
   codeBlock: (lang, text) => patchBlock(lang, text), // patch
   mine: (m) => editNode(m, editMessage), // edit
+  reply: (m) => speak.button(m), // speak
 });
 
 const meter = createMeter({ row: $('meter-row'), button: $('meter-btn'), pop: $('meter-pop') });

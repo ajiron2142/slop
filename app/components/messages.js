@@ -9,7 +9,8 @@ import { copyReply, copySelection } from '../copy.js';
 // activity line, shown in place of its "Read …" summary. `codeBlock(lang, text, n, msg)` (the n-th block in that
 // language, in the reply msg) lets an add-on show a
 // finished reply's code block its own way: { node } replaces it, { note } goes under it.
-// `mine(msg)` gives a node to show under one of your messages. While a reply is being written the pane
+// `mine(msg)` gives a node to show under one of your messages, `reply(msg)` one to show beside a
+// finished reply's Copy. While a reply is being written the pane
 // has the class "replying".
 
 const LABEL = { user: 'You', assistant: 'Model', error: 'Error' };
@@ -29,6 +30,7 @@ const FINISH = {
 
 let blockHook = () => null; // patch
 let mineHook = () => null; // edit
+let replyHook = () => null; // speak
 
 // One section of the card, under a thin line: its name on the left, a summary on the right, then what it shows.
 function statsSection(name, summary, ...body) {
@@ -278,6 +280,9 @@ function messageNode(msg, streaming, openStats, act) {
       stats = statsNodes(msg.stats, openStats.has(String(msg.ts)));
     }
     if (stats.length) actions.append(stats[0]);
+    let own = null; // speak
+    if (msg.content) own = replyHook(msg); // speak
+    if (own) actions.append(own); // speak
     if (msg.content) actions.append(copyButton(msg.content));
     node.append(...stats.slice(1), actions);
   }
@@ -294,9 +299,11 @@ export function createMessages(pane, {
   activity = () => null, // activity
   codeBlock = () => null, // patch
   mine = () => null, // edit
+  reply = () => null, // speak
 }) {
   blockHook = codeBlock; // patch
   mineHook = mine; // edit
+  replyHook = reply; // speak
   let stick = true;
   // Replies whose Stats card is open, by timestamp.
   const openStats = new Set();
