@@ -11,6 +11,7 @@ on:
       - vendor/kokoro/files.sha256
       - scripts/kokoro-files.sh
       - .github/workflows/kokoro-files.yml
+      - .gitignore
 
 permissions:
   contents: write # to add the checked files to this branch

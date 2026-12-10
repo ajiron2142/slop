@@ -1,2 +1,4 @@
 node_modules/
 config.json
+# speak: the voice model's own config.json is part of the app, unlike slop's config.json.
+!vendor/kokoro/model/config.json
