@@ -2,3 +2,5 @@ node_modules/
 config.json
 # speak: the voice model's own config.json is part of the app, unlike slop's config.json.
 !vendor/kokoro/model/config.json
+# speak: the full-size voice model is kept only as parts under GitHub's 100 MB limit (scripts/kokoro-files.sh).
+vendor/kokoro/model/onnx/model.onnx
