@@ -22,7 +22,7 @@ spec:
           env:
             # The slop version to serve: a full commit ID from main. Changing it rolls out new pods.
             - name: SLOP_COMMIT
-              value: 00a42658f662bdc9d21196456c73258f2b6a1a6e
+              value: 63a82c5c191bc3fc2bed896ce5732b0ae400fa3c
           # Only the app's own files are copied, the same set GitHub Pages publishes. codeload.github.com is
           # where GitHub's download links lead, so it's the one host the pod needs to reach.
           command:
