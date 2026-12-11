@@ -1,24 +1,50 @@
-// The usage meter and "Show detailed stats": context, chat cost and key budget, switching models,
+// The usage meter and "Show detailed stats": context, chat cost and key budget, tap to swap, switching models,
 // free and unpriced models, cut-off and stopped replies, phone layout.
 import { openApp, idle, send, pickModel, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
   const label = () => p.textContent('#meter-btn');
+  // Taps the meter and returns every text it showed until the count was done, and what it ended on.
+  // The count holds the label's width while it runs, and lets go on its last step.
+  const swap = () => p.evaluate(() => new Promise((done) => {
+    const btn = document.getElementById('meter-btn');
+    const seen = [];
+    const watch = new MutationObserver(() => seen.push(btn.textContent));
+    watch.observe(btn, { subtree: true, childList: true, characterData: true });
+    btn.click();
+    const wait = () => {
+      if (btn.querySelector('.meter-label').style.width) {
+        setTimeout(wait, 50);
+        return;
+      }
+      watch.disconnect();
+      done({ seen, end: btn.textContent, pressed: btn.getAttribute('aria-pressed') });
+    };
+    wait();
+  }));
 
-  check('meter is hidden before the first reply', await p.isHidden('#meter-row'));
+  check('meter is hidden before the first reply', await p.isHidden('#meter-btn'));
   await send(p, 'echo hello');
-  check('meter shows context % and cost', /^(<1|\d+)% · (<\$0\.01|\$\d)/.test(await label()));
-  await p.click('#meter-btn');
-  const pop = await p.textContent('#meter-pop');
-  check(
-    'summary shows the context window and the chat cost, and nothing else of the chat',
-    pop.includes('Context window') && pop.includes('/ 200k') && /Chat cost<?\$\d/.test(pop) && !pop.includes('Cache'),
-  );
-  check('key budget shows spend and reset date', pop.includes('Key budget') && pop.includes('resets') && pop.includes('$12.40 of $50.00 spent'));
+  const short = await label();
+  check('meter shows context % and cost', /^(<1|\d+)% · (<\$0\.01|\$\d)/.test(short));
+  const exact = await swap();
+  check('a tap swaps it in place to the exact tokens and the key budget', /^[\d,]+ \/ 200,000 tokens · \$12\.40 of \$50\.00 key budget$/.test(exact.end) && exact.pressed === 'true');
+  check('the numbers count up to it from lower ones', exact.seen.some((t) => t !== exact.end && t.includes('of')) && exact.seen.at(-1) === exact.end);
+  const back = await swap();
+  check('another tap swaps straight back to the short figures', back.end === short && back.pressed === 'false' && back.seen.every((t) => t === short));
+  check('a tap opens no pop-up: the meter changes in place', await p.evaluate(() => !document.querySelector('.chat-header [role="dialog"]')));
   check('the meter sits in the header with the model', await p.evaluate(() => document.querySelector('.chat-header #meter-btn') !== null));
-  await p.keyboard.press('Escape');
-  check('Escape closes the summary', await p.isHidden('#meter-pop'));
+  await p.focus('#meter-btn');
+  await p.keyboard.press('Enter');
+  check('the keyboard swaps it too', await until(async () => (await label()).includes('$12.40 of $50.00 key budget')));
+  await p.keyboard.press('Enter');
+  check('and back', await until(async () => (await label()) === short));
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  const still = await swap();
+  check('with reduced motion it swaps straight to the exact figures, with no count', still.seen.every((t) => t === still.end) && still.end.includes('$12.40 of $50.00 key budget'));
+  await swap();
+  await p.emulateMedia({ reducedMotion: null });
   check('no Stats button while detailed stats are off', (await p.$$('.stats-btn')).length === 0);
 
   await p.click('#settings-btn');
@@ -42,11 +68,10 @@ export default async function ({ browser, site, mock, check }) {
 
   await pickModel(p, 'llama');
   await send(p, 'a second, longer reply');
-  await p.click('#meter-btn');
-  const pop2 = await p.textContent('#meter-pop');
-  check('context is measured against the model of the last reply', pop2.includes('/ 32.8k'));
-  check('after switching to a free model, the chat still shows what it cost so far', /Chat cost<?\$\d/.test(pop2));
-  await p.keyboard.press('Escape');
+  const llama = await swap();
+  check('context is measured against the model of the last reply', llama.end.includes('/ 32,768 tokens'));
+  await swap();
+  check('after switching to a free model, the chat still shows what it cost so far', /· (<\$0\.01|\$\d)/.test(await label()));
 
   await send(p, 'cut this reply short');
   await p.click('.msg.assistant:last-of-type .stats-btn');
@@ -140,8 +165,8 @@ export default async function ({ browser, site, mock, check }) {
     && (await p.textContent('.msg.assistant:last-of-type .reply-note')).startsWith("Didn't finish: the connection ended")
     && (await p.textContent('.msg.assistant:last-of-type .stats-head')).startsWith("Didn't finish"));
   check('a call that ended without its token report makes the chat\'s cost a lower bound: "+" and a note', (await label()).endsWith('+')
-    && await p.click('#meter-btn').then(() => p.textContent('#meter-pop')).then((t) => t.includes('1 call not counted: stopped or failed before the token report came')));
-  await p.keyboard.press('Escape');
+    && (await swap()).end.includes(' · 1 call not counted · '));
+  await swap();
   await send(p, 'twodrop please');
   await p.click('.msg.assistant:last-of-type .stats-btn');
   const twodrop = await p.textContent('.msg.assistant:last-of-type .stats-card');
@@ -174,17 +199,15 @@ export default async function ({ browser, site, mock, check }) {
   check('with an unpriced model, the meter keeps tokens and drops cost', unpriced.includes('tokens') && !unpriced.includes('$'));
   await pickModel(p, 'mistral-large');
   await send(p, 'echo no price given');
-  await p.click('#meter-btn');
-  const mistral = await p.textContent('#meter-pop');
-  check('a model LiteLLM lists without a price makes the chat cost unknown, not Free', mistral.includes('Chat cost—') && !mistral.includes('Free'));
-  await p.keyboard.press('Escape');
+  const mistral = await label();
+  check('a model LiteLLM lists without a price makes the chat cost unknown, not Free', !mistral.includes('$') && !mistral.includes('Free'));
   await p.click('.msg.assistant:last-of-type .stats-btn');
   check('and so does its Stats card', (await p.textContent('.msg.assistant:last-of-type .stats-card')).includes('Price unknown'));
 
   await p.reload();
   await p.waitForSelector('#chat-list li[data-id]', { state: 'attached' });
   await p.click('#chat-list li:first-child .chat-open');
-  check('stats and the setting survive a reload', await until(async () => (await p.$$('.stats-btn')).length >= 3 && !(await p.isHidden('#meter-row'))));
+  check('stats and the setting survive a reload', await until(async () => (await p.$$('.stats-btn')).length >= 3 && !(await p.isHidden('#meter-btn'))));
   await p.click('.msg.assistant:last-of-type .stats-btn');
   check('the total time is saved with the reply', (await p.textContent('.msg.assistant:last-of-type .stats-nums')).includes('total'));
 
@@ -213,10 +236,9 @@ export default async function ({ browser, site, mock, check }) {
   const own = await label();
   check('a chat on a big window shows its own share of it', own.startsWith('20% · '));
   await pickModel(p, 'llama-3.1-70b');
-  await p.click('#meter-btn');
-  const picked = await p.textContent('#meter-pop');
-  check('picking another model leaves the chat\'s numbers alone', (await label()) === own && picked.includes('/ 200k'));
-  await p.keyboard.press('Escape');
+  const picked = await swap();
+  await swap();
+  check('picking another model leaves the chat\'s numbers alone', (await label()) === own && picked.end.includes('/ 200,000 tokens'));
   await p.click('#chat-list li:nth-child(2) .chat-open');
   check('switching chats shows each chat\'s own numbers', await until(async () => (await label()).startsWith('>100%')));
   await p.click('#chat-list li:first-child .chat-open');
@@ -225,7 +247,7 @@ export default async function ({ browser, site, mock, check }) {
   check('a chat that fits the picked model has no warning', !(await p.evaluate(() => document.getElementById('meter-btn').classList.contains('too-long'))));
 
   await p.click('#new-chat');
-  check('a new chat hides the meter', await p.isHidden('#meter-row'));
+  check('a new chat hides the meter', await p.isHidden('#meter-btn'));
   await p.setViewportSize({ width: 390, height: 844 });
   await p.click('#menu-btn');
   // The sidebar slides in; click its chat once it has stopped moving.
@@ -233,13 +255,32 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('#chat-list li:first-child .chat-open');
   // A new chat hides the meter, so it shows once the opened chat is drawn.
   await p.waitForSelector('#meter-btn', { state: 'visible' });
-  await p.click('#meter-btn');
-  // The summary opens at once, with no animation.
-  await p.waitForSelector('#meter-pop', { state: 'visible' });
-  check('the summary fits on a phone', await p.evaluate(() => {
-    const r = document.getElementById('meter-pop').getBoundingClientRect();
-    return r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
-  }));
+  check('on a phone the meter shows its figures too, not just the ring', (await p.locator('#meter-btn .meter-label').boundingBox()).width > 0);
+  // Real chat titles and LiteLLM model names are long; the longest exact figures still fit beside them.
+  await p.$eval('.chat-title', (h) => { h.textContent = 'Why is route-service stuck in CrashLoopBackOff'; });
+  await p.$eval('#model-picker .model', (b) => { b.textContent = 'bedrock-claude-opus-4-1-20250805-v1:0'; });
+  check('a tap on a phone swaps it too', (await swap()).end.includes('$12.40 of $50.00 key budget'));
+  // In every theme: inside the screen, and no line of the figures spills out of the meter's box.
+  const spills = await p.evaluate(async () => {
+    const { listThemes, applyTheme } = await import('./app/theme.js');
+    const btn = document.getElementById('meter-btn');
+    const bad = [];
+    for (const { id } of listThemes()) {
+      applyTheme(id);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const r = btn.getBoundingClientRect();
+      const text = btn.querySelector('.meter-label').getBoundingClientRect();
+      const inside = r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
+      const box = `meter ${Math.round(r.left)}-${Math.round(r.right)} x ${Math.round(r.top)}-${Math.round(r.bottom)}`;
+      const figures = `figures ${Math.round(text.top)}-${Math.round(text.bottom)}`;
+      if (!inside || text.top < r.top || text.bottom > r.bottom) bad.push(`${id || 'default'}: ${box}, ${figures}`);
+    }
+    applyTheme('');
+    return bad;
+  });
+  let spillNote = '';
+  if (spills.length) spillNote = ` (${spills.join(', ')})`;
+  check(`the exact figures fit in the header on a phone, in every theme${spillNote}`, spills.length === 0);
   check('no errors in the browser console', errors.length === 0);
   if (errors.length) console.log('    ', errors.join('\n     '));
   await context.close();

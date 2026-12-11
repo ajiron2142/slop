@@ -242,14 +242,12 @@ export async function startMock() {
       }));
     }
     if (req.url === '/model/info') return res.end(JSON.stringify({ data: [] }));
-    // A key with a $50 monthly budget, $12.40 spent.
+    // A key with a $50 budget, $12.40 spent.
     if (req.url === '/key/info') {
-      const day = 86400000;
       return res.end(JSON.stringify({
         info: {
           spend: 12.4,
           max_budget: 50,
-          budget_reset_at: new Date(Date.now() + 20 * day).toISOString(),
         },
       }));
     }

@@ -135,7 +135,7 @@ export async function getModelInfo(settings) {
   return {};
 }
 
-// Your key's budget from LiteLLM's /key/info: spend, max_budget and budget_reset_at.
+// Your key's budget from LiteLLM's /key/info: spend and max_budget.
 // Optional: null when the proxy doesn't allow it or the key has no budget.
 export async function getKeyInfo(settings) {
   try {

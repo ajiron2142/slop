@@ -82,7 +82,9 @@
 .theme-bevel .chat-header .model { padding: 0 12px; line-height: 28px; }
 .theme-bevel .meter { align-items: center; padding: 0 10px; color: var(--muted); background: var(--well); }
 .theme-bevel .meter { border: var(--outline); box-shadow: var(--sunken-sm); }
-.theme-bevel :is(.meter:hover, .meter[aria-expanded="true"]) { color: var(--ink); background: var(--well); }
+.theme-bevel :is(.meter:hover, .meter[aria-pressed="true"]) { color: var(--ink); background: var(--well); }
+/* A narrow header lets the exact figures wrap, so there the meter grows past its one 32px line. */
+@container (max-width: 520px) { .theme-bevel .chat-header .meter { height: auto; min-height: 32px; padding-block: 4px; } }
 /* The ring's empty part would be as dark as the well it sits in. */
 .theme-bevel .meter-ring { --accent: var(--spark); --line: var(--bevel-hi); }
 .theme-bevel .model { color: var(--ink); background: var(--surface); border: var(--outline); border-radius: 0; }
@@ -158,7 +160,7 @@
 
 /* ---- Settings, menus and pop-ups: raised panels with the same outline ---- */
 .theme-bevel.settings,
-.theme-bevel :is(.picker-pop, .meter-pop, .attach-menu, .gitlab-picker) {
+.theme-bevel :is(.picker-pop, .attach-menu, .gitlab-picker) {
   background: var(--surface);
   border: var(--outline);
   border-radius: 0;
@@ -183,12 +185,6 @@
 }
 .theme-bevel .picker-option:hover:not([aria-selected="true"]) { background: var(--well); }
 .theme-bevel .attach-menu button:hover { background: var(--well); }
-.theme-bevel .meter-bar { height: 8px; background: var(--well); border-radius: 0; box-shadow: var(--sunken-sm); }
-.theme-bevel .meter-bar::before { background: var(--spark); border-radius: 0; }
-.theme-bevel .meter-bar.warn::before { background: var(--meter-warn); }
-.theme-bevel .meter-bar.bad::before { background: var(--meter-bad); }
-/* The budget bar: yellow, then orange at 75% and red at 90%. Base's red and amber are too dark here. */
-.theme-bevel .meter-row { --meter-warn: #ff8a3d; --meter-bad: #ff5c5c; }
 .theme-bevel .settings-status.ok { color: var(--add); }
 .theme-bevel .settings-status.bad { color: var(--del); }
 

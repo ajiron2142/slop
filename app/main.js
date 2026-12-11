@@ -910,7 +910,7 @@ const messages = createMessages($('messages'), {
   mine: (m) => editNode(m, editMessage), // edit
 });
 
-const meter = createMeter({ row: $('meter-row'), button: $('meter-btn'), pop: $('meter-pop') });
+const meter = createMeter($('meter-btn'));
 
 let onConnectFolder;
 if (folderSupported) {

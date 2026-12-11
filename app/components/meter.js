@@ -1,13 +1,16 @@
-import { el, onClickOutside } from '../dom.js';
+import { el } from '../dom.js';
 import { fmt } from '../stats.js';
 
 // The usage meter in the chat header: "13% · $0.04", or "$0.04+" when some calls were stopped or
-// failed before their token report, so the cost is at least that. Clicking it opens a summary right
-// below it, with only figures the provider and LiteLLM report: the context window, this chat's cost,
-// and your key's budget (when LiteLLM reports one).
+// failed before their token report, so the cost is at least that. A tap swaps it in place to the exact
+// figures, with only what the provider and LiteLLM report: "1,234 / 200,000 tokens", and your key's
+// budget when LiteLLM reports one. Another tap swaps it back. The exact numbers count up as they come in.
+
+// How long the numbers take to count up, in ms; meter.css eases the width over the same time.
+const COUNT_MS = 450;
 
 // Past 100% (a window LiteLLM gives too small for what the chat already holds) the label says so
-// without a runaway number; the summary still shows the exact tokens.
+// without a runaway number; the exact figures still show the tokens.
 const pct = (sum) => {
   if (sum.percent === 0 && sum.context > 0) {
     return '<1%';
@@ -17,112 +20,99 @@ const pct = (sum) => {
   }
   return `${sum.percent}%`;
 };
-const date = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-// A titled line with the figures on the right: "Context window   1.2k / 32.8k  4%".
-function line(title, detail, figure) {
-  const head = el('div', 'meter-line');
-  const right = el('span', 'meter-detail', detail);
-  if (figure) right.append(el('b', '', figure));
-  head.append(el('span', '', title), right);
-  return head;
-}
-
-function bar(percent, state = '') {
-  const node = el('div', `meter-bar ${state}`);
-  node.style.setProperty('--p', `${Math.min(100, percent)}%`);
-  return node;
-}
-
-function context(sum) {
-  if (sum.limit == null) return [line('Context window', `${fmt.int(sum.context)} tokens`)];
-  return [
-    line('Context window', `${fmt.short(sum.context)} / ${fmt.short(sum.limit)} `, pct(sum)),
-    bar(sum.percent),
-  ];
-}
-
-// Only when LiteLLM reports a budget for your key.
-function budget(key) {
-  if (!key) return [];
-  let percent = 100;
-  if (key.max_budget > 0) {
-    percent = Math.round((key.spend / key.max_budget) * 100);
+// The exact figures: the tokens against the window, the calls not counted, and the key's budget.
+function exactText(sum, key) {
+  let tokens = `${fmt.int(sum.context)} tokens`;
+  if (sum.limit != null) {
+    tokens = `${fmt.int(sum.context)} / ${fmt.int(sum.limit)} tokens`;
   }
-  let resets = '';
-  if (key.budget_reset_at) {
-    resets = `resets ${date(key.budget_reset_at)} `;
-  }
-  let state = '';
-  if (percent >= 90) {
-    state = 'bad';
-  } else if (percent >= 75) {
-    state = 'warn';
-  }
-  return [
-    line('Key budget', resets, `${percent}%`),
-    bar(percent, state),
-    el('div', 'meter-cap', `${fmt.usd2(key.spend)} of ${fmt.usd2(key.max_budget)} spent`),
-  ];
-}
-
-// This chat's cost, the sum of each reply's at its own model's price.
-function chatCost(sum) {
-  let figure = '—';
-  if (sum.cost != null) {
-    figure = fmt.usd(sum.cost);
-    if (sum.missed) {
-      figure += '+';
-    }
-  }
-  const nodes = [line('Chat cost', '', figure)];
+  const parts = [tokens];
   // Calls stopped or failed before their token report: billed, but not in the figures.
-  if (sum.missed) {
-    let calls = 'calls';
-    if (sum.missed === 1) {
-      calls = 'call';
-    }
-    nodes.push(el(
-      'div',
-      'meter-cap',
-      `${sum.missed} ${calls} not counted: stopped or failed before the token report came, so the cost is at least this.`,
-    ));
+  if (sum.missed === 1) {
+    parts.push('1 call not counted');
+  } else if (sum.missed) {
+    parts.push(`${sum.missed} calls not counted`);
   }
-  return nodes;
+  if (key) {
+    parts.push(`${fmt.usd2(key.spend)} of ${fmt.usd2(key.max_budget)} key budget`);
+  }
+  return parts.join(' · ');
 }
 
-export function createMeter({ row, button, pop }) {
+// The text with each number in it at `share` (0 to 1) of its value, with its decimals and commas kept.
+const countTo = (text, share) => text.replace(/\d[\d,]*(\.\d+)?/g, (n) => {
+  const decimals = n.split('.')[1]?.length ?? 0;
+  const value = Number(n.replaceAll(',', '')) * share;
+  return value.toLocaleString('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+    useGrouping: n.includes(','),
+  });
+});
+
+export function createMeter(button) {
   const ring = el('span', 'meter-ring');
   const label = el('span', 'meter-label');
   button.append(ring, label);
 
-  let stopOutside = null;
-  // Named: the button, Escape, a click outside and render all open or close it.
-  const toggle = (open) => {
-    pop.hidden = !open;
-    button.setAttribute('aria-expanded', String(open));
-    stopOutside?.();
-    if (open) {
-      stopOutside = onClickOutside(row, () => toggle(false));
-    } else {
-      stopOutside = null;
+  // Which side shows, the text of each, and the running count's frame.
+  let exact = false;
+  let short = '';
+  let full = '';
+  let frame = 0;
+
+  // Named: a tap shows the other side, counting up to the exact one; render shows the same side at once.
+  const show = (count) => {
+    cancelAnimationFrame(frame);
+    button.setAttribute('aria-pressed', String(exact));
+    let text = short;
+    if (exact) {
+      text = full;
     }
+    if (!count || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      label.style.width = '';
+      label.textContent = text;
+      return;
+    }
+
+    // ---- width ----
+    // Held at the new text's width while the numbers count, so the model beside it doesn't jitter, and
+    // eased there from the old width.
+    const from = label.offsetWidth;
+    label.style.width = '';
+    label.textContent = text;
+    const to = label.offsetWidth;
+    label.style.width = `${from}px`;
+    // Reading the width lays out the old one first, so the change to the new one eases.
+    void label.offsetWidth;
+    label.style.width = `${to}px`;
+
+    // ---- count up ----
+    // The last step always writes the real text, so a cut-short count still ends on the right numbers.
+    const start = performance.now();
+    const step = (now) => {
+      const share = (now - start) / COUNT_MS;
+      if (share >= 1) {
+        label.textContent = text;
+        label.style.width = '';
+        return;
+      }
+      label.textContent = countTo(text, share);
+      frame = requestAnimationFrame(step);
+    };
+    label.textContent = countTo(text, 0);
+    frame = requestAnimationFrame(step);
   };
-  button.addEventListener('click', () => toggle(pop.hidden));
-  row.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !pop.hidden) {
-      toggle(false);
-      button.focus();
-    }
+  button.addEventListener('click', () => {
+    exact = !exact;
+    show(exact);
   });
 
   return {
     render(sum, { key = null } = {}) {
-      row.hidden = !sum;
-      if (!sum) {
-        toggle(false);
-        return;
-      }
+      button.hidden = !sum;
+      if (!sum) return;
       ring.style.setProperty('--p', `${Math.min(100, sum.percent ?? 0)}%`);
       ring.hidden = sum.percent == null;
       let size;
@@ -135,11 +125,12 @@ export function createMeter({ row, button, pop }) {
       if (sum.missed) {
         plus = '+';
       }
-      label.textContent = [
+      short = [
         size,
         sum.cost != null && fmt.usdShort(sum.cost) + plus,
       ].filter(Boolean).join(' · ');
-      pop.replaceChildren(...context(sum), ...chatCost(sum), ...budget(key));
+      full = exactText(sum, key);
+      show(false);
     },
   };
 }
