@@ -135,18 +135,6 @@ export async function getModelInfo(settings) {
   return {};
 }
 
-// Your key's budget from LiteLLM's /key/info: spend and max_budget.
-// Optional: null when the proxy doesn't allow it or the key has no budget.
-export async function getKeyInfo(settings) {
-  try {
-    const info = (await (await request(settings, '/key/info')).json())?.info;
-    if (info?.max_budget != null) return info;
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 // ---- prompt caching ----
 
 // Prompt caching, for providers that cache only what they're told to (Claude through LiteLLM):

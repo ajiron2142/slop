@@ -242,15 +242,6 @@ export async function startMock() {
       }));
     }
     if (req.url === '/model/info') return res.end(JSON.stringify({ data: [] }));
-    // A key with a $50 budget, $12.40 spent.
-    if (req.url === '/key/info') {
-      return res.end(JSON.stringify({
-        info: {
-          spend: 12.4,
-          max_budget: 50,
-        },
-      }));
-    }
     if (req.url !== '/v1/chat/completions') return res.writeHead(404).end();
 
     let raw = '';

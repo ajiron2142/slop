@@ -11,7 +11,7 @@ import { openApp, idle, unfold } from './helpers.mjs';
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const site = await startSite(ROOT); const mock = await startMock();
 const browser = await chromium.launch();
-const DELAY = { '/v1/models': 150, '/v2/model/info': 600, '/model/info': 600, '/key/info': 250 };
+const DELAY = { '/v1/models': 150, '/v2/model/info': 600, '/model/info': 600 };
 const RUNS = 5;
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

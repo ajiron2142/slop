@@ -24,8 +24,8 @@
   -webkit-mask: radial-gradient(circle, transparent 4px, #000 4.5px);
   mask: radial-gradient(circle, transparent 4px, #000 4.5px);
 }
-/* The width eases to the new text's over the time meter.js counts the numbers up. */
-.meter-label { overflow: hidden; text-align: left; transition: width 0.45s ease-out; }
+/* On a phone the exact figures wrap, and wrapped lines read best from the left. */
+.meter-label { text-align: left; }
 
 /* Narrow screens have no room for both the exact figures and the chat title: the figures wrap within a
    set width and take the title's place while they show. */

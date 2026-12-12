@@ -86,6 +86,8 @@ export default async function ({ browser, site, mock, check }) {
   idp.expiresIn = 30; // the next token (at-3) lasts 30 seconds, so the one after replaces it before use
   mock.rejected.add('at-2');
   await send(p, 'echo near expiry');
+  // The 401 above handed out at-3; the next request finds it close to expiring.
+  await send(p, 'echo after near expiry');
   check('a token close to expiring is refreshed on its own, with the new refresh token', mock.auths.at(-1) !== 'Bearer at-3' && mock.auths.includes('Bearer at-4') && idp.grants.slice(2).every((g) => g === 'refresh_token'));
   idp.expiresIn = 3600;
 

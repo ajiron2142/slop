@@ -1,27 +1,21 @@
-// The usage meter and "Show detailed stats": context, chat cost and key budget, tap to swap, switching models,
+// The usage meter and "Show detailed stats": context, chat cost, tap to swap, switching models,
 // free and unpriced models, cut-off and stopped replies, phone layout.
 import { openApp, idle, send, pickModel, until } from '../helpers.mjs';
 
 export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
   const label = () => p.textContent('#meter-btn');
-  // Taps the meter and returns every text it showed until the count was done, and what it ended on.
-  // The count holds the label's width while it runs, and lets go on its last step.
+  // Taps the meter and returns every text it showed over the next two frames, and what it ended on.
   const swap = () => p.evaluate(() => new Promise((done) => {
     const btn = document.getElementById('meter-btn');
     const seen = [];
     const watch = new MutationObserver(() => seen.push(btn.textContent));
     watch.observe(btn, { subtree: true, childList: true, characterData: true });
     btn.click();
-    const wait = () => {
-      if (btn.querySelector('.meter-label').style.width) {
-        setTimeout(wait, 50);
-        return;
-      }
+    requestAnimationFrame(() => requestAnimationFrame(() => {
       watch.disconnect();
       done({ seen, end: btn.textContent, pressed: btn.getAttribute('aria-pressed') });
-    };
-    wait();
+    }));
   }));
 
   check('meter is hidden before the first reply', await p.isHidden('#meter-btn'));
@@ -29,22 +23,17 @@ export default async function ({ browser, site, mock, check }) {
   const short = await label();
   check('meter shows context % and cost', /^(<1|\d+)% · (<\$0\.01|\$\d)/.test(short));
   const exact = await swap();
-  check('a tap swaps it in place to the exact tokens and the key budget', /^[\d,]+ \/ 200,000 tokens · \$12\.40 of \$50\.00 key budget$/.test(exact.end) && exact.pressed === 'true');
-  check('the numbers count up to it from lower ones', exact.seen.some((t) => t !== exact.end && t.includes('of')) && exact.seen.at(-1) === exact.end);
+  check('a tap swaps it in place to the exact tokens', /^[\d,]+ \/ 200,000 tokens$/.test(exact.end) && exact.pressed === 'true');
+  check('the exact figures show at once, with no count', exact.seen.every((t) => t === exact.end));
   const back = await swap();
   check('another tap swaps straight back to the short figures', back.end === short && back.pressed === 'false' && back.seen.every((t) => t === short));
   check('a tap opens no pop-up: the meter changes in place', await p.evaluate(() => !document.querySelector('.chat-header [role="dialog"]')));
   check('the meter sits in the header with the model', await p.evaluate(() => document.querySelector('.chat-header #meter-btn') !== null));
   await p.focus('#meter-btn');
   await p.keyboard.press('Enter');
-  check('the keyboard swaps it too', await until(async () => (await label()).includes('$12.40 of $50.00 key budget')));
+  check('the keyboard swaps it too', await until(async () => (await label()) === exact.end));
   await p.keyboard.press('Enter');
   check('and back', await until(async () => (await label()) === short));
-  await p.emulateMedia({ reducedMotion: 'reduce' });
-  const still = await swap();
-  check('with reduced motion it swaps straight to the exact figures, with no count', still.seen.every((t) => t === still.end) && still.end.includes('$12.40 of $50.00 key budget'));
-  await swap();
-  await p.emulateMedia({ reducedMotion: null });
   check('no Stats button while detailed stats are off', (await p.$$('.stats-btn')).length === 0);
 
   await p.click('#settings-btn');
@@ -165,7 +154,7 @@ export default async function ({ browser, site, mock, check }) {
     && (await p.textContent('.msg.assistant:last-of-type .reply-note')).startsWith("Didn't finish: the connection ended")
     && (await p.textContent('.msg.assistant:last-of-type .stats-head')).startsWith("Didn't finish"));
   check('a call that ended without its token report makes the chat\'s cost a lower bound: "+" and a note', (await label()).endsWith('+')
-    && (await swap()).end.includes(' · 1 call not counted · '));
+    && (await swap()).end.endsWith(' · 1 call not counted'));
   await swap();
   await send(p, 'twodrop please');
   await p.click('.msg.assistant:last-of-type .stats-btn');
@@ -256,10 +245,10 @@ export default async function ({ browser, site, mock, check }) {
   // A new chat hides the meter, so it shows once the opened chat is drawn.
   await p.waitForSelector('#meter-btn', { state: 'visible' });
   check('on a phone the meter shows its figures too, not just the ring', (await p.locator('#meter-btn .meter-label').boundingBox()).width > 0);
-  // Real chat titles and LiteLLM model names are long; the longest exact figures still fit beside them.
+  // Real chat titles and LiteLLM model names are long; the exact figures still fit beside them.
   await p.$eval('.chat-title', (h) => { h.textContent = 'Why is route-service stuck in CrashLoopBackOff'; });
   await p.$eval('#model-picker .model', (b) => { b.textContent = 'bedrock-claude-opus-4-1-20250805-v1:0'; });
-  check('a tap on a phone swaps it too', (await swap()).end.includes('$12.40 of $50.00 key budget'));
+  check('a tap on a phone swaps it too', (await swap()).end.endsWith(' / 200,000 tokens'));
   // In every theme: inside the screen, and no line of the figures spills out of the meter's box.
   const spills = await p.evaluate(async () => {
     const { listThemes, applyTheme } = await import('./app/theme.js');
