@@ -270,6 +270,11 @@ export default async function ({ browser, site, mock, check }) {
   let spillNote = '';
   if (spills.length) spillNote = ` (${spills.join(', ')})`;
   check(`the exact figures fit in the header on a phone, in every theme${spillNote}`, spills.length === 0);
+  // The click goes through the page: on a phone the button sits in the closed sidebar.
+  await p.$eval('#new-chat', (b) => b.click());
+  check('a new chat on a phone shows its title, though the hidden meter is still on the exact side', await p.isHidden('#meter-btn')
+    && await p.getAttribute('#meter-btn', 'aria-pressed') === 'true'
+    && await p.$eval('.chat-title', (h) => getComputedStyle(h).display !== 'none'));
   check('no errors in the browser console', errors.length === 0);
   if (errors.length) console.log('    ', errors.join('\n     '));
   await context.close();

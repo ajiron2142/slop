@@ -28,8 +28,9 @@
 .meter-label { text-align: left; }
 
 /* Narrow screens have no room for both the exact figures and the chat title: the figures wrap within a
-   set width and take the title's place while they show. */
+   set width and take the title's place while they show. A hidden meter (a new chat) keeps its side for
+   the next chat, so it gives the title back. */
 @container (max-width: 520px) {
   .meter { flex: none; max-width: 210px; padding: 4px 6px; white-space: normal; }
-  .chat-header:has(.meter[aria-pressed="true"]) .chat-title { display: none; }
+  .chat-header:has(.meter[aria-pressed="true"]:not([hidden])) .chat-title { display: none; }
 }
