@@ -42,6 +42,7 @@ import { // git
   gitStatusOf, // git
 } from './git/git.js'; // git
 import { editNode } from './edit/edit.js'; // edit
+import { createSpeak } from './speak/speak.js'; // speak
 
 const state = {
   settings: null,
@@ -95,6 +96,7 @@ const openSettings = (message) => {
   gitlab.draw(); // gitlab
   m365.draw(); // m365
   mcp.draw(); // mcp
+  speak.draw(); // speak
   settings.open(message);
 };
 
@@ -626,6 +628,8 @@ async function complete(chat) {
     await reloadChatList();
     if (finish && msg.content && !chat.meta.titled) nameChat(chat); // titles
   }
+  // speak: with the switch on, a reply you didn't stop is read once it's finished, in the chat you're in.
+  if (finish && finish !== 'stopped' && state.active?.meta.id === chat.meta.id) speak.finished(msg); // speak
   render();
 }
 
@@ -888,12 +892,21 @@ const mcp = createMcp({
   onChange: () => render(),
 });
 
+// speak: its part of Settings, the Listen button beside each reply's Copy and the switch by the message box.
+const speak = createSpeak({
+  box: $('speak-settings'),
+  auto: $('speak-auto'),
+  getSettings: () => state.settings,
+  saveSettings: changeSettings,
+});
+
 const activity = createActivity({ flow: createFlow() }); // activity, flow
 const messages = createMessages($('messages'), {
   onRetry: retry,
   activity: (m) => activity.node(state.active?.meta.id, m), // activity
   codeBlock: (lang, text) => patchBlock(lang, text), // patch
   mine: (m) => editNode(m, editMessage), // edit
+  reply: (m) => speak.button(m), // speak
 });
 
 const meter = createMeter($('meter-btn'));
@@ -988,6 +1001,7 @@ const settings = createSettings({
     m365.disconnect(); // m365
     state.settings = await loadSettings();
     mcp.draw(); // mcp: no servers left
+    speak.draw(); // speak: the switch goes back to off
     state.active = null;
     state.draftFolder = null;
     state.draftM365 = false; // m365
@@ -1086,6 +1100,7 @@ async function init() {
   navigator.storage?.persist?.().catch(() => {});
   const { config, note: configNote } = await readConfig();
   state.settings = await loadSettings();
+  speak.draw(); // speak: the switch as saved
   applyTheme(state.settings.theme);
   sidebar.setCollapsed(state.settings.sidebarCollapsed);
   rememberForBoot({ collapsed: state.settings.sidebarCollapsed });
