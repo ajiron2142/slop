@@ -1,5 +1,5 @@
 // Read aloud (optional add-on): a finished reply has a Listen button and a reply being written has none;
-// what's read leaves out code; the voice and the switch by the message box are kept; the voice comes from
+// what's read leaves out code; the switch by the message box is kept; the voice comes from
 // the meep files slop carries, which match their checksums, and nothing is fetched from anywhere but slop
 // itself; with the switch on, a new reply is read once it's finished. meep needs WebGPU: a browser with it
 // speaks (the button turns into Stop), and one without it says Voice failed and why.
@@ -53,13 +53,8 @@ export default async function ({ browser, site, mock, check }) {
 
   await p.click('#settings-btn');
   check('Settings has Read aloud in a fold of its own', (await unfold(p, '#speak-settings')) === 'Read aloud voice');
-  const pickers = () => p.$$eval('#speak-settings .picker .model', (bs) => bs.map((b) => b.textContent));
-  check('it has only the voice, starting as Lady Maria', (await pickers()).join('|') === 'Lady Maria · British woman');
-  await p.click('#speak-settings .picker .model');
-  await p.keyboard.type('Heart');
-  await p.keyboard.press('Enter');
-  check('picking a voice shows it', await until(async () => (await pickers()).join('|') === 'Heart · American woman'));
-
+  check('it has the Try button and no voice to pick, since slop carries one',
+    (await p.$('#speak-settings .speak-btn')) !== null && (await p.$('#speak-settings .picker')) === null);
   // The real voice, from vendor/meep/: Stop once it's speaking, or Voice failed without WebGPU.
   const gpu = await p.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
   const tryText = () => p.textContent('#speak-settings .speak-btn');
@@ -67,7 +62,7 @@ export default async function ({ browser, site, mock, check }) {
   if (gpu) {
     const ok = await until(async () => (await tryText()) === 'Stop', 120000);
     check('Try this voice speaks, with the model and voice slop carries', ok);
-    check('it loaded Heart\'s voice from slop itself', ours.some((u) => u.endsWith('/vendor/meep/heart.safetensors')));
+    check('it loaded Lady Maria\'s voice from slop itself', ours.some((u) => u.endsWith('/vendor/meep/lady_maria.safetensors')));
     await p.click('#speak-settings .speak-btn');
     check('and Stop stops it', await until(async () => (await tryText()) === 'Try this voice', 5000));
   } else {
@@ -85,10 +80,6 @@ export default async function ({ browser, site, mock, check }) {
   await p.reload();
   await p.waitForSelector('#settings-btn');
   check('and stays on after a reload', (await pressed()) === 'true');
-  await p.click('#settings-btn');
-  await unfold(p, '#speak-settings');
-  check('the voice is kept after a reload too', (await pickers()).join('|') === 'Heart · American woman');
-  await p.click('#close-settings');
 
   await send(p, 'echo read me');
   const last = '.msg.assistant:last-of-type .speak-btn';

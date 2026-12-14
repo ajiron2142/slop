@@ -1,13 +1,12 @@
 import { el } from '../dom.js';
 import { renderMarkdown } from '../markdown.js';
-import { createPicker } from '../components/picker.js';
 import { load, speakStream } from '../../vendor/meep/meep.js';
 
 // Read aloud (optional add-on): a Listen button beside each finished reply's Copy reads it with meep, a small
 // open voice model that runs in this browser on the graphics card (WebGPU), sentence by sentence, so it starts
 // speaking after the first sentence. Code blocks aren't read. A speaker switch by the message box reads
-// each new reply as soon as it's finished. Its part of Settings picks the voice, with a Try button. The
-// model and voices come with slop (vendor/meep/), so nothing is fetched from anywhere else or sent.
+// each new reply as soon as it's finished. Its part of Settings has a Try button. The
+// model and its one voice come with slop (vendor/meep/), so nothing is fetched from anywhere else or sent.
 //
 // To remove it: delete app/speak/, vendor/meep/ and tests/suites/speak.mjs, every line tagged "speak"
 // (main.js, components/messages.js, index.html, tests/run.mjs), and the Read aloud lines in README.md and
@@ -16,12 +15,8 @@ import { load, speakStream } from '../../vendor/meep/meep.js';
 const SPEAKER_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>';
 const STOP_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>';
 
-// The voices in vendor/meep/ (meep.json lists the same ones).
-const VOICES = [
-  ['lady_maria', 'Lady Maria', 'British woman'],
-  ['heart', 'Heart', 'American woman'],
-];
-const DEFAULT_VOICE = 'lady_maria';
+// The one voice slop carries in vendor/meep/: Lady Maria, a French woman reading in English.
+const VOICE = 'lady_maria';
 
 // What gets read: the reply's words as they show, one line per paragraph, line break, list item, heading
 // or table row (each line is read as its own sentence), without code blocks.
@@ -42,22 +37,16 @@ export function speakable(markdown) {
     .join('\n');
 }
 
-// `getSettings()` gives the voice and the switch; `saveSettings(changes)` asks main.js to keep a new one.
+// `getSettings()` gives the switch; `saveSettings(changes)` asks main.js to keep a new one.
 // `auto` is the switch's button by the message box.
 export function createSpeak({ box, auto, getSettings, saveSettings }) {
-  // Each voice is loaded on its first Read aloud, so a page that never speaks never loads one. Kept by
-  // name, so the second reading starts at once.
-  const models = new Map();
+  // The voice loads on the first Read aloud, so a page that never speaks never loads it. Kept, so the
+  // second reading starts at once.
+  let loaded = null;
   // What's reading now: which button (a reply's timestamp, or "try"), its run id, its audio and its
   // stream. null when nothing reads.
   let playing = null;
 
-  // A voice saved earlier that slop no longer carries falls back to the first one.
-  const voiceOf = () => {
-    const saved = getSettings().speakVoice;
-    if (VOICES.some(([id]) => id === saved)) return saved;
-    return DEFAULT_VOICE;
-  };
   // Settings load after this is made, so until then the switch reads as off.
   const autoOf = () => getSettings()?.speakAuto === true;
 
@@ -106,14 +95,14 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
   }
 
   // A failed load is forgotten, so the next Listen tries again.
-  function model(voice) {
-    if (!models.has(voice)) {
-      models.set(voice, load('./', voice).catch((e) => {
-        models.delete(voice);
+  function model() {
+    if (!loaded) {
+      loaded = load('./', VOICE).catch((e) => {
+        loaded = null;
         throw e;
-      }));
+      });
     }
-    return models.get(voice);
+    return loaded;
   }
 
   async function start(key, text) {
@@ -132,7 +121,7 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
     show(key);
     let tts = null;
     try {
-      tts = await model(voiceOf());
+      tts = await model();
     } catch (e) {
       if (playing === now) failed(key, e.message || 'The voice didn\'t load.');
       return;
@@ -188,19 +177,6 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
 
   // ---- settings ----
 
-  const voiceItems = VOICES.map(([id, name, who]) => ({ id, name: `${name} · ${who}` }));
-
-  const voiceField = el('div', 'field', 'Voice');
-  const voiceRoot = el('div', 'picker block');
-  voiceField.append(voiceRoot);
-  const voices = createPicker(voiceRoot, {
-    label: 'Voice',
-    onSelect: (id) => {
-      saveSettings({ speakVoice: id });
-      voices.set(voiceItems, id);
-    },
-  });
-
   const tryBtn = el('button', 'btn speak-btn');
   tryBtn.type = 'button';
   tryBtn.dataset.key = 'try';
@@ -210,17 +186,15 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
       stop();
       return;
     }
-    const name = VOICES.find(([id]) => id === voiceOf())[1];
-    start('try', `Hi, I'm ${name}. This is how I'll read replies to you.`);
+    start('try', 'Hi, I\'m Lady Maria. This is how I\'ll read replies to you.');
   });
-  const hint = el('p', 'hint', 'The voice comes with slop and runs in this browser, so nothing you read is sent anywhere. '
+  const hint = el('p', 'hint', 'The voice, Lady Maria, comes with slop and runs in this browser, so nothing you read is sent anywhere. '
     + 'It needs a browser with WebGPU, such as Chrome or Edge.');
 
   function draw() {
-    voices.set(voiceItems, voiceOf());
     look(tryBtn, 'try');
     drawAuto();
-    box.replaceChildren(voiceField, tryBtn, hint);
+    box.replaceChildren(tryBtn, hint);
   }
 
   return { button, draw, finished };
