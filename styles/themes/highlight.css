@@ -345,7 +345,9 @@
 /* Top of the side panel (rebel's pick): plain tan, no line, no name, lined up with the 64px black header. */
 :root .theme-highlight .chat-header { box-sizing: border-box; min-height: 64px; } /* at least 64px: on a phone the tapped token
    figures wrap to two lines, and the black band grows with them instead of the cream words spilling onto tan */
-:root .theme-highlight.sidebar { position: relative; }
+/* Wide windows only: on a narrow one (a phone, or a Mac window at half the screen) the panel must stay slop's
+   fixed slide-over. Made relative there, it took a row of its own and pushed the chat down the page. */
+@media (min-width: 761px) { :root .theme-highlight.sidebar { position: relative; } }
 :root .theme-highlight.sidebar > * { position: relative; z-index: 1; }
 :root .theme-highlight .collapse-btn { margin-top: 0; margin-bottom: 16px; }
 /* The collapse icon: solid black on tan, never slop's faded grey (highlight.css's ".theme-highlight .sidebar"
