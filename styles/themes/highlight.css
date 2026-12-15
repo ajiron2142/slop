@@ -570,3 +570,17 @@
 /* Settings status (found / not found): the theme's own green and red, like the GitLab check. */
 .theme-highlight .settings-status.ok { color: var(--add); }
 .theme-highlight .settings-status.bad { color: var(--del); }
+
+/* Read aloud (app/speak, when it's in): the speaker switch by the message box is a black square like +, and
+   yellow when it's on, the theme's marker colour. Listen already looks like Copy, black while it reads. */
+:root:root .theme-highlight .composer .speak-auto {
+  width: 40px; height: 40px; color: var(--surface); background: var(--ink); box-shadow: var(--drop);
+}
+:root:root .theme-highlight .composer .speak-auto[aria-pressed="true"] {
+  color: var(--ink); background: var(--accent); border: 2px solid var(--ink);
+}
+@media (hover: hover) { :root:root .theme-highlight .composer .speak-auto:hover { background: var(--ink); } }
+@media (hover: hover) {
+  :root:root .theme-highlight .composer .speak-auto[aria-pressed="true"]:hover { background: var(--accent); }
+}
+:root:root .theme-highlight .composer .speak-auto:active { transform: translate(2px, 2px); box-shadow: none; }
