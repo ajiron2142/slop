@@ -537,7 +537,9 @@
   :root .theme-highlight.sidebar #collapse-btn::after { transition: none; } }
 
 /* Patches (diff view): the same look as a code block. A tan head with a 2px black line and the small shadow,
-   then black with cream text. Added and removed lines use a lighter green and red that read on black. */
+   then black with cream text. Removed lines use the code block's red (--code-keyword); added lines a vibrant green
+   that matches it and the code's yellow and blue (rebel's ask). */
+.theme-highlight { --code-green: #2fd35b; --code-addition: var(--code-green); } /* diff code blocks match too */
 .theme-highlight .patch { background: var(--ink); border: 2px solid var(--ink); border-radius: 0; box-shadow: var(--drop); }
 .theme-highlight .patch-head { font-size: 13px; color: var(--brown); background: var(--bg); border-bottom: 2px solid var(--ink); }
 .theme-highlight .patch-head b { font-weight: 700; color: var(--ink); }
@@ -550,12 +552,12 @@
 .theme-highlight .patch-row:is(:hover, [aria-expanded="true"]) { background: #f6efe01a; }
 .theme-highlight .patch-tw { color: #f6efe099; }
 .theme-highlight .patch-tag { border-radius: 0; }
-.theme-highlight .patch-tag.new { color: #6fd08c; }
-.theme-highlight .patch-tag.deleted { color: #ff7a6e; }
+.theme-highlight .patch-tag.new { color: var(--code-green); }
+.theme-highlight .patch-tag.deleted { color: var(--code-keyword); }
 .theme-highlight .patch-tag.renamed { color: #f6efe099; }
 .theme-highlight .patch .patch-diff { color: var(--code-ink); }
-.theme-highlight .patch-diff .add { color: #6fd08c; }
-.theme-highlight .patch-diff .del { color: #ff7a6e; }
+.theme-highlight .patch-diff .add { color: var(--code-green); }
+.theme-highlight .patch-diff .del { color: var(--code-keyword); }
 .theme-highlight .patch-diff .hunk { color: #f6efe099; }
 .theme-highlight .patch-foot { color: #f6efe099; border-top-color: #f6efe033; }
 .theme-highlight .patch-note { color: var(--brown); }
