@@ -241,19 +241,20 @@
 :root .theme-highlight.settings .settings-close {
   position: sticky; top: 0; z-index: 2; display: grid; width: 44px; height: 44px; margin: 0 0 -44px calc(100% - 22px);
   border-radius: 0; color: var(--panel); background: none; }
-/* Settings: no scroll bar (rebel's pick). One standard property; it still scrolls by wheel, trackpad or swipe. */
-.theme-highlight.settings { scrollbar-width: none; }
-/* Scroll bars (rebel's pick): thin, faint, no arrows, in the main chat and the chat list.
+/* Settings and the chat list: no scroll bar (rebel's picks). One standard property; both still scroll by wheel,
+   trackpad or swipe. */
+:root :is(.theme-highlight.settings, .theme-highlight .chat-list) { scrollbar-width: none; }
+/* Scroll bars (rebel's pick): thin, faint, no arrows, in the main chat.
    Chrome, Edge and Safari use the -webkit- rules; Chrome only follows those while the standard properties stay at
    auto. Firefox (no arrows anyway) gets the standard thin line in the @supports block. */
 /* slop's base sets scrollbar-color on .themed (and it inherits), so put it back to auto here. */
-:root :is(.theme-highlight .messages, .theme-highlight .chat-list) { scrollbar-color: auto; scrollbar-width: auto; }
-:root :is(.theme-highlight .messages, .theme-highlight .chat-list)::-webkit-scrollbar { width: 8px; height: 8px; }
-:root :is(.theme-highlight .messages, .theme-highlight .chat-list)::-webkit-scrollbar-track { background: transparent; }
-:root :is(.theme-highlight .messages, .theme-highlight .chat-list)::-webkit-scrollbar-thumb { background: #16141647; }
-:root :is(.theme-highlight .messages, .theme-highlight .chat-list)::-webkit-scrollbar-button { display: none; }
+:root .theme-highlight .messages { scrollbar-color: auto; scrollbar-width: auto; }
+:root .theme-highlight .messages::-webkit-scrollbar { width: 8px; height: 8px; }
+:root .theme-highlight .messages::-webkit-scrollbar-track { background: transparent; }
+:root .theme-highlight .messages::-webkit-scrollbar-thumb { background: #16141647; }
+:root .theme-highlight .messages::-webkit-scrollbar-button { display: none; }
 @supports (-moz-appearance: none) {
-  :root :is(.theme-highlight .messages, .theme-highlight .chat-list) { scrollbar-width: thin; scrollbar-color: #16141647 transparent; } }
+  :root .theme-highlight .messages { scrollbar-width: thin; scrollbar-color: #16141647 transparent; } }
 @media (hover: hover) { :root .theme-highlight.settings .settings-close:hover { color: #ffffff; background: none; } }
 /* Section names: plain bold, not small capitals. */
 :root .theme-highlight .settings-sec { font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--brown); }
