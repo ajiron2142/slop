@@ -1,6 +1,5 @@
 import { el } from '../dom.js';
 import { renderMarkdown } from '../markdown.js';
-import { load, speakStream } from '../../vendor/meep/meep.js';
 
 // Read aloud (optional add-on): a Listen button beside each finished reply's Copy reads it with meep, a small
 // open voice model that runs in this browser on the graphics card (WebGPU), sentence by sentence, so it starts
@@ -43,6 +42,8 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
   // The voice loads on the first Read aloud, so a page that never speaks never loads it. Kept, so the
   // second reading starts at once.
   let loaded = null;
+  // meep itself, loaded with the voice, so a missing or broken meep file can't stop the rest of slop.
+  let meep = null;
   // What's reading now: which button (a reply's timestamp, or "try"), its run id, its audio and its
   // stream. null when nothing reads.
   let playing = null;
@@ -97,8 +98,12 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
   // A failed load is forgotten, so the next Listen tries again.
   function model() {
     if (!loaded) {
-      loaded = load('./', VOICE).catch((e) => {
-        loaded = null;
+      loaded = import('../../vendor/meep/meep.js').then((m) => {
+        meep = m;
+        return m.load('./', VOICE);
+      }).catch((e) => {
+        // No WebGPU won't change until another browser, so that failure is kept and not fetched again.
+        if (!/WebGPU/.test(e.message)) loaded = null;
         throw e;
       });
     }
@@ -119,7 +124,7 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
     model().then((tts) => {
       // Stopped, or another reading started, while the voice loaded.
       if (playing !== now) return;
-      now.speech = speakStream(tts, { context: ctx });
+      now.speech = meep.speakStream(tts, { context: ctx });
       now.status = 'Stop';
       show(key);
       for (const words of now.waiting) now.speech.push(words);
@@ -184,12 +189,13 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
   // ---- the switch: read each new reply ----
 
   function drawAuto() {
+    if (!auto) return;
     const on = autoOf();
     auto.setAttribute('aria-pressed', String(on));
     auto.title = 'Read new replies aloud';
     if (on) auto.title = 'New replies are read aloud. Click to stop that.';
   }
-  auto.addEventListener('click', () => {
+  auto?.addEventListener('click', () => {
     const on = !autoOf();
     saveSettings({ speakAuto: on });
     if (!on) stop();
@@ -197,15 +203,14 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
   });
 
   // Reading while the reply is written (trial): the lines that can't change any more are read as they
-  // come. The last line may still grow, and a code block still open isn't read at all.
+  // come. The line still being written waits, and a code block still open isn't read at all.
   function lines(content, done) {
     let text = content;
     if (!done) text = content.slice(0, content.lastIndexOf('\n') + 1);
     const fences = [...text.matchAll(/^ {0,3}(```|~~~)/gm)];
     if (fences.length % 2 === 1) text = text.slice(0, fences.at(-1).index);
-    const all = speakable(text).split('\n').filter(Boolean);
-    if (!done) all.pop();
-    return all;
+    // Every line up to a line break is whole: replies treat a single line break as a break.
+    return speakable(text).split('\n').filter(Boolean);
   }
 
   // The reply being read as it's written: its key, its reading and how many lines it has had.
@@ -220,12 +225,22 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
   // main.js calls this as a reply is written. With the switch on, its first lines are read while the rest
   // comes. A reading you stopped stays stopped.
   function writing(msg) {
+    try {
+      heardSoFar(msg);
+    } catch (e) {
+      // A reading that fails mustn't stop the reply from being written.
+      console.error(e);
+    }
+  }
+
+  function heardSoFar(msg) {
     const key = String(msg.ts);
     if (live?.key === key) {
       if (playing === live.now) feed(msg.content, false);
       return;
     }
-    if (!autoOf()) return;
+    // Without WebGPU there's no voice; the reply's Listen says why once it's finished.
+    if (!autoOf() || !navigator.gpu) return;
     live = { key, now: begin(key), said: 0 };
     feed(msg.content, false);
   }
@@ -233,6 +248,14 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
   // main.js calls this when a reply has finished: the rest of it is read. `stopped` (you stopped the reply,
   // or went to another chat) ends the reading with what it already has.
   function finished(msg, stopped = false) {
+    try {
+      heardAll(msg, stopped);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function heardAll(msg, stopped) {
     const key = String(msg.ts);
     if (live?.key === key) {
       if (playing !== live.now) return;
@@ -241,6 +264,12 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
       return;
     }
     if (autoOf() && !stopped && msg.content) start(key, speakable(msg.content));
+  }
+
+  // main.js calls this when it takes a reply's text before a tool call out of the reply (it becomes a step
+  // note). What was already read of it stays read, and the reply's own lines are counted from here.
+  function rewound(msg) {
+    if (live?.key === String(msg.ts)) live.said = lines(msg.content, false).length;
   }
 
   // ---- settings ----
@@ -265,5 +294,5 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
     box.replaceChildren(tryBtn, hint);
   }
 
-  return { button, draw, writing, finished };
+  return { button, draw, writing, finished, rewound };
 }

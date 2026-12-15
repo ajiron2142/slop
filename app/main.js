@@ -476,7 +476,7 @@ async function complete(chat) {
           firstAt ??= performance.now();
           text += delta;
           msg.content += delta;
-          if (state.active === chat) speak.writing(msg); // speak
+          if (state.active === chat && delta.includes('\n')) speak.writing(msg); // speak: whole lines only
           if (frame) return;
           // Repaint once per frame; very long replies repaint less often, since each repaint
           // re-renders the whole reply's markdown (up to 150 ms apart at ~30,000 characters).
@@ -531,6 +531,7 @@ async function complete(chat) {
       if (text.trim()) { // activity
         act.note(text.trim()); // activity
         msg.content = msg.content.slice(0, -text.length); // activity
+        speak.rewound(msg); // speak
       } // activity
       // The round's calls all start at once (they only read, so none waits on another); their results
       // go back in the order the model asked for them.
@@ -622,6 +623,10 @@ async function complete(chat) {
   // still counts.
   if (used.missed) chat.meta.missed = (chat.meta.missed ?? 0) + used.missed;
   state.streaming = null;
+  // speak: with the switch on, the rest of a reply you didn't stop is read, in the chat you're in. Before
+  // saving, so a failed save can't leave the reading waiting.
+  const unheard = !finish || finish === 'stopped' || state.active?.meta.id !== chat.meta.id; // speak
+  speak.finished(msg, unheard); // speak
   if (!chat.deleted) {
     chat.meta.updated = Date.now();
     // Not the reply that just started.
@@ -629,9 +634,6 @@ async function complete(chat) {
     await reloadChatList();
     if (finish && msg.content && !chat.meta.titled) nameChat(chat); // titles
   }
-  // speak: with the switch on, the rest of a reply you didn't stop is read, in the chat you're in.
-  const unheard = !finish || finish === 'stopped' || state.active?.meta.id !== chat.meta.id; // speak
-  speak.finished(msg, unheard); // speak
   render();
 }
 
