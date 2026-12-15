@@ -5,7 +5,7 @@ import { load, speakStream } from '../../vendor/meep/meep.js';
 // Read aloud (optional add-on): a Listen button beside each finished reply's Copy reads it with meep, a small
 // open voice model that runs in this browser on the graphics card (WebGPU), sentence by sentence, so it starts
 // speaking after the first sentence. Code blocks aren't read. A speaker switch by the message box reads
-// each new reply as soon as it's finished. Its part of Settings has a Try button. The
+// each new reply while it's written (trial), a line at a time. Its part of Settings has a Try button. The
 // model and its one voice come with slop (vendor/meep/), so nothing is fetched from anywhere else or sent.
 //
 // To remove it: delete app/speak/, vendor/meep/ and tests/suites/speak.mjs, every line tagged "speak"
@@ -105,35 +105,61 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
     return loaded;
   }
 
-  async function start(key, text) {
+  // A reading takes its words in parts: all at once for Listen, line by line while a reply is written. Words
+  // that come while the voice loads wait in `waiting`. `ended` means no more words come.
+  function begin(key) {
     stop();
-    if (!text) {
-      show(key, 'Nothing to read');
-      setTimeout(() => show(key), 1500);
-      return;
-    }
     // Made on the click itself where there is one: browsers only let a page start sound after you've
     // clicked or typed in it. An auto-read comes after you sent a message, so that counts too.
     const ctx = new AudioContext();
     ctx.resume();
-    const now = { key, ctx, speech: null, status: 'Loading voice…' };
+    const now = { key, ctx, speech: null, status: 'Loading voice…', waiting: [], ended: false };
     playing = now;
     show(key);
-    let tts = null;
-    try {
-      tts = await model();
-    } catch (e) {
+    model().then((tts) => {
+      // Stopped, or another reading started, while the voice loaded.
+      if (playing !== now) return;
+      now.speech = speakStream(tts, { context: ctx });
+      now.status = 'Stop';
+      show(key);
+      for (const words of now.waiting) now.speech.push(words);
+      if (now.ended) close(now);
+    }, (e) => {
       if (playing === now) failed(key, e.message || 'The voice didn\'t load.');
-      return;
+    });
+    return now;
+  }
+
+  function say(now, words) {
+    if (now.speech) {
+      now.speech.push(words);
+    } else {
+      now.waiting.push(words);
     }
-    // Stopped, or another reading started, while the voice loaded.
-    if (playing !== now) return;
-    now.speech = speakStream(tts, { context: ctx });
-    now.status = 'Stop';
-    show(key);
-    now.speech.push(text);
+  }
+
+  // Lets the last words play, then ends the reading.
+  async function close(now) {
     await now.speech.end();
     if (playing === now) stop();
+  }
+
+  function finish(now) {
+    if (now.ended) return;
+    now.ended = true;
+    if (now.speech) close(now);
+  }
+
+  function start(key, text) {
+    if (!text) {
+      stop();
+      show(key, 'Nothing to read');
+      setTimeout(() => show(key), 1500);
+      return;
+    }
+    const now = begin(key);
+    say(now, text);
+    finish(now);
   }
 
   // The button under a finished reply.
@@ -170,9 +196,51 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
     drawAuto();
   });
 
-  // main.js calls this when a reply has finished; with the switch on, it's read straight away.
-  function finished(msg) {
-    if (autoOf() && msg.content) start(String(msg.ts), speakable(msg.content));
+  // Reading while the reply is written (trial): the lines that can't change any more are read as they
+  // come. The last line may still grow, and a code block still open isn't read at all.
+  function lines(content, done) {
+    let text = content;
+    if (!done) text = content.slice(0, content.lastIndexOf('\n') + 1);
+    const fences = [...text.matchAll(/^ {0,3}(```|~~~)/gm)];
+    if (fences.length % 2 === 1) text = text.slice(0, fences.at(-1).index);
+    const all = speakable(text).split('\n').filter(Boolean);
+    if (!done) all.pop();
+    return all;
+  }
+
+  // The reply being read as it's written: its key, its reading and how many lines it has had.
+  let live = null;
+
+  function feed(content, done) {
+    const all = lines(content, done);
+    for (const line of all.slice(live.said)) say(live.now, `${line}\n`);
+    live.said = Math.max(live.said, all.length);
+  }
+
+  // main.js calls this as a reply is written. With the switch on, its first lines are read while the rest
+  // comes. A reading you stopped stays stopped.
+  function writing(msg) {
+    const key = String(msg.ts);
+    if (live?.key === key) {
+      if (playing === live.now) feed(msg.content, false);
+      return;
+    }
+    if (!autoOf()) return;
+    live = { key, now: begin(key), said: 0 };
+    feed(msg.content, false);
+  }
+
+  // main.js calls this when a reply has finished: the rest of it is read. `stopped` (you stopped the reply,
+  // or went to another chat) ends the reading with what it already has.
+  function finished(msg, stopped = false) {
+    const key = String(msg.ts);
+    if (live?.key === key) {
+      if (playing !== live.now) return;
+      if (!stopped) feed(msg.content, true);
+      finish(live.now);
+      return;
+    }
+    if (autoOf() && !stopped && msg.content) start(key, speakable(msg.content));
   }
 
   // ---- settings ----
@@ -197,5 +265,5 @@ export function createSpeak({ box, auto, getSettings, saveSettings }) {
     box.replaceChildren(tryBtn, hint);
   }
 
-  return { button, draw, finished };
+  return { button, draw, writing, finished };
 }

@@ -476,6 +476,7 @@ async function complete(chat) {
           firstAt ??= performance.now();
           text += delta;
           msg.content += delta;
+          if (state.active === chat) speak.writing(msg); // speak
           if (frame) return;
           // Repaint once per frame; very long replies repaint less often, since each repaint
           // re-renders the whole reply's markdown (up to 150 ms apart at ~30,000 characters).
@@ -628,8 +629,9 @@ async function complete(chat) {
     await reloadChatList();
     if (finish && msg.content && !chat.meta.titled) nameChat(chat); // titles
   }
-  // speak: with the switch on, a reply you didn't stop is read once it's finished, in the chat you're in.
-  if (finish && finish !== 'stopped' && state.active?.meta.id === chat.meta.id) speak.finished(msg); // speak
+  // speak: with the switch on, the rest of a reply you didn't stop is read, in the chat you're in.
+  const unheard = !finish || finish === 'stopped' || state.active?.meta.id !== chat.meta.id; // speak
+  speak.finished(msg, unheard); // speak
   render();
 }
 

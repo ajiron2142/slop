@@ -1,7 +1,7 @@
 // Read aloud (optional add-on): a finished reply has a Listen button and a reply being written has none;
 // what's read leaves out code; the switch by the message box is kept; the voice comes from
 // the meep files slop carries, which match their checksums, and nothing is fetched from anywhere but slop
-// itself; with the switch on, a new reply is read once it's finished. meep needs WebGPU: a browser with it
+// itself; with the switch on, a new reply is read as it's written. meep needs WebGPU: a browser with it
 // speaks (the button turns into Stop), and one without it says Voice failed and why.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -85,7 +85,7 @@ export default async function ({ browser, site, mock, check }) {
   const last = '.msg.assistant:last-of-type .speak-btn';
   const started = async () => (await p.getAttribute(last, 'aria-pressed')) === 'true'
     || (await p.textContent(last)) === 'Voice failed';
-  check('with the switch on, a finished reply is read straight away', await until(started, 5000));
+  check('with the switch on, a new reply is read', await until(started, 5000));
   await p.click('#speak-auto');
   check('turning the switch off stops it', (await pressed()) === 'false'
     && await until(async () => (await p.getAttribute(last, 'aria-pressed')) === 'false', 5000));
