@@ -576,8 +576,9 @@
 /* Read aloud (app/speak, when it's in): the speaker switch by the message box is a black square like +, and
    yellow when it's on, the theme's marker colour. Listen already looks like Copy, black while it reads. */
 :root:root .theme-highlight .composer .speak-auto {
-  width: 40px; height: 40px; color: var(--surface); background: var(--ink); box-shadow: var(--drop);
-}
+  box-sizing: border-box; width: 40px; height: 40px; color: var(--surface); background: var(--ink);
+  border: 2px solid var(--ink); box-shadow: var(--drop);
+} /* the same 2px line on and off, so the button doesn't grow when you turn it on */
 :root:root .theme-highlight .composer .speak-auto[aria-pressed="true"] {
   color: var(--ink); background: var(--accent); border: 2px solid var(--ink);
 }
