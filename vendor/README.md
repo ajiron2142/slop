@@ -7,6 +7,7 @@ ESM builds copied from the npm packages, with `sourceMappingURL` comments remove
 | `marked.esm.js` | marked | https://www.npmjs.com/package/marked (`lib/marked.esm.js`) |
 | `purify.es.js` | dompurify | https://www.npmjs.com/package/dompurify (`dist/purify.es.mjs`, renamed to `.js` so any static server sends a JavaScript MIME type) |
 | `idb-keyval.js` | idb-keyval | https://www.npmjs.com/package/idb-keyval (`dist/index.js`) |
+| `meep/` (every file) | meep (Apache 2.0) | The `dist` branch of https://gitlab.com/goblindo/meep, at the meep commit in `meep/VERSION`, copied whole except the second voice, `heart.safetensors` (and its line in `SHA256SUMS`): slop uses one voice, Lady Maria. Checked against `meep/SHA256SUMS`. `LICENSE`, `NOTICE` and `CMUDICT-LICENSE` stay with it. For Read aloud (`app/speak/`). Not an npm package, so Dependabot doesn't update it: to update, copy the branch again and run `npm test`. |
 | `highlight/core.min.js`, `highlight/languages/*.min.js` | @highlightjs/cdn-assets | https://www.npmjs.com/package/@highlightjs/cdn-assets (`es/core.min.js` and `es/languages/<name>.min.js`; only the languages imported in `app/highlight.js`) |
 
 The versions are the ones in `package.json` (development only), so `npm audit` and GitHub's Dependabot alerts warn when one has a known security problem.
