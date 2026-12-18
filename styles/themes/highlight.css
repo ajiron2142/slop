@@ -590,3 +590,26 @@
   :root:root .theme-highlight .composer .speak-auto[aria-pressed="true"]:hover { background: var(--accent); }
 }
 :root:root .theme-highlight .composer .speak-auto:active { transform: translate(2px, 2px); box-shadow: none; }
+
+/* Consult (app/consult): its chip is a connector pill like the others, its model a plain bold word; the window
+   is a pop-up like Settings (black title strip, tan panel, 3px frame); your questions are yellow like your
+   messages, answers have the reply's black line, and Ask looks like Send. */
+:root .theme-highlight .tray-chip.consult { gap: 4px; padding: 1px 2px 1px 8px; font-size: 12px; background: none; border: 1px solid var(--ink); border-radius: 999px; box-shadow: none; } /* consult */
+:root .theme-highlight .tray-chip.consult :is(.icon, .tray-remove) { color: var(--brown); } /* consult */
+:root .theme-highlight .tray-chip.consult .tray-remove { width: 18px; height: 18px; border-radius: 50%; } /* consult */
+:root .theme-highlight .tray-chip.consult .tray-remove:hover { color: var(--ink); background: var(--tint); } /* consult */
+:root .theme-highlight .consult-open { font-weight: 700; } /* consult */
+:root .theme-highlight .consult-picker .model { padding: 0 4px; font-size: 12px; color: var(--brown); background: none; border: 0; border-radius: 0; } /* consult */
+:root .theme-highlight .consult-pop { background: var(--panel); border: 3px solid var(--ink); border-radius: 0; box-shadow: var(--drop); } /* consult */
+:root .theme-highlight .consult-head { padding: 0 0 0 14px; color: var(--panel); background: var(--ink); border-bottom: 0; } /* consult */
+:root .theme-highlight .consult-title { font-size: 15px; font-weight: 700; } /* consult */
+:root .theme-highlight .consult-model { color: var(--panel); } /* consult */
+:root .theme-highlight .consult-close { width: 40px; height: 40px; color: var(--panel); background: none; border-radius: 0; } /* consult */
+@media (hover: hover) { :root .theme-highlight .consult-close:hover { color: #ffffff; background: none; } } /* consult */
+:root .theme-highlight .consult-q { padding: 6px 10px; color: var(--user-ink); background: var(--user-bg); border: 2px solid var(--ink); border-radius: 0; box-shadow: var(--drop); } /* consult */
+:root .theme-highlight .consult-a.body { padding: 0 0 0 12px; border-left: 2px solid var(--ink); } /* consult */
+:root .theme-highlight .consult-error { padding-left: 10px; color: var(--ink); border-left: 2px solid var(--del); } /* consult */
+:root .theme-highlight .consult-input { background: var(--bg); border: 2px solid var(--ink); border-radius: 0; box-shadow: var(--drop); } /* consult */
+:root .theme-highlight .consult-ask { font-weight: 700; color: var(--on-accent); background: var(--accent); border: 2px solid var(--ink); border-radius: 0; box-shadow: var(--drop); } /* consult */
+:root .theme-highlight .consult-ask:active { transform: translate(2px, 2px); box-shadow: none; } /* consult */
+:root .theme-highlight .consult-note { color: var(--brown); } /* consult */
