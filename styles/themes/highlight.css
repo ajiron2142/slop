@@ -609,6 +609,7 @@
 :root .theme-highlight .consult-q { padding: 6px 10px; color: var(--user-ink); background: var(--user-bg); border: 2px solid var(--ink); border-radius: 0; box-shadow: var(--drop); } /* consult */
 :root .theme-highlight .consult-a.body { padding: 0 0 0 12px; border-left: 2px solid var(--ink); } /* consult */
 :root .theme-highlight .consult-error { padding-left: 10px; color: var(--ink); border-left: 2px solid var(--del); } /* consult */
+:root .theme-highlight .consult-a.body:has(> .consult-error:first-child) { padding-left: 0; border-left: 0; } /* consult: a failed answer shows only the red line */
 :root .theme-highlight .consult-input { background: var(--bg); border: 2px solid var(--ink); border-radius: 0; box-shadow: var(--drop); } /* consult */
 :root .theme-highlight .consult-ask { font-weight: 700; color: var(--on-accent); background: var(--accent); border: 2px solid var(--ink); border-radius: 0; box-shadow: var(--drop); } /* consult */
 :root .theme-highlight .consult-ask:active { transform: translate(2px, 2px); box-shadow: none; } /* consult */
