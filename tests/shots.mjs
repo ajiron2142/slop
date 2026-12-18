@@ -15,11 +15,9 @@ mkdirSync('shots', { recursive: true });
 for (const theme of ['Default', 'Highlight']) {
   for (const [kind, viewport] of [['desktop', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
     const { page: p, context } = await openApp({ browser, site: site.url, mock }, { viewport, phone: kind === 'phone' });
-    await p.click('#settings-btn');
-    await p.click('#theme-picker .model');
-    await p.keyboard.type(theme);
-    await p.keyboard.press('Enter');
-    await p.click('#close-settings');
+    let id = '';
+    if (theme === 'Highlight') id = 'highlight';
+    await p.evaluate(async (t) => (await import('/app/theme.js')).applyTheme(t), id);
     await send(p, 'echo main question');
     await p.click('#attach-btn');
     await p.click('#attach-menu [data-action="consult"]');
