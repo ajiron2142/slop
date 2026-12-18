@@ -1,0 +1,19 @@
+# Temporary: Consult screenshots for review. Not part of slop.
+name: Shots
+on:
+  push:
+    branches: [consult-shots]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: node tests/shots.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots/
