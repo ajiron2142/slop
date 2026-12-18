@@ -103,7 +103,6 @@ export const fmt = {
     if (n < 0.01) return '<$0.01';
     return `$${n.toFixed(2)}`;
   },
-  usd2: (n) => `$${(n ?? 0).toFixed(2)}`,
   secs: (ms) => {
     if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`;
     return `${Math.floor(ms / 60_000)} m ${Math.floor((ms % 60_000) / 1000)} s`;

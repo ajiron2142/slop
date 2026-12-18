@@ -14,7 +14,8 @@
   cursor: pointer;
 }
 
-.picker { position: relative; min-width: 0; }
+/* Flex, so the button can shrink below its 260px cap when the header runs out of room, as on a phone. */
+.picker { position: relative; display: flex; min-width: 0; }
 .picker .model { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .picker .model::after { content: " ▾"; font-size: 0.8em; }
 .picker-pop {

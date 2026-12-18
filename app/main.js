@@ -6,7 +6,6 @@
 import {
   listModels,
   getModelInfo,
-  getKeyInfo,
   streamChat,
   toApiContent,
   useSignIn, // sign-in
@@ -50,8 +49,6 @@ const state = {
   models: [],
   // Context limits and prices by model name, from LiteLLM.
   modelInfo: {},
-  // Your key's budget and expiry, when LiteLLM reports them.
-  keyInfo: null,
   // Settles once the model info asked for at the last refresh has arrived.
   infoReady: Promise.resolve(),
   // Settles once the model list asked for at the last refresh has arrived.
@@ -187,7 +184,7 @@ function render(options) {
     calls: [meta?.titleUse].filter(Boolean), // titles: titleUse
     missed: meta?.missed ?? 0,
   });
-  meter.render(usage, { key: state.keyInfo });
+  meter.render(usage);
   composer.setBusy(Boolean(state.streaming));
   composer.fit();
   let folder;
@@ -228,8 +225,8 @@ function showModels() {
   modelPicker.set(state.models.map((id) => ({ id, name: id })), s.model, s.recentModels);
 }
 
-// The proxy's model list shows as soon as it answers. Context limits, prices and the key's budget come
-// in their own requests and fill in when they arrive, so the slowest of them never holds up the list.
+// The proxy's model list shows as soon as it answers. Context limits and prices come in their own
+// request and fill in when they arrive, so they never hold up the list.
 // A reply sent before the list or the model info has arrived waits for them (state.listReady,
 // state.infoReady): the list may have dropped the chosen model, and the reply's output limit comes
 // from the info.
@@ -248,12 +245,6 @@ async function refreshModels() {
   state.infoReady = getModelInfo(s).then((info) => {
     if (run === refreshing) {
       state.modelInfo = info;
-      render();
-    }
-  });
-  getKeyInfo(s).then((key) => {
-    if (run === refreshing) {
-      state.keyInfo = key;
       render();
     }
   });
@@ -634,11 +625,6 @@ async function complete(chat) {
   // still counts.
   if (used.missed) chat.meta.missed = (chat.meta.missed ?? 0) + used.missed;
   state.streaming = null;
-  // Spend changed, so refresh the budget in the background.
-  getKeyInfo(s).then((key) => {
-    state.keyInfo = key;
-    render();
-  });
   if (!chat.deleted) {
     chat.meta.updated = Date.now();
     // Not the reply that just started.
@@ -927,7 +913,7 @@ const messages = createMessages($('messages'), {
   mine: (m) => editNode(m, editMessage), // edit
 });
 
-const meter = createMeter({ row: $('meter-row'), button: $('meter-btn'), pop: $('meter-pop') });
+const meter = createMeter($('meter-btn'));
 
 let onConnectFolder;
 if (folderSupported) {

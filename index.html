@@ -29,6 +29,8 @@
        media="not all" lets them download without delaying the first paint; the chosen one is switched on. -->
   <link rel="stylesheet" href="styles/themes/linen.css" media="not all" data-theme="linen" data-name="Linen">
   <link rel="stylesheet" href="styles/themes/bauhaus.css" media="not all" data-theme="bauhaus" data-name="Bauhaus">
+  <link rel="stylesheet" href="styles/themes/bevel.css" media="not all" data-theme="bevel" data-name="Bevel">
+  <link rel="stylesheet" href="styles/themes/highlight.css" media="not all" data-theme="highlight" data-name="Highlight">
   <script type="module" src="app/main.js"></script>
 </head>
 <body>
@@ -49,12 +51,7 @@
         <button id="menu-btn" class="icon-btn menu-btn" aria-label="Show chats"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
         <h1 class="chat-title">Chat</h1>
         <!-- The usage meter sits with the model it describes. -->
-        <div id="meter-row" class="meter-row" hidden>
-          <div class="meter-anchor">
-            <div id="meter-pop" class="meter-pop" role="dialog" aria-label="Usage for this chat" hidden></div>
-            <button type="button" id="meter-btn" class="meter" aria-expanded="false" aria-controls="meter-pop" aria-label="Usage for this chat"></button>
-          </div>
-        </div>
+        <button type="button" id="meter-btn" class="meter" aria-pressed="false" title="Usage for this chat" hidden></button>
         <div class="picker" id="model-picker"></div>
       </header>
       <p id="notice" class="notice" role="status" hidden></p>

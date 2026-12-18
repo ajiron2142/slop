@@ -1,0 +1,592 @@
+/* ============================================================
+   HIGHLIGHT: tan paper, black lines, a black header and a yellow
+   accent (your messages, Send, New chat and highlighted text).
+   Square corners, Archivo. Structure takes 3px black lines,
+   everything inside a reply takes 2px, and the things you press
+   or read sit on a small hard shadow.
+
+   Archivo comes in regular (400) and bold (700) only, so the theme
+   uses just those two (rebel's pick). Snippets keep 500: they use
+   the code font, which has a real medium.
+
+   Part 1 is the flat base. Part 2 adds rebel's picks from the
+   demo, written as ":root .theme-highlight ..." so each rule
+   keeps the strength it had there and the look stays the same.
+   ============================================================ */
+
+.theme-highlight {
+  --bg: #dccba8;
+  --surface: #f6efe0;
+  --ink: #161412;
+  --muted: #6b5e4c;
+  --line: #161412;
+  --accent: #ffcc00;
+  --on-accent: #161412;
+  --user-bg: #ffcc00;
+  --user-ink: #161412;
+  --bot-bg: transparent;
+  --bot-ink: #161412;
+  --code-bg: #161412;
+  --font-body: "Archivo", system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --font-meta: var(--font-body);
+  --text: 15px;
+  --leading: 1.55;
+  --radius: 0px;
+  --bubble-radius: 0px;
+  --bubble-pad: 8px 12px;
+
+  /* Named once and used below. */
+  --brown: #4f463b; /* the "You" and "Model" labels */
+  --chip-ink: #e9ddc2; /* inline code on its black chip */
+  --code-ink: #f6efe0; /* code text on the black block */
+  --hint: #16141244; /* thin table rows */
+  --tint: #16141214; /* chosen and hovered rows */
+  --lift: 3px 3px 0 #16141266; /* pop-ups only */
+  --drop: 2px 2px 0 #16141266; /* things you press or read */
+  --panel: #e9ddc2; /* Settings and menus */
+
+  /* A yellow cursor vanishes on cream, so it stays black. */
+  caret-color: var(--ink);
+}
+.theme-highlight ::selection { color: var(--surface); background: var(--ink); }
+.theme-highlight :is(button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+/* Chosen or on: tinted and semibold, as everywhere in slop, with a tint that shows on tan and on cream. */
+.theme-highlight :is([aria-selected="true"], [aria-checked="true"], .chosen):has(> .mark) { background: var(--tint); }
+
+/* ---- header: a black band ---- */
+.theme-highlight .chat-header { color: var(--surface); background: var(--ink); border-bottom: 0; }
+.theme-highlight .chat-title { font-size: 17px; font-weight: 700; }
+.theme-highlight .chat-header .icon-btn { color: var(--surface); }
+@media (hover: hover) { .theme-highlight .chat-header .icon-btn:hover { color: var(--surface); background: #ffffff1a; } }
+.theme-highlight .chat-header .model { padding: 5px 10px; font-size: 13px; font-weight: 700; color: var(--ink); }
+.theme-highlight .chat-header .model { background: var(--surface); border: 0; border-radius: 0; }
+.theme-highlight .meter { font-size: 12.5px; font-weight: 700; color: var(--surface); }
+.theme-highlight :is(.meter:hover, .meter[aria-pressed="true"]) { color: var(--surface); background: #ffffff1a; }
+.theme-highlight .meter-ring { --line: var(--brown); }
+
+/* ---- messages ---- */
+.theme-highlight .who { font-size: 13px; font-weight: 700; color: var(--brown); }
+.theme-highlight .user .who { text-align: right; }
+.theme-highlight .user .body { font-size: 15px; }
+/* The reply's thin side line starts under the "Model" label. */
+.theme-highlight .assistant .body { padding: 0 0 0 14px; border-left: 2px solid var(--ink); }
+.theme-highlight .body :is(h1, h2, h3, h4) { font-weight: 700; }
+.theme-highlight .body ul { list-style: square; }
+.theme-highlight .body a { font-weight: 700; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.theme-highlight .body code { padding: 1px 6px; color: var(--chip-ink); border-radius: 0; }
+.theme-highlight .body blockquote { color: var(--ink); border-left: 2px solid var(--ink); }
+.theme-highlight .body hr { border-top: 2px solid var(--ink); }
+/* Tables: a 2px rule under the header, thin rules between rows, no boxes. */
+.theme-highlight .body :is(th, td) { padding: 5px 12px; border: 0; border-bottom: 1px solid var(--hint); }
+.theme-highlight .body th { background: none; border-bottom: 2px solid var(--ink); }
+
+/* Code: a tan strip framed in 2px black with a black Copy, over a black block. Flat. */
+.theme-highlight .body .code { background: var(--ink); border: 0; }
+.theme-highlight .code-head { padding: 7px 7px 7px 12px; font-size: 13px; font-weight: 700; color: var(--ink); }
+.theme-highlight .code-head { background: var(--bg); border: 2px solid var(--ink); border-bottom: 0; }
+.theme-highlight .code .copy { height: 28px; padding: 0 10px; color: var(--surface); background: var(--ink); }
+.theme-highlight .code .copy:hover { color: var(--surface); }
+.theme-highlight .code .copy .icon { display: none; }
+.theme-highlight .body pre { font-size: 13px; line-height: 1.55; color: var(--code-ink); }
+.theme-highlight .body pre code { color: inherit; }
+.theme-highlight {
+  --code-keyword: #ff4a3d;
+  --code-string: #ffd42e;
+  --code-number: #ffd42e;
+  --code-title: #4d8dff;
+  --code-attr: #e9ddc2;
+  --code-comment: #8f8a80;
+}
+
+/* Copy and Stats under a reply: small black buttons, like the code block's Copy. */
+.theme-highlight .reply-btn { height: 26px; padding: 0 9px; font-size: 12.5px; font-weight: 700; color: var(--surface); }
+.theme-highlight .reply-btn { background: var(--ink); border: 2px solid var(--ink); }
+.theme-highlight :is(.reply-btn:hover, .reply-btn[aria-expanded="true"]) { color: var(--surface); }
+.theme-highlight :is(.file-chip, .tray-chip) { color: var(--ink); background: var(--surface); border: 2px solid var(--ink); }
+.theme-highlight :is(.file-chip, .tray-chip, .tray-remove, .file-thumb, .tray-chip img) { border-radius: 0; }
+.theme-highlight .tray-remove:hover { color: var(--ink); background: none; }
+
+/* ---- composer ---- */
+.theme-highlight .composer { border-top: 3px solid var(--ink); }
+.theme-highlight .composer textarea { padding: 12px 14px; border: 3px solid var(--ink); }
+.theme-highlight .composer textarea:focus { border-color: var(--ink); }
+.theme-highlight .composer .attach { color: var(--surface); background: var(--ink); }
+.theme-highlight .composer .attach .icon { stroke-width: 2.6; }
+@media (hover: hover) { .theme-highlight .composer .attach:hover { color: var(--surface); background: var(--ink); } }
+.theme-highlight .send { min-width: 84px; font-size: 15px; font-weight: 700; }
+/* Stop: a black button that says Stop, in place of Send. */
+.chat.theme-highlight .send.stop { color: var(--surface); background: var(--ink); }
+.chat.theme-highlight .send.stop::before { content: "Stop"; font-size: 15px; }
+.theme-highlight .drop { font-size: 18px; font-weight: 700; background: #f6efe0cc; border: 3px dashed var(--ink); }
+
+/* ---- notices: a side line, red for errors, black for the rest ---- */
+.theme-highlight .notice { display: flex; gap: 10px; padding-block: 8px; background: none; border-bottom: 0; }
+.theme-highlight .notice::before { content: ""; flex: none; width: 2px; background: var(--ink); }
+.theme-highlight .msg.error .who { color: var(--del); }
+.theme-highlight .msg.error .body { padding: 2px 0 2px 12px; color: var(--ink); background: none; }
+.theme-highlight .msg.error .body { border-left: 2px solid var(--del); border-radius: 0; }
+
+/* ---- sidebar ---- */
+.theme-highlight.sidebar { border-right: 3px solid var(--ink); }
+.theme-highlight .btn { color: var(--ink); border: 2px solid var(--ink); }
+.theme-highlight .btn:hover { background: var(--tint); }
+.theme-highlight .btn.primary { font-weight: 700; color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.theme-highlight .btn.danger { color: var(--del); }
+.theme-highlight .settings-btn { font-size: 14px; border-color: transparent; }
+.theme-highlight .settings-btn:hover { background: none; box-shadow: inset 2px 0 0 var(--ink); }
+.theme-highlight .sidebar .icon-btn { color: var(--ink); }
+@media (hover: hover) { .theme-highlight .sidebar .icon-btn:hover { background: var(--tint); } }
+.theme-highlight .search { font-size: 14px; border: 2px solid var(--ink); }
+.theme-highlight .search:focus { border-color: var(--ink); }
+/* Hover: a black side line. The open chat: bold. */
+.theme-highlight .chat-list li:hover { background: none; box-shadow: inset 2px 0 0 var(--ink); }
+.theme-highlight .chat-list li.active { background: none; }
+.theme-highlight .chat-list li.active .chat-open { font-weight: 700; }
+.theme-highlight .chat-open { font-size: 14px; }
+.theme-highlight .chat-delete:hover { color: var(--ink); background: none; }
+
+/* ---- Settings, menus and pop-ups: cream, 3px black, the one hard shadow ---- */
+.theme-highlight.settings,
+.theme-highlight :is(.picker-pop, .attach-menu, .gitlab-picker) {
+  color: var(--ink);
+  background: var(--surface);
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-shadow: var(--lift);
+}
+.theme-highlight.settings h2 { font-weight: 700; }
+.theme-highlight.settings label :is(input:not([type="checkbox"]), textarea) { background: var(--bg); border: 2px solid var(--ink); }
+.theme-highlight.settings label :is(input, textarea):focus { border-color: var(--ink); }
+.theme-highlight .settings-fold { border: 2px solid var(--ink); }
+.theme-highlight .settings-fold.plain { border: 0; }
+.theme-highlight .settings-sec { color: var(--brown); }
+.theme-highlight .picker-search { border-bottom: 2px solid var(--ink); }
+.theme-highlight .picker-option.active { box-shadow: inset 2px 0 0 var(--ink); }
+.theme-highlight .picker-option:hover:not([aria-selected="true"]) { background: var(--tint); }
+.theme-highlight .attach-menu button:hover { background: var(--tint); }
+.theme-highlight .attach-menu .icon { color: var(--ink); }
+.theme-highlight .default-reset { font-weight: 700; color: var(--ink); } /* reset to default: black, bold (rebel's pick) */
+
+/* ---- the Stats card ---- */
+.theme-highlight { --time-wait: #b8a37c; --time-write: var(--ink); --add: #1d6b3a; --del: #b5121f; }
+.theme-highlight .stats-card { background: var(--surface); border: 2px solid var(--ink); }
+.theme-highlight :is(.stats-ctx, .stats-tokens span, .stats-legend span::before) { border-radius: 0; }
+.theme-highlight .stats-ctx span { background: var(--accent); }
+.theme-highlight .stats-sec { border-top: 2px solid var(--ink); }
+
+/* ============================================================
+   PART 2: rebel's picks
+   ============================================================ */
+
+/* Your messages, Send and the buttons: a 2px black edge and a 2px shadow. */
+:root .theme-highlight .user .body { border: 2px solid var(--ink); box-shadow: var(--drop); }
+:root .theme-highlight .send { border: 2px solid var(--ink); box-shadow: var(--drop); }
+:root .theme-highlight .btn.primary { border-color: var(--ink); }
+:root .theme-highlight :is(.composer .attach, .reply-btn, .btn, .search, .stats-card) { box-shadow: var(--drop); }
+/* One treatment everywhere, the same as Send: a 2px black edge and a 2px shadow. */
+:root .theme-highlight .composer textarea { border-width: 2px; box-shadow: var(--drop); }
+:root .theme-highlight .body .code { box-shadow: var(--drop); }
+:root .theme-highlight .code-head { border-color: var(--ink); }
+/* Pressed: the button sinks into its shadow. */
+:root .theme-highlight :is(.send, .reply-btn, .btn):active { transform: translate(2px, 2px); box-shadow: none; }
+/* No black frame on a selected text box (search, Settings fields, model search, message box): the cursor
+   already shows where you are. Buttons and checkboxes keep a frame, and only when reached with the keyboard. */
+:root .theme-highlight :is(button, summary, input[type="checkbox"], input[type="radio"]):focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+:root .theme-highlight :is(input:not([type="checkbox"], [type="radio"]), textarea, select):is(:focus, :focus-visible) {
+  outline: none;
+}
+
+/* Delete buttons are red. */
+:root .theme-highlight .btn.danger { color: var(--del); }
+
+/* Message row: + and Send sit at the bottom as the box grows, so Send stays by the last line. */
+:root .theme-highlight .composer { align-items: flex-end; }
+
+/* No outline on the message box when it's selected: the cursor already shows it. */
+:root .theme-highlight .composer textarea:is(:focus, :focus-visible) { outline: none; }
+
+/* Copy on code blocks shows slop's copy icon too, like the Copy under replies, at the same size. */
+:root .theme-highlight .code .copy { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; }
+:root .theme-highlight .code .copy .icon { display: inline-block; width: 13px; height: 13px; }
+
+/* Settings, the model menu, the + menu and connector pickers: the Dec 12 Settings look (rebel's pick),
+   in today's colours. Mid tan panel (no near-white), 3px black frame, the small 2px shadow. */
+:root .theme-highlight.settings,
+:root .theme-highlight :is(.picker-pop, .attach-menu, .gitlab-picker) {
+  background: var(--panel);
+  border: 3px solid var(--ink);
+  box-shadow: var(--drop);
+}
+/* Settings: a black title strip across the top, with the close button on it. */
+/* No top padding on the panel itself: a pinned (sticky) title measures from the padding edge in some browsers and
+   from the content edge in others, so with 0 there both agree and the strip sits flush under the black frame. */
+:root .theme-highlight.settings { padding-top: 0; }
+:root .theme-highlight.settings h2 {
+  margin: 0 -22px 18px;
+  padding: 10px 56px 10px 14px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+  color: var(--panel);
+  background: var(--ink);
+  position: sticky; top: 0; z-index: 1; /* stays at the top while Settings scrolls, so no tan shows above */
+}
+/* The close X sits square in the top right corner of the black strip (44 x 44, the strip's height), sticky too,
+   taking no room. Hover just turns the X bright white: no box behind it. */
+:root .theme-highlight.settings .settings-close {
+  position: sticky; top: 0; z-index: 2; display: grid; width: 44px; height: 44px; margin: 0 0 -44px calc(100% - 22px);
+  border-radius: 0; color: var(--panel); background: none; }
+/* Settings and the chat list: no scroll bar (rebel's picks). One standard property; both still scroll by wheel,
+   trackpad or swipe. */
+:root :is(.theme-highlight.settings, .theme-highlight .chat-list) { scrollbar-width: none; }
+/* Scroll bars (rebel's pick): thin, faint, no arrows, in the main chat.
+   Chrome, Edge and Safari use the -webkit- rules; Chrome only follows those while the standard properties stay at
+   auto. Firefox (no arrows anyway) gets the standard thin line in the @supports block. */
+/* slop's base sets scrollbar-color on .themed (and it inherits), so put it back to auto here. */
+:root .theme-highlight .messages { scrollbar-color: auto; scrollbar-width: auto; }
+:root .theme-highlight .messages::-webkit-scrollbar { width: 8px; height: 8px; }
+:root .theme-highlight .messages::-webkit-scrollbar-track { background: transparent; }
+:root .theme-highlight .messages::-webkit-scrollbar-thumb { background: #16141647; }
+:root .theme-highlight .messages::-webkit-scrollbar-button { display: none; }
+@supports (-moz-appearance: none) {
+  :root .theme-highlight .messages { scrollbar-width: thin; scrollbar-color: #16141647 transparent; } }
+@media (hover: hover) { :root .theme-highlight.settings .settings-close:hover { color: #ffffff; background: none; } }
+/* Section names: plain bold, not small capitals. */
+:root .theme-highlight .settings-sec { font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--brown); }
+/* Fields and buttons: page tan with a black line, so they sit in the mid tan panel. */
+:root .theme-highlight.settings label :is(input:not([type="checkbox"]), textarea),
+:root .theme-highlight.settings .btn:not(.primary, .danger),
+:root .theme-highlight.settings .model { background: var(--bg); }
+:root .theme-highlight.settings .btn:not(.primary, .danger):hover { background: var(--bg); box-shadow: inset 2px 0 0 var(--ink); }
+:root .theme-highlight.settings .btn.danger { color: var(--panel); background: var(--ink); border-color: var(--ink); }
+:root .theme-highlight .settings-fold { background: var(--panel); }
+/* Menus: the search row ruled off, rows with the chat list's black side line on hover. */
+:root .theme-highlight .picker-search { border-bottom: 3px solid var(--ink); }
+:root .theme-highlight .picker-option:hover:not([aria-selected="true"]),
+:root .theme-highlight :is(.attach-menu, .gitlab-picker) button:hover { background: none; box-shadow: inset 2px 0 0 var(--ink); }
+:root .theme-highlight :is([aria-selected="true"], [aria-checked="true"], .chosen):has(> .mark) { background: none; }
+/* The GitLab picker: same search box and rows as the model menu, no cream field. */
+:root .theme-highlight .gitlab-picker { border-radius: 0; }
+:root .theme-highlight .gitlab-picker input { background: var(--bg); border: 2px solid var(--ink); border-radius: 0; }
+:root .theme-highlight .gitlab-picker input:focus { border-color: var(--ink); }
+:root .theme-highlight .gitlab-picker.branches input { background: none; border: 0; border-bottom: 3px solid var(--ink); }
+:root .theme-highlight .gitlab-project { border-radius: 0; }
+:root .theme-highlight .gitlab-project:hover:not(:disabled, .chosen) { background: none; box-shadow: inset 2px 0 0 var(--ink); }
+/* Chosen rows in every menu: bold, no frame and no fill, like the side panel's open chat.
+   Hover and the keyboard spot keep the black side line. */
+:root .theme-highlight :is(.picker-option, .gitlab-project, .attach-menu button):is([aria-selected="true"], [aria-checked="true"], .chosen) { box-shadow: none; }
+:root .theme-highlight :is([aria-selected="true"], [aria-checked="true"], .chosen) > .mark { font-weight: 700; }
+:root .theme-highlight .picker-option.active { box-shadow: inset 2px 0 0 var(--ink); }
+
+/* Side panel icon buttons (collapse): no box on hover, the icon just goes bold. */
+/* (The side panel itself carries .theme-highlight, so the rule is .theme-highlight.sidebar; the earlier
+   ".theme-highlight .sidebar" never matched, which left slop's cream hover box showing.) */
+:root .theme-highlight.sidebar .icon-btn:hover { color: inherit; background: none; }
+
+/* The Settings button at the bottom left: no box or shadow. */
+:root .theme-highlight .settings-btn { box-shadow: none; border-color: transparent; background: none; }
+:root .theme-highlight .settings-btn:hover { box-shadow: none; background: none; font-weight: 700; }
+/* Tan foot (rebel's pick): 71px tall, the same as the message row (3px line + 12px + 40px + 16px), black gear. */
+:root:root .theme-highlight .settings-btn { height: 71px; margin: auto -8px -14px; padding-left: 20px; color: var(--ink); background: none; border: 0; }
+:root:root .theme-highlight .settings-btn:hover { color: var(--ink); background: none; }
+
+/* Settings, as on the Dec 12 page (rebel's pick): minimal. Connectors and other folds are plain rows
+   with a black triangle, no box. Fields and buttons 3px black, 38px tall; no shadows inside the window. */
+:root .theme-highlight.settings :is(label, .field) { font-size: 13px; font-weight: 700; color: var(--ink); }
+:root .theme-highlight.settings :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select) {
+  box-sizing: border-box; height: 38px; font-weight: 400; background: var(--bg); border: 3px solid var(--ink); border-radius: 0;
+}
+:root .theme-highlight.settings textarea { font-weight: 400; background: var(--bg); border: 3px solid var(--ink); border-radius: 0; }
+:root .theme-highlight.settings .btn { height: 38px; font-weight: 700; border-width: 3px; border-radius: 0; box-shadow: none; }
+:root .theme-highlight.settings .btn:active { transform: none; }
+:root .theme-highlight.settings .picker.block .model {
+  height: 38px; padding: 0 10px; font-size: 14px; color: var(--ink); background: var(--bg); border: 3px solid var(--ink); border-radius: 0; box-shadow: none;
+}
+:root .theme-highlight .settings-fold,
+:root .theme-highlight .settings-fold[open] { margin: 0; padding: 0; background: none; border: 0; border-radius: 0; }
+:root .theme-highlight .settings-fold > summary {
+  position: relative; list-style: none; margin: 0; padding: 6px 0 6px 20px; font-size: 14px; font-weight: 700;
+}
+:root .theme-highlight .settings-fold > summary::-webkit-details-marker { display: none; }
+:root .theme-highlight .settings-fold > summary::before {
+  content: ""; position: absolute; left: 2px; top: 50%; margin-top: -5px;
+  border-left: 9px solid var(--ink); border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+}
+:root .theme-highlight .settings-fold[open] > summary { margin: 0 0 4px; }
+:root .theme-highlight .settings-fold[open] > summary::before {
+  left: 0; margin-top: -3px; border-top: 9px solid var(--ink); border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 0;
+}
+:root .theme-highlight .settings-fold > summary small { font-weight: 400; color: var(--brown); }
+:root .theme-highlight .settings-fold[open] { padding-bottom: 8px; }
+/* On/off: a square box with a 3px black line. */
+:root .theme-highlight.settings input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; position: relative; box-sizing: border-box;
+  width: 20px; height: 20px; margin: 0; padding: 0; background: none; border: 3px solid var(--ink); border-radius: 0; cursor: pointer;
+  flex: none; /* slop's padding for Settings text boxes reached the on/off boxes too and stretched them to 28 x 24 */
+}
+/* On (rebel's pick): the square stays tan and a black tick sits in its middle. */
+:root .theme-highlight.settings input[type="checkbox"]:checked::after {
+  content: ""; position: absolute; left: 50%; top: 50%; box-sizing: border-box; width: 6px; height: 11px;
+  border: solid var(--ink); border-width: 0 2.5px 2.5px 0; transform: translate(-50%, -62%) rotate(45deg);
+}
+:root .theme-highlight.settings label.check { column-gap: 10px; font-weight: 400; font-size: 14px; }
+:root .theme-highlight.settings label.check span { color: var(--brown); }
+:root .theme-highlight.settings .hint { font-size: 12px; color: var(--brown); }
+/* On the slim rail the gear sits in the middle. */
+@media (min-width: 761px) {
+  :root:root .app.collapsed .theme-highlight .settings-btn,
+  :root:root .theme-highlight.sidebar .settings-btn:where(.app.collapsed *) { justify-content: center; padding-left: 0; }
+}
+
+/* Top of the side panel (rebel's pick): plain tan, no line, no name, lined up with the 64px black header. */
+:root .theme-highlight .chat-header { box-sizing: border-box; min-height: 64px; } /* at least 64px: on a phone the tapped token
+   figures wrap to two lines, and the black band grows with them instead of the cream words spilling onto tan */
+/* Wide windows only: on a narrow one (a phone, or a Mac window at half the screen) the panel must stay slop's
+   fixed slide-over. Made relative there, it took a row of its own and pushed the chat down the page. */
+@media (min-width: 761px) { :root .theme-highlight.sidebar { position: relative; } }
+:root .theme-highlight.sidebar > * { position: relative; z-index: 1; }
+:root .theme-highlight .collapse-btn { margin-top: 0; margin-bottom: 16px; }
+/* The collapse icon: solid black on tan, never slop's faded grey (highlight.css's ".theme-highlight .sidebar"
+   rule misses the side panel, so it fell back to --muted). */
+:root .theme-highlight.sidebar .collapse-btn { color: var(--ink); }
+/* The collapse button sits centred on the header's height, 10px above New chat. */
+:root:root .theme-highlight .collapse-btn { margin-bottom: 2px; } /* + the 8px gap above New chat = 10px */
+/* One straight line of icons, open or shut: the collapse icon, New chat's + and the Settings gear all centre
+   28px from the panel's left edge, which is also the middle of the slim rail, so nothing jumps when the
+   panel opens or shuts (the old 3px nudge did). */
+:root .theme-highlight .collapse-btn { margin-left: 2px; }
+:root .app:not(.collapsed) .theme-highlight #new-chat { padding-left: 10px; }
+/* Side panel icons at rest: solid black with thicker lines, so they read dark, not faint (rebel's ask). */
+:root .theme-highlight.sidebar :is(.collapse-btn, .settings-btn, #new-chat) .icon { stroke-width: 2.4; }
+
+/* Icon hover in the side panel: the gear turns 45° and back (see below). */
+:root .theme-highlight.sidebar .settings-btn .icon { transition: transform 0.2s ease-out; }
+/* Panel icon button: a 40 x 36 box on its own row on the left, centred 28px in like the + and the gear. */
+:root .theme-highlight.sidebar .collapse-btn { width: 40px; height: 36px; margin: 0 0 6px; }
+
+/* The slim rail is 56px, but its 3px right border sat inside that, which left only 37px for New chat: its box
+   was 3px narrower than the panel icon, and its + sat 1.5px left of where it is when the panel is open, so it
+   moved. With 5px on the right instead of 8px, the rail has 40px inside: New chat is the same 40 x 36 box as
+   the panel icon, and the +, the panel icon and the gear stay 28px in, open or shut. */
+@media (min-width: 761px) {
+  :root .app.collapsed .theme-highlight.sidebar { padding-right: 5px; }
+}
+
+/* Spacing: Header line (rebel's pick). The frame sits level with the black header's middle, and New chat
+   starts at 64px, where the header ends. */
+:root .theme-highlight.sidebar .collapse-btn { margin-top: 0; margin-bottom: 6px; } /* 14 + 36 + 6 + 8 gap = 64 */
+:root .theme-highlight.sidebar .settings-btn:hover .icon { transform: rotate(45deg); }
+/* Settings gear hover (rebel's ask, keep it simple): it turns 45° while you point at it and turns back when you
+   move away. Reduced motion keeps it still. */
+/* Gear size: 19 (rebel's pick). A round gear with teeth reads bigger than the panel icon's frame, so the gear's
+   box is 19px (about 17.5px across) with a 1.8px line (1.8 x 24 / 19 units), still centred 28px in. */
+:root .theme-highlight.sidebar #settings-btn .icon { width: 19px; height: 19px; stroke-width: 2.274; }
+:root:root .app:not(.collapsed) .theme-highlight #settings-btn { padding-left: 18.5px; }
+/* Phone: the slide-over panel is always the open panel, even when the slim rail was left on a wide window. */
+@media (max-width: 760px) {
+  :root .app.collapsed .theme-highlight #new-chat { padding-left: 10px; }
+  :root:root .app.collapsed .theme-highlight #settings-btn { padding-left: 18.5px; }
+}
+/* Settings foot: the gear alone, open or shut, no "Settings" word (rebel's ask). The button keeps its place and
+   size, so the gear stays 28px in, level with the + and the panel icon. Screen readers still hear "Settings". */
+:root .theme-highlight.sidebar #settings-btn .label { display: none; }
+/* One line weight for every icon (rebel's pick, 1.8px like the panel icon): side panel, composer, + menu,
+   connectors, Copy and the rest. non-scaling-stroke draws the line in screen pixels, so it is 1.8px whatever the
+   icon's size. The OpenAPI icon's dots (drawn as 2.2-unit dots) keep their own size. */
+:root .theme-highlight .icon :is(path, rect, circle, line, polyline, polygon, ellipse):not([stroke-width="2.2"]) {
+  vector-effect: non-scaling-stroke; stroke-width: 1.8px;
+}
+/* Snippets, Full line (rebel's pick): Chrome paints a highlight the full height of the line (15px x 1.55 = 23.25px), so a snippet box exactly
+   one line tall lines up with it top and bottom. inline-block lets the box take the line's height; a very long snippet
+   wraps inside its own box instead of across lines. Other browsers paint a shorter band, which just runs into the box. */
+:root:root .theme-highlight .body :is(p, li) > code {
+  display: inline-block; max-width: 100%; padding: 0 6px; line-height: calc(var(--text) * var(--leading));
+  vertical-align: top; overflow-wrap: anywhere;
+}
+/* Snippet look (rebel's picks): lighter tan box (#d2bf9b), black words, code font a touch heavier (Medium). */
+:root .theme-highlight .body :not(pre) > code { color: var(--ink); background: #d2bf9b; font-weight: 500; }
+/* Highlighted text: yellow marker everywhere (rebel's pick), black words on yellow, in replies, snippets, code
+   blocks (coloured code words turn black too), menus and inputs. */
+:root .theme-highlight::selection,
+:root .theme-highlight ::selection { color: var(--ink); background: var(--accent); }
+/* Edit box: like Cancel and Save (rebel's pick), thick black line on tan with the same small shadow, no yellow. */
+:root .theme-highlight .edit-box { border: 2px solid var(--ink); border-radius: 0; box-shadow: var(--drop); }
+/* Connector chips (rebel's picks): small pills, no fill, a thin black line, so they blend in. Files you attach keep
+   their look. */
+:root .theme-highlight .tray-chip:is(.folder, .gitlab, .m365, .mcp, .paste) {
+  gap: 4px; padding: 1px 2px 1px 8px; font-size: 12px; background: none; border: 1px solid var(--ink); border-radius: 999px; box-shadow: none;
+}
+:root .theme-highlight .tray-chip:is(.folder, .gitlab, .m365, .mcp, .paste) :is(.icon, .tray-remove) { color: var(--brown); }
+:root .theme-highlight .tray-chip:is(.folder, .gitlab, .m365, .mcp, .paste) .tray-remove { width: 18px; height: 18px; border-radius: 50%; }
+:root .theme-highlight .tray-chip:is(.folder, .gitlab, .m365, .mcp, .paste) .tray-remove:hover { color: var(--ink); background: var(--tint); }
+/* Thinking steps and tree: the open or pointed-at steps line is the snippet tan, not cream, so it blends in. */
+:root .theme-highlight .act-row:is(:hover, [aria-expanded="true"]) { background: #d2bf9b; }
+/* Reply tree boxes look like the buttons (rebel's pick): square, 2px line, small shadow. Done keeps its
+   green line, failed its red one, the rest black. The moving line and the ring are black, not yellow. */
+:root .theme-highlight .flow-box { border: 2px solid var(--ink); border-radius: 0; box-shadow: var(--drop); }
+:root .theme-highlight .flow-box.done { border-color: var(--add); }
+:root .theme-highlight .flow-box.bad { border-color: var(--del); }
+:root .theme-highlight .flow-box.stopped { border-style: dashed; }
+:root .theme-highlight .flow-box.on { border-color: var(--ink); }
+:root .theme-highlight .flow-wires path.on { stroke: var(--ink); stroke-width: 2; }
+:root .theme-highlight .flow-track { stroke: #16141233; }
+:root .theme-highlight .flow-fill { stroke: var(--ink); }
+/* The running ring is the same size and line as a finished one (rebel): 14px across, 2px line.
+   The svg is 10 units scaled to 14px, so r 4.29 and a 1.43 line come out at 6px and 2px. */
+:root .theme-highlight .flow-mk.run, :root .theme-highlight .flow-mk.run svg { width: 14px; height: 14px; }
+:root .theme-highlight .flow-mk.run circle { r: 4.29px; stroke-width: 1.43px; }
+:root .theme-highlight .flow-fill { stroke-dasharray: 26.95; stroke-dashoffset: 26.95; }
+
+/* Model picker in the black header: plain text, cream words, no box (rebel's pick). */
+:root .theme-highlight .chat-header .model { color: var(--surface); background: none; }
+/* Its dropdown mark: the small triangle (rebel's pick), on the right of the name, centred up and down and
+   pointing back at it (rebel's ask). ◂ when shut, ▾ when the menu is open, swapped straight away. */
+:root .theme-highlight .chat-header .picker .model { position: relative; padding-right: 24px; }
+:root .theme-highlight .chat-header .picker .model::after { content: "◂"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 1em; line-height: 1; text-align: center; font-size: 9px; }
+:root .theme-highlight .chat-header .picker .model[aria-expanded="true"]::after { content: "▾"; }
+
+/* Token meter (rebel's pick): no box on hover or tapped, and no mark. Underline on hover only, so it goes
+   once the pointer leaves, even with the exact figures showing. Only where a real hover exists, so a tap
+   on a phone leaves no underline behind. */
+:root .theme-highlight :is(.meter:hover, .meter[aria-pressed="true"]) { background: none; }
+@media (hover: hover) {
+  :root .theme-highlight .meter:hover .meter-label { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .theme-highlight .flow-fill { stroke-dashoffset: 13.5; }
+  :root .theme-highlight.sidebar :is(.collapse-btn, .settings-btn) .icon { transition: none; animation: none; }
+}
+
+/* Search chats box (rebel's picks, Dec 14): tan with a 2px black line and the small drop shadow, like the thinking
+   tree boxes and the buttons; a small magnifier in front and no "Search chats" words, since the magnifier above the
+   chat list already says it. Screen readers still hear "Search chats". No frame change while typing. */
+:root .theme-highlight .search {
+  padding: 8px 8px 8px 30px; border: 2px solid var(--ink); border-radius: 0; box-shadow: var(--drop);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23161412' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") no-repeat 9px 50% / 15px 15px, var(--bg);
+}
+:root .theme-highlight .search:focus { border-color: var(--ink); }
+:root .theme-highlight .search::placeholder { color: transparent; }
+
+/* Copy, Stats and Edit, all one look (rebel's ask: no box, cohesive). Stats in slop is the text "ⓘ Stats",
+   so here its ⓘ becomes a line icon drawn like Copy's and Edit's (CSS only). */
+:root .theme-highlight :is(.reply-btn, .code .copy) {
+  display: inline-flex; align-items: center; gap: 5px; height: auto; padding: 0; line-height: 16px;
+  font-size: 12px; font-weight: 400; color: var(--brown); background: none; border: 0; box-shadow: none; }
+:root .theme-highlight :is(.reply-btn, .code .copy) .icon { display: inline-block; width: 13px; height: 13px; }
+:root .theme-highlight :is(.reply-btn, .code .copy):is(:hover, [aria-expanded="true"]) { color: var(--ink); background: none; }
+:root .theme-highlight :is(.reply-btn, .code .copy):active { transform: none; box-shadow: none; }
+:root .theme-highlight .stats-btn { font-size: 0; }
+:root .theme-highlight .stats-btn::before {
+  content: ""; width: 13px; height: 13px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v6M12 7v.5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v6M12 7v.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+:root .theme-highlight .stats-btn::after { content: "Stats"; font-size: 12px; }
+
+/* Rebel's picks (Dec 14): Copy, Stats and Edit are brown and turn black on hover. Edit shows only while you
+   point at your message (slop's own edit.css hides it until then). */
+:root .theme-highlight .reply-btn { color: var(--brown); } /* faint = brown next to black; a lighter fade fell below easy reading on tan */
+/* No underline on hover for any of them (rebel's ask): they only turn black. */
+:root .theme-highlight :is(.reply-btn, .code .copy):is(:hover, [aria-expanded="true"]) { color: var(--ink); text-decoration: none; }
+
+/* Edit's pencil fills its box edge to edge, so it looked heavier than Copy's squares: a touch smaller. */
+:root .theme-highlight .edit-btn .icon { width: 11px; height: 11px; }
+
+/* Message box (rebel's pick): a ❯ drawn as a picture inside the box itself, so slop needs no extra element,
+   and a blinking underscore while the box is empty and selected. The underline under the text is gone. */
+:root:root .theme-highlight .composer textarea {
+  height: 40px; min-height: 40px; padding: 9px 10px 7px 22px; border: 0; box-shadow: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M2 2l6 5-6 5' fill='none' stroke='%23161412' stroke-width='2.6'/%3E%3C/svg%3E") 6px 13px / 8px 14px no-repeat; }
+:root:root .theme-highlight .composer textarea::placeholder { color: transparent; }
+:root:root .theme-highlight .composer .attach { width: 40px; height: 40px; }
+:root:root .theme-highlight .composer .send { height: 40px; }
+:root:root .theme-highlight .composer textarea { caret-shape: underscore; }
+:root:root .theme-highlight .composer textarea:placeholder-shown:focus {
+  caret-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M2 2l6 5-6 5' fill='none' stroke='%23161412' stroke-width='2.6'/%3E%3C/svg%3E"), linear-gradient(var(--ink), var(--ink));
+  background-position: 6px 13px, 22px 28px;
+  background-size: 8px 14px, 10px 2px;
+  animation: highlight-underscore 1.1s steps(1) infinite; }
+@keyframes highlight-underscore { 50% { background-size: 8px 14px, 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :root:root .theme-highlight .composer textarea:placeholder-shown:focus { animation: none; } }
+
+/* Panel icon (rebel's picks), in CSS on slop's own markup: slop's drawing is hidden and a rounded frame and an
+   inner line (21 x 19, 1.8px) are drawn as two masks in the text colour. The line glides 2px when the panel shuts. */
+:root .theme-highlight.sidebar #collapse-btn { position: relative; }
+:root .theme-highlight.sidebar #collapse-btn .icon { display: none; }
+:root .theme-highlight.sidebar #collapse-btn::before,
+:root .theme-highlight.sidebar #collapse-btn::after {
+  content: ""; position: absolute; left: calc(50% - 10.5px); top: calc(50% - 9.5px); width: 21px; height: 19px;
+  background: currentColor; }
+:root .theme-highlight.sidebar #collapse-btn::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 19'%3E%3Crect x='1' y='1' width='19' height='17' rx='3.5' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E") center / 21px 19px no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 19'%3E%3Crect x='1' y='1' width='19' height='17' rx='3.5' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E") center / 21px 19px no-repeat; }
+:root .theme-highlight.sidebar #collapse-btn::after {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 19'%3E%3Cpath d='M8 6v7' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / 21px 19px no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 19'%3E%3Cpath d='M8 6v7' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / 21px 19px no-repeat;
+  transition: transform 0.2s ease-out; }
+@media (min-width: 761px) { /* only the slim rail; a phone's slide-over panel is always open */
+  :root .app.collapsed .theme-highlight.sidebar #collapse-btn::after { transform: translateX(-2px); } }
+@media (prefers-reduced-motion: reduce) {
+  :root .theme-highlight.sidebar #collapse-btn::after { transition: none; } }
+
+/* Patches (diff view): the same look as a code block. A tan head with a 2px black line and the small shadow,
+   then black with cream text. Removed lines use the code block's red (--code-keyword); added lines a vibrant green
+   that matches it and the code's yellow and blue (rebel's ask). */
+.theme-highlight { --code-green: #2fd35b; --code-addition: var(--code-green); } /* diff code blocks match too */
+.theme-highlight .patch { background: var(--ink); border: 2px solid var(--ink); border-radius: 0; box-shadow: var(--drop); }
+.theme-highlight .patch-head { font-size: 13px; color: var(--brown); background: var(--bg); border-bottom: 2px solid var(--ink); }
+.theme-highlight .patch-head b { font-weight: 700; color: var(--ink); }
+.theme-highlight .patch-head .patch-add { color: var(--add); }
+.theme-highlight .patch-head .patch-del { color: var(--del); }
+.theme-highlight .patch-copy { font-weight: 400; color: var(--brown); }
+.theme-highlight .patch-copy:hover { color: var(--ink); }
+.theme-highlight .patch-file + .patch-file { border-top-color: #f6efe033; }
+.theme-highlight .patch-row { color: var(--code-ink); }
+.theme-highlight .patch-row:is(:hover, [aria-expanded="true"]) { background: #f6efe01a; }
+.theme-highlight .patch-tw { color: #f6efe099; }
+.theme-highlight .patch-tag { border-radius: 0; }
+.theme-highlight .patch-tag.new { color: var(--code-green); }
+.theme-highlight .patch-tag.deleted { color: var(--code-keyword); }
+.theme-highlight .patch-tag.renamed { color: #f6efe099; }
+.theme-highlight .patch .patch-diff { color: var(--code-ink); }
+.theme-highlight .patch-diff .add { color: var(--code-green); }
+.theme-highlight .patch-diff .del { color: var(--code-keyword); }
+.theme-highlight .patch-diff .hunk { color: #f6efe099; }
+.theme-highlight .patch-foot { color: #f6efe099; border-top-color: #f6efe033; }
+.theme-highlight .patch-note { color: var(--brown); }
+
+/* Image viewer: the image is already square (the theme's radius is 0); its name label goes square too, not a pill. */
+.theme-highlight .viewer-name { border-radius: 0; }
+
+/* GitLab setup steps: square numbers on the Settings tan with a 2px black line, like the boxes around them,
+   in place of cream circles. */
+.theme-highlight .gitlab-steps li::before { font-weight: 700; background: var(--bg); border: 2px solid var(--ink); border-radius: 0; box-sizing: border-box; }
+
+/* Group names in the model menu: plain bold, not small capitals, like the Settings section names. */
+.theme-highlight .picker-group { font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--brown); }
+
+/* Settings status (found / not found): the theme's own green and red, like the GitLab check. */
+.theme-highlight .settings-status.ok { color: var(--add); }
+.theme-highlight .settings-status.bad { color: var(--del); }
+
+/* Read aloud (app/speak, when it's in): the speaker switch by the message box is a black square like +, and
+   yellow when it's on, the theme's marker colour. Listen already looks like Copy, black while it reads. */
+:root:root .theme-highlight .composer .speak-auto {
+  box-sizing: border-box; width: 40px; height: 40px; color: var(--surface); background: var(--ink);
+  border: 2px solid var(--ink); box-shadow: var(--drop);
+} /* the same 2px line on and off, so the button doesn't grow when you turn it on */
+:root:root .theme-highlight .composer .speak-auto[aria-pressed="true"] {
+  color: var(--ink); background: var(--accent); border: 2px solid var(--ink);
+}
+@media (hover: hover) { :root:root .theme-highlight .composer .speak-auto:hover { background: var(--ink); } }
+@media (hover: hover) {
+  :root:root .theme-highlight .composer .speak-auto[aria-pressed="true"]:hover { background: var(--accent); }
+}
+:root:root .theme-highlight .composer .speak-auto:active { transform: translate(2px, 2px); box-shadow: none; }
