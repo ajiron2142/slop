@@ -4,7 +4,7 @@ on:
   push:
     branches: [consult-shots]
 permissions:
-  contents: read
+  contents: write
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: npm ci
       - run: node tests/shots.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: shots
-          path: shots/
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name shots && git config user.email shots@localhost
+          git add -f shots && git commit -m "Temporary: screenshots" && git push
