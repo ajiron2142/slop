@@ -1,0 +1,324 @@
+/* Highlight: tan paper, black lines, a black header and a yellow marker (your messages, Send, New chat
+   and selected text). Square corners and Archivo. Frames take 3px black lines, what sits inside a reply
+   2px, and what you press sits on a small hard shadow and sinks into it when pressed. */
+html[data-theme="highlight"] {
+  --bg: #dccba8;
+  --surface: #f6efe0;
+  --ink: #161412;
+  --muted: #6b5e4c;
+  --line: #161412;
+  --accent: #ffcc00;
+  --on-accent: #161412;
+  --user-bg: #ffcc00;
+  --user-ink: #161412;
+  --code-bg: #161412;
+  --add: #1d6b3a;
+  --del: #b5121f;
+  --code-keyword: #ff4a3d;
+  --code-string: #ffd42e;
+  --code-number: #ffd42e;
+  --code-title: #4d8dff;
+  --code-attr: #e9ddc2;
+  --code-comment: #8f8a80;
+  --font-body: "Archivo", system-ui, sans-serif;
+  /* 0px, not 0: style.css takes min(var(--radius), 6px), and a bare 0 there would void the rule. */
+  --radius: 0px;
+  --bubble-radius: 0px;
+  --brown: #4f463b;
+  --panel: #e9ddc2;
+  --snippet: #d2bf9b;
+  --code-ink: #f6efe0;
+  --code-faint: #f6efe099;
+  --code-rule: #f6efe033;
+  /* The code's red, yellow and blue are bright on black, so added lines get a bright green to match. */
+  --code-green: #2fd35b;
+  --drop: 2px 2px 0 #16141266;
+  --prompt: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M2 2l6 5-6 5' fill='none' stroke='%23161412' stroke-width='2.6'/%3E%3C/svg%3E");
+}
+html[data-theme="highlight"] ::selection { color: var(--ink); background: var(--accent); }
+/* Buttons and lists get a frame only when reached with the keyboard; in a text box the cursor already shows
+   where you are. On black, the frame is cream. */
+html[data-theme="highlight"] :is(button, summary, select):focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+html[data-theme="highlight"] :is(input, textarea):focus { outline: none; }
+html[data-theme="highlight"] :is(#menu-btn, #model, .settings .close, .gitlab-pick .close):focus-visible,
+html[data-theme="highlight"] .patch-file summary:focus-visible {
+  outline-color: var(--surface);
+  outline-offset: -3px;
+}
+
+/* ---- things you press: a 2px black edge on a small shadow ---- */
+
+html[data-theme="highlight"] .btn { background: var(--bg); border: 2px solid var(--ink); box-shadow: var(--drop); }
+html[data-theme="highlight"] .btn:hover { background: #16141214; }
+html[data-theme="highlight"] .btn.primary { font-weight: 700; color: var(--on-accent); background: var(--accent); }
+html[data-theme="highlight"] .btn.primary:hover { background: var(--accent); }
+html[data-theme="highlight"] .btn:active,
+html[data-theme="highlight"] :is(#send, #attach-btn):active { transform: translate(2px, 2px); box-shadow: none; }
+html[data-theme="highlight"] .link { color: var(--brown); }
+html[data-theme="highlight"] .link:hover { color: var(--ink); }
+html[data-theme="highlight"] :is(.note, .hint) { color: var(--brown); }
+
+/* ---- the sidebar ---- */
+
+html[data-theme="highlight"] .sidebar { background: var(--bg); border-right: 3px solid var(--ink); }
+/* A magnifier and no words: it already says what the box is for. Screen readers still hear "Search chats". */
+html[data-theme="highlight"] #search {
+  padding-left: 30px;
+  border: 2px solid var(--ink);
+  box-shadow: var(--drop);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23161412' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") no-repeat 9px 50% / 15px 15px, var(--bg);
+}
+html[data-theme="highlight"] #search::placeholder { color: transparent; }
+html[data-theme="highlight"] .chat-list { scrollbar-width: none; }
+html[data-theme="highlight"] .chat-list li:is(:hover, .active) { background: none; }
+html[data-theme="highlight"] .chat-list li:hover { box-shadow: inset 2px 0 0 var(--ink); }
+html[data-theme="highlight"] .chat-list li.active .open { font-weight: 700; }
+html[data-theme="highlight"] #settings-btn {
+  text-align: left;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-theme="highlight"] #settings-btn:hover { font-weight: 700; }
+/* It has no shadow to sink into. */
+html[data-theme="highlight"] #settings-btn:active { transform: none; }
+
+/* ---- the header: a black band ---- */
+
+html[data-theme="highlight"] .chat > header { color: var(--surface); background: var(--ink); border-bottom: 0; }
+html[data-theme="highlight"] #chat-title { font-size: 17px; font-weight: 700; }
+html[data-theme="highlight"] .usage { font-size: 12.5px; font-weight: 700; color: var(--surface); }
+/* style.css darkens icons on hover, which would hide these on black. */
+html[data-theme="highlight"] :is(#menu-btn, #attach-btn) { color: var(--surface); }
+/* The model list reads as plain cream words, with a small triangle pointing back at the name. */
+html[data-theme="highlight"] #model {
+  appearance: none;
+  padding: 5px 24px 5px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--surface);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 10'%3E%3Cpath d='M7 1v8L1 5z' fill='%23f6efe0'/%3E%3C/svg%3E") no-repeat right 10px center / 6px 8px;
+  border: 0;
+  cursor: pointer;
+}
+/* The open list is drawn by the system, which would put cream words on white. */
+html[data-theme="highlight"] #model option { color: var(--ink); background: var(--surface); }
+html[data-theme="highlight"] .notice { display: flex; gap: 10px; color: var(--ink); background: none; }
+html[data-theme="highlight"] .notice::before { content: ""; flex: none; width: 2px; background: var(--ink); }
+
+/* ---- messages ---- */
+
+html[data-theme="highlight"] .messages { scrollbar-width: thin; scrollbar-color: #16141247 transparent; }
+html[data-theme="highlight"] .msg.user .text {
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  box-shadow: var(--drop);
+}
+html[data-theme="highlight"] .msg.assistant .markdown { padding-left: 14px; border-left: 2px solid var(--ink); }
+html[data-theme="highlight"] .msg.error .text {
+  padding-left: 12px;
+  color: var(--ink);
+  border-left: 2px solid var(--del);
+}
+html[data-theme="highlight"] .status::before { background: var(--ink); border-radius: 0; }
+html[data-theme="highlight"] .step pre { color: var(--brown); background: var(--snippet); }
+html[data-theme="highlight"] .step pre.asked { color: var(--ink); }
+html[data-theme="highlight"] .edit textarea { border: 2px solid var(--ink); box-shadow: var(--drop); }
+
+/* ---- a reply's text ---- */
+
+html[data-theme="highlight"] .markdown :is(h1, h2, h3, h4) { font-weight: 700; }
+html[data-theme="highlight"] .markdown ul { list-style: square; }
+html[data-theme="highlight"] .markdown a {
+  font-weight: 700;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+html[data-theme="highlight"] .markdown blockquote { color: var(--ink); border-left: 2px solid var(--ink); }
+html[data-theme="highlight"] .markdown hr { border: 0; border-top: 2px solid var(--ink); }
+html[data-theme="highlight"] .markdown :is(th, td) {
+  padding: 5px 12px;
+  border: 0;
+  border-bottom: 1px solid #16141244;
+}
+html[data-theme="highlight"] .markdown th { border-bottom: 2px solid var(--ink); }
+html[data-theme="highlight"] .markdown :not(pre) > code {
+  padding: 0 6px;
+  color: var(--ink);
+  background: var(--snippet);
+  border-radius: 0;
+  font-weight: 500;
+}
+/* Exactly one line tall, so a selection over a snippet lines up with its box top and bottom. */
+html[data-theme="highlight"] .markdown :is(p, li) > code {
+  display: inline-block;
+  max-width: 100%;
+  line-height: calc(var(--text) * var(--leading));
+  vertical-align: top;
+}
+html[data-theme="highlight"] .markdown pre { color: var(--code-ink); box-shadow: var(--drop); }
+/* 13px exactly: style.css shrinks code to 0.9em, which on top of 13px would be under 12. */
+html[data-theme="highlight"] .markdown pre code { font-size: 13px; }
+html[data-theme="highlight"] .code-head {
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--bg);
+  border: 2px solid var(--ink);
+  border-bottom: 0;
+}
+html[data-theme="highlight"] .code-copy { color: var(--brown); font-weight: 400; }
+html[data-theme="highlight"] .code-copy:hover { color: var(--ink); }
+html[data-theme="highlight"] .hljs-addition { color: var(--code-green); }
+html[data-theme="highlight"] .hljs-deletion { color: var(--code-keyword); }
+
+/* A patch: the same look as a code block, with the code's red and green for its lines. */
+html[data-theme="highlight"] .patch { background: var(--ink); border: 2px solid var(--ink); box-shadow: var(--drop); }
+html[data-theme="highlight"] .patch-head {
+  font-size: 13px;
+  color: var(--brown);
+  background: var(--bg);
+  border-bottom: 2px solid var(--ink);
+}
+html[data-theme="highlight"] .patch-head b { font-weight: 700; }
+html[data-theme="highlight"] .patch-copy { color: var(--brown); }
+html[data-theme="highlight"] .patch-copy:hover { color: var(--ink); }
+html[data-theme="highlight"] .patch-file + .patch-file { border-top-color: var(--code-rule); }
+html[data-theme="highlight"] .patch-file summary { color: var(--code-ink); }
+html[data-theme="highlight"] .patch-file summary:hover { background: #f6efe01a; }
+html[data-theme="highlight"] .patch-tag { border-radius: 0; }
+html[data-theme="highlight"] .patch-tag.new { color: var(--code-green); }
+html[data-theme="highlight"] .patch-tag.deleted { color: var(--code-keyword); }
+html[data-theme="highlight"] .patch .patch-diff { color: var(--code-ink); }
+html[data-theme="highlight"] :is(.patch-diff, .patch-file .patch-counts) .add { color: var(--code-green); }
+html[data-theme="highlight"] :is(.patch-diff, .patch-file .patch-counts) .del { color: var(--code-keyword); }
+html[data-theme="highlight"] .patch-diff .hunk { color: var(--code-faint); }
+html[data-theme="highlight"] .patch-foot { color: var(--code-faint); border-top-color: var(--code-rule); }
+html[data-theme="highlight"] .patch-note { color: var(--brown); }
+
+/* ---- the message box ---- */
+
+html[data-theme="highlight"] .composer { border-top: 3px solid var(--ink); }
+/* The same height as Send, so the row lines up. */
+html[data-theme="highlight"] #attach-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--ink);
+  box-shadow: var(--drop);
+}
+/* No frame: a ❯ prompt drawn in the box (scrolling with the first line), and a blinking underscore while the
+   box is empty and selected. */
+html[data-theme="highlight"] .composer textarea {
+  padding: 8px 10px 8px 22px;
+  border: 0;
+  background: var(--prompt) no-repeat local 6px 13px / 8px 14px;
+  caret-shape: underscore;
+}
+html[data-theme="highlight"] .composer textarea::placeholder { color: transparent; }
+html[data-theme="highlight"] .composer textarea:placeholder-shown:focus {
+  caret-color: transparent;
+  background-image:
+    var(--prompt),
+    linear-gradient(var(--ink), var(--ink));
+  background-position: 6px 13px, 22px 27px;
+  background-size: 8px 14px, 10px 2px;
+  animation: highlight-underscore 1.1s steps(1) infinite;
+}
+@keyframes highlight-underscore { 50% { background-size: 8px 14px, 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="highlight"] .composer textarea:placeholder-shown:focus { animation: none; }
+}
+html[data-theme="highlight"] #send {
+  min-width: 84px;
+  height: 40px;
+  font-size: 15px;
+  border: 2px solid var(--ink);
+  box-shadow: var(--drop);
+}
+/* Stop: black, so it reads as a different button from the yellow Send. */
+html[data-theme="highlight"] .composer.busy #send {
+  color: var(--surface);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+/* Chips: small pills with a thin black line and no fill, so they blend in. */
+html[data-theme="highlight"] .chip {
+  font-size: 12px;
+  background: none;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+}
+html[data-theme="highlight"] .chip .remove { color: var(--brown); }
+html[data-theme="highlight"] .chip .remove:hover { color: var(--ink); }
+html[data-theme="highlight"] .chat.dropping { outline-color: var(--ink); }
+
+/* ---- Settings, menus and pop-ups: mid tan in a 3px black frame ---- */
+
+html[data-theme="highlight"] :is(dialog, .menu) {
+  background: var(--panel);
+  border: 3px solid var(--ink);
+  box-shadow: var(--drop);
+}
+html[data-theme="highlight"] .menu .item { border-radius: 0; }
+html[data-theme="highlight"] .menu .item:hover { background: none; box-shadow: inset 2px 0 0 var(--ink); }
+html[data-theme="highlight"] .gitlab-pick .menu { border: 0; box-shadow: none; }
+/* A black title strip that stays while the window scrolls, with the × square in its corner. With no top
+   padding on the window, a pinned title sits flush under the frame in every browser. */
+html[data-theme="highlight"] :is(.settings, .gitlab-pick) { padding-top: 0; scrollbar-width: none; }
+/* The picker's × sits in a form, and a pinned element can't leave its parent: let the form step aside. */
+html[data-theme="highlight"] .gitlab-pick > form { display: contents; }
+html[data-theme="highlight"] :is(.settings, .gitlab-pick) h2 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -24px 18px;
+  padding: 10px 56px 10px 14px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+  color: var(--panel);
+  background: var(--ink);
+}
+/* 44 x 44, the strip's height; the negative bottom margin keeps it from taking a row of its own. */
+html[data-theme="highlight"] :is(.settings, .gitlab-pick) .close {
+  position: sticky;
+  top: 0;
+  right: auto;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 0 -44px calc(100% - 20px);
+  padding: 0;
+  color: var(--panel);
+}
+html[data-theme="highlight"] :is(.settings, .gitlab-pick) .close:hover { color: #ffffff; }
+/* Inside the window: 3px black lines on page tan, and no shadows. */
+html[data-theme="highlight"] .settings label { font-weight: 700; color: var(--ink); }
+html[data-theme="highlight"] :is(.settings, .gitlab-pick) :is(input, select, textarea) {
+  font-weight: 400;
+  background-color: var(--bg);
+  border: 3px solid var(--ink);
+}
+html[data-theme="highlight"] :is(.settings, .gitlab-pick) :is(input, select) { height: 38px; padding-block: 0; }
+html[data-theme="highlight"] .settings .btn {
+  height: 38px;
+  padding-block: 0;
+  font-weight: 700;
+  border-width: 3px;
+  box-shadow: none;
+}
+html[data-theme="highlight"] .settings .btn:active { transform: none; }
+html[data-theme="highlight"] .settings .btn:not(.primary, .danger):hover {
+  background: var(--bg);
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+html[data-theme="highlight"] .settings .btn.danger { color: var(--panel); background: var(--ink); }
+html[data-theme="highlight"] .connector { border-top: 2px solid var(--ink); }
+html[data-theme="highlight"] .connector h3 { font-weight: 700; }
