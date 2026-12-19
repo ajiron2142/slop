@@ -56,10 +56,10 @@ const ctx = {
     }
     await store.saveSettings(state.settings);
   },
-  // Something changed: a chat's switches (saved with it), or a connector's own state.
+  // Something changed: a chat's switches (saved with it), or a connector's own state. A connector
+  // redraws its own Settings box; this redraws the rest of the page.
   changed(chat) {
     if (chat) store.saveMeta(chat);
-    drawConnectorSettings();
     draw();
   },
   notify,
@@ -450,10 +450,6 @@ function drawSettings() {
     $(id).value = value;
     if (store.defaultOf(key)) $(id).placeholder = store.defaultOf(key);
   }
-  drawConnectorSettings();
-}
-
-function drawConnectorSettings() {
   $('connectors').replaceChildren(...connectorParts('settings'));
 }
 

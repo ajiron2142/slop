@@ -49,7 +49,7 @@ A small linter checks three of these by machine: no ternaries, lines under 120 c
   - `prompt(chat)`: its line in the system prompt
   - `roots(chat)`: what its file paths start with in this chat; with any, the model is asked for patches (once, naming them all)
   - `run(name, args, chat, signal)`: runs one of its tools, giving `{ label, result }`
-  - `settings()`: its part of Settings, as an element. What's typed there is saved when its button is pressed, with the save awaited, as the core's Save does
+  - `settings()`: its part of Settings, as an element, drawn when Settings opens. The connector keeps that box and redraws only it when its own state changes (`ctx.changed()` redraws the rest of the page, never another connector's box). What's typed there is saved when its button is pressed, with the save awaited, as the core's Save does
   - `defaults`: the settings it keeps, with their starting values; config.json may set the text ones
   - `start()`: runs once on load, giving a sign-in message or `''`
   - `ready(chat)`: throws when this chat can't use it yet

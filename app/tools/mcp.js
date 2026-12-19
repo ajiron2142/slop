@@ -244,25 +244,6 @@ export function createMcp(ctx) {
     await ctx.saveSettings({ mcpServers: [...servers(), server], mcpNext: ctx.settings().mcpNext + 1 });
   }
 
-  // When the page loads each server lists its tools again; until it answers, or if it fails, the tools
-  // from last time are offered.
-  async function refresh(server) {
-    try {
-      const found = await clientOf(server).connect();
-      problems.delete(server.key);
-      const list = servers().map((s) => {
-        if (s.key !== server.key) return s;
-        return { ...s, name: found.name || hostOf(s.url), ...offered(found.tools) };
-      });
-      await ctx.saveSettings({ mcpServers: list });
-    } catch (e) {
-      let why = e.message;
-      if (e.name === 'TimeoutError') why = `didn't answer within ${WAIT} seconds`;
-      problems.set(server.key, why);
-    }
-    ctx.changed();
-  }
-
   function serverRow(s) {
     const row = el('div', 'server');
     let count = `${s.tools.length} read-only tools`;
@@ -279,15 +260,44 @@ export function createMcp(ctx) {
       clients.delete(s.key);
       problems.delete(s.key);
       await ctx.saveSettings({ mcpServers: servers().filter((x) => x.key !== s.key) });
+      drawServers();
       ctx.changed();
     });
     row.append(about, out);
     return row;
   }
 
+  // The list of servers, kept and redrawn on its own, so a server answering late never clears what's
+  // being typed in the boxes under it.
+  const serverList = el('div');
+  function drawServers() {
+    serverList.replaceChildren(...servers().map(serverRow));
+  }
+
+  // When the page loads each server lists its tools again; until it answers, or if it fails, the tools
+  // from last time are offered.
+  async function refresh(server) {
+    try {
+      const found = await clientOf(server).connect();
+      problems.delete(server.key);
+      const list = servers().map((s) => {
+        if (s.key !== server.key) return s;
+        return { ...s, name: found.name || hostOf(s.url), ...offered(found.tools) };
+      });
+      await ctx.saveSettings({ mcpServers: list });
+    } catch (e) {
+      let why = e.message;
+      if (e.name === 'TimeoutError') why = `didn't answer within ${WAIT} seconds`;
+      problems.set(server.key, why);
+    }
+    drawServers();
+    ctx.changed();
+  }
+
   function settings() {
     const box = el('section', 'connector');
-    box.append(el('h3', '', 'MCP servers'), ...servers().map(serverRow));
+    drawServers();
+    box.append(el('h3', '', 'MCP servers'), serverList);
     const url = el('input');
     Object.assign(url, { id: 'mcp-url', type: 'url', placeholder: 'https://example.com/mcp', spellcheck: false });
     const token = el('input');
@@ -305,6 +315,11 @@ export function createMcp(ctx) {
       note.textContent = 'Connecting…';
       try {
         await connect(url.value.trim(), token.value.trim());
+        url.value = '';
+        token.value = '';
+        note.textContent = '';
+        go.disabled = false;
+        drawServers();
         ctx.changed();
       } catch (e) {
         let why = e.message;

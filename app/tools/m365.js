@@ -424,14 +424,17 @@ export function createM365(ctx) {
 
   // ---- Settings ----
 
+  // Its Settings box, kept so it can redraw itself when it connects or disconnects.
+  const box = el('section', 'connector');
+
   function settings() {
-    const box = el('section', 'connector');
-    box.append(el('h3', '', 'Microsoft 365'));
+    box.replaceChildren(el('h3', '', 'Microsoft 365'));
     if (connected()) {
       const out = el('button', 'btn', 'Disconnect');
       out.type = 'button';
       out.addEventListener('click', () => {
         signIn.signOut();
+        settings();
         ctx.changed();
       });
       let who = 'Connected';

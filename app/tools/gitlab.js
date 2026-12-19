@@ -249,14 +249,17 @@ export function createGitlab(ctx) {
 
   // ---- Settings ----
 
+  // Its Settings box, kept so it can redraw itself when it connects or disconnects.
+  const box = el('section', 'connector');
+
   function settings() {
-    const box = el('section', 'connector');
-    box.append(el('h3', '', 'GitLab'));
+    box.replaceChildren(el('h3', '', 'GitLab'));
     if (connected()) {
       const out = el('button', 'btn', 'Disconnect');
       out.type = 'button';
       out.addEventListener('click', () => {
         signIn.signOut();
+        settings();
         ctx.changed();
       });
       let who = 'Connected';
