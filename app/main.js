@@ -498,8 +498,13 @@ async function start() {
   state.settings = await store.loadSettings();
   applyTheme(state.settings.theme);
   state.chat = newChat();
-  // Each connector finishes a sign-in coming back to this page and starts what it needs.
-  const messages = await Promise.all(connectors.map((c) => c.start?.()));
+  // Each connector finishes a sign-in coming back to this page and starts what it needs. One that fails
+  // says so in the notice, and the rest of the app still loads.
+  const started = await Promise.allSettled(connectors.map(async (c) => c.start?.()));
+  const messages = started.map((result) => {
+    if (result.status === 'rejected') return `A connector couldn't start: ${result.reason?.message ?? result.reason}`;
+    return result.value;
+  });
   notify(messages.filter(Boolean).join(' ') || configProblem);
   drawModels();
   await refreshChats();
