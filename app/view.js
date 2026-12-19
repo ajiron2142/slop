@@ -121,8 +121,7 @@ export function renderMessages(box, chat, { replying, status, editing, on }) {
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   const messages = chat.messages;
   if (!messages.length) {
-    box.replaceChildren(el('div', 'empty', 'Ask anything. Attach files, or connect a folder, GitLab, ' +
-      'Microsoft 365 or an MCP server from the + menu.'));
+    box.replaceChildren(el('div', 'empty', 'Ask anything. Attach files, or connect something from the + menu.'));
     return;
   }
   const kept = box.querySelector('.edit');
