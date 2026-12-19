@@ -99,6 +99,8 @@ export async function reply({ chat, settings, info, connectors, signal, on }) {
     const offered = [];
     for (const c of connectors) {
       for (const t of c.tools?.(chat) ?? []) {
+        // Two tools with one name would reach the model as one, and only the last would ever run.
+        if (owners.has(t.function.name)) throw new Error(`Two connectors offer a tool named ${t.function.name}.`);
         offered.push(t);
         owners.set(t.function.name, c);
       }

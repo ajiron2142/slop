@@ -23,8 +23,11 @@ const CONFIGURABLE = [
 // A connector's own settings and their starting values, added once on load. Its text settings may
 // come from config.json too.
 export function addDefaults(own) {
-  Object.assign(BUILT_IN, own);
   for (const [key, value] of Object.entries(own)) {
+    // A key that's already taken would quietly share one setting between two owners. It's a mistake in
+    // the code, so it stops the app at once and every test run shows it.
+    if (key in BUILT_IN) throw new Error(`The setting "${key}" is already taken.`);
+    BUILT_IN[key] = value;
     if (typeof value === 'string') CONFIGURABLE.push(key);
   }
 }
