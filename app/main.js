@@ -139,8 +139,7 @@ function draw() {
 
 function drawModels() {
   const select = $('model');
-  const names = [...state.models];
-  if (state.settings.model && !names.includes(state.settings.model)) names.unshift(state.settings.model);
+  const names = state.models;
   select.replaceChildren(...names.map((name) => new Option(name, name)));
   if (!names.length) select.replaceChildren(new Option('No models', ''));
   select.value = state.settings.model;
@@ -416,7 +415,8 @@ async function refreshModels() {
   if (!s.baseUrl || !s.apiKey) return;
   try {
     state.models = await listModels(s);
-    if (!s.model && state.models.length) await ctx.saveSettings({ model: state.models[0] });
+    // The last model you picked is kept while LiteLLM still lists it; otherwise its first model is used.
+    if (state.models.length && !state.models.includes(s.model)) await ctx.saveSettings({ model: state.models[0] });
     notify();
   } catch (e) {
     notify(`Couldn't load the models: ${e.message}`);
