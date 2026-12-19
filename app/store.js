@@ -115,6 +115,18 @@ export async function exportAll() {
   return { version: 1, exportedAt: new Date().toISOString(), chats };
 }
 
+function cleanFiles(files) {
+  if (!Array.isArray(files)) return undefined;
+  return files.filter((f) => typeof f?.name === 'string').flatMap((f) => {
+    if (f.kind === 'image' && String(f.dataUrl).startsWith('data:image/')) {
+      return [{ kind: 'image', name: f.name, dataUrl: f.dataUrl }];
+    }
+    if (f.kind === 'text' && typeof f.text === 'string') return [{ kind: 'text', name: f.name, text: f.text }];
+    if (f.kind === 'paste' && typeof f.id === 'string') return [{ kind: 'paste', name: f.name, id: f.id, lines: f.lines }];
+    return [];
+  });
+}
+
 // Only plain chats come back: title and dates, and messages with their text and attached files.
 // Anything else in the file is left out, and a chat that's already here is skipped.
 export async function importAll(data) {
@@ -135,16 +147,4 @@ export async function importAll(data) {
     added++;
   }
   return { added, skipped: data.chats.length - added };
-}
-
-function cleanFiles(files) {
-  if (!Array.isArray(files)) return undefined;
-  return files.filter((f) => typeof f?.name === 'string').flatMap((f) => {
-    if (f.kind === 'image' && String(f.dataUrl).startsWith('data:image/')) {
-      return [{ kind: 'image', name: f.name, dataUrl: f.dataUrl }];
-    }
-    if (f.kind === 'text' && typeof f.text === 'string') return [{ kind: 'text', name: f.name, text: f.text }];
-    if (f.kind === 'paste' && typeof f.id === 'string') return [{ kind: 'paste', name: f.name, id: f.id, lines: f.lines }];
-    return [];
-  });
 }
