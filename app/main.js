@@ -70,6 +70,19 @@ const ctx = {
 const connectors = [createFolder(ctx), createPasteTools(), createGitlab(ctx), createM365(ctx), createMcp(ctx)];
 for (const c of connectors) store.addDefaults(c.defaults ?? {});
 
+// Every connector's part of the page (its chips, + menu items or Settings box), in list order. A part
+// that throws shows the notice and gives nothing, so one connector can't stop the page drawing.
+function connectorParts(part, ...args) {
+  return connectors.flatMap((c) => {
+    try {
+      return c[part]?.(...args) ?? [];
+    } catch (e) {
+      notify(`A connector failed: ${e.message}`);
+      return [];
+    }
+  });
+}
+
 // ---- drawing ----
 
 function notify(text = '') {
@@ -116,7 +129,7 @@ function draw() {
       draw();
     },
   }));
-  renderTray($('tray'), [...files, ...connectors.flatMap((c) => c.chips?.(chat) ?? [])]);
+  renderTray($('tray'), [...files, ...connectorParts('chips', chat)]);
   $('composer').classList.toggle('busy', Boolean(state.replying));
   let label = 'Send';
   if (state.replying) label = 'Stop';
@@ -366,7 +379,7 @@ $('attach-btn').addEventListener('click', () => {
   }
   const items = [
     { label: 'Attach files', run: () => $('file-input').click() },
-    ...connectors.flatMap((c) => c.menu?.(state.chat) ?? []),
+    ...connectorParts('menu', state.chat),
   ];
   renderMenu($('attach-menu'), items, closeMenu);
   $('attach-menu').hidden = false;
@@ -441,7 +454,7 @@ function drawSettings() {
 }
 
 function drawConnectorSettings() {
-  $('connectors').replaceChildren(...connectors.map((c) => c.settings?.()).filter(Boolean));
+  $('connectors').replaceChildren(...connectorParts('settings'));
 }
 
 function openSettings(message = '') {

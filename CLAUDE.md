@@ -54,6 +54,7 @@ A small linter checks three of these by machine: no ternaries, lines under 120 c
   - `start()`: runs once on load, giving a sign-in message or `''`
   - `ready(chat)`: throws when this chat can't use it yet
   - `ctx` gives `settings()`, `saveSettings(changes)`, `changed(chat?)` and `notify(text)`.
+  - A part that throws never stops the app: in `start()`, `menu`, `chips` or `settings` it shows a notice; in `ready`, `tools`, `prompt` or `run` it ends that reply or tool call with the error.
 - **The core never names a connector.** No code in `app/*.js` imports from `app/tools/` or names a connector, except the one list in `main.js`. What the core needs from a connector becomes an optional part of the shape.
 - **Names have one owner.** A connector's tool names and setting keys are its own; the core refuses a clash (a tool name ends the reply with a message, a setting key stops the app on load).
 - **Connectors stand alone.** No connector uses another's code, state or results; what they share lives in the core (`read.js`, `signin.js`, `patch.js`). The model may use several in one chat, but none relies on another.
