@@ -203,12 +203,7 @@ export function usageText(messages) {
   const last = replies.at(-1).stats;
   let text = tokens(last.context);
   if (last.limit) text += ` of ${tokens(last.limit)} (${Math.round((last.context / last.limit) * 100)}%)`;
-  // Chats from before this version kept the cost as { input, output }.
-  const costs = replies.map((m) => {
-    const cost = m.stats.cost;
-    if (cost && typeof cost === 'object') return cost.input + cost.output;
-    return cost;
-  });
+  const costs = replies.map((m) => m.stats.cost);
   if (costs.every((c) => typeof c === 'number')) text += ` · $${costs.reduce((a, b) => a + b, 0).toFixed(2)}`;
   return text;
 }
