@@ -93,6 +93,19 @@ export default async function ({ browser, site, mock, check }) {
   await shot(p, '6-phone');
   await p.setViewportSize({ width: 1280, height: 800 });
   await p.click('#settings-btn');
+  await p.selectOption('#set-theme', 'highlight');
+  check('every theme in the list has its file', await p.$$eval('#set-theme option', (options) => options.every((o) =>
+    !o.value || document.querySelector(`link[data-theme="${o.value}"]`))));
+  // Its font loads only once the theme is on.
+  await p.evaluate(() => document.fonts.ready.then(() => {}));
+  await shot(p, '7-highlight-settings');
+  await p.click('#close-settings');
+  await p.$eval('#messages', (m) => (m.scrollTop = 0));
+  await shot(p, '4-highlight');
+  await p.setViewportSize({ width: 390, height: 800 });
+  await shot(p, '8-highlight-phone');
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.click('#settings-btn');
   await p.selectOption('#set-theme', '');
   await p.click('#close-settings');
 
