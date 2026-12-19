@@ -1,4 +1,4 @@
-// Patches: with a folder or GitLab project connected, the model answers change requests with one git
+// Patches: when a connector gives the chat file paths (`roots`), the model answers change requests with one git
 // patch in a ```diff block. A valid patch shows as a block to review (a row per file that opens into
 // its diff) with a "Copy for terminal" button. The copied text is one command: pasted in the repo
 // folder, Enter applies the whole patch with git (all of it or nothing). slop itself never writes.
@@ -12,8 +12,8 @@ import { el } from './dom.js';
 
 const MARKER = 'END_OF_PATCH';
 
-// For the system prompt. `roots` are what the model's paths start with in this chat (the folder's
-// name, the GitLab project's path); a patch's paths start at the repo's root instead.
+// For the system prompt. `roots` are what the model's paths start with in this chat (each connector's
+// own, from its roots() part); a patch's paths start at the repo's root instead.
 export const patchPrompt = (roots) =>
   'To change files, reply with one git patch in a ````diff block (four backticks, so a ``` line inside the patch ' +
   "can't end it), exactly as `git diff` prints it: for each file a " +

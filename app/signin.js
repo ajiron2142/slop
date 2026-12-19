@@ -1,5 +1,5 @@
 // Signing in from the browser with OpenID Connect (authorization code + PKCE): no backend, no secret.
-// GitLab and Microsoft 365 each use one. Tokens live in this tab's sessionStorage, so they're gone when
+// Each connector that signs in uses one. Tokens live in this tab's sessionStorage, so they're gone when
 // the tab closes; the redirect address is this page's own.
 
 // Seconds before a token expires that it's refreshed.

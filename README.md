@@ -90,16 +90,19 @@ app/
 
 A reply works like this: `chat.js` asks every connector what this chat has (its tools and its line in the system prompt), streams the answer, runs the tools the model asks for (all at once, up to 20 rounds), and sends their results back until the model answers. While it works, a status line says what it's doing; what it did folds into a list of steps under the reply (its thinking, and each tool call with what it asked and what came back). Tools go to the model only in chats that turn something on, so plain chats work with models that can't use tools.
 
+## Built in
+
+- **Paste**: a paste over 500 lines or 40,000 characters becomes a chip. The model gets the first and last lines and searches the rest with `search_paste` and `read_paste`. Kept only until the page reloads.
+- **Patches**: with a folder or GitLab project on, the model answers change requests with one git patch. It shows as a block with a row per file and **Copy for terminal**, which copies one `git apply --recount --stat --summary --apply` command with the patch between `<<'END_OF_PATCH'` and `END_OF_PATCH`. Paste it in the repo and press Enter: git applies all of it or nothing. A block that breaks the rules (a line that isn't part of a patch, the marker itself, a control character) stays a plain code block with a note.
+
 ## Connectors
 
 All optional, all read-only, each turned on per chat from the **+** menu and shown as a chip (× takes it off).
 
 - **Folder** (Chrome and Edge): `list_files`, `search_files`, `read_file`. Paths start with the folder's name; anything outside it is refused. What's left out comes only from the folder's `.gitignore` files. The chip shows the git branch.
-- **Paste**: a paste over 500 lines or 40,000 characters becomes a chip. The model gets the first and last lines and searches the rest with `search_paste` and `read_paste`. Kept only until the page reloads.
 - **GitLab**: connect in Settings with a GitLab application (scopes `openid read_api`, not confidential, redirect URI this page's address). Pick a project from the list of yours (or type `group/project@branch`), and click its chip to pick another branch. Tools: `gitlab_list`, `gitlab_search`, `gitlab_read`, and `gitlab_api` for pipelines, jobs and their logs, merge requests and the rest (GET only; long logs come as their start and end).
 - **Microsoft 365**: connect in Settings with the tenant ID and an Entra app's client ID (a single-page app, redirect URI this page's address). Asks only for `Mail.Read` and `Chat.Read`. Tools: `m365_search` (mail, chats or all) and `m365_read`.
 - **MCP servers**: add any server's address (and token, if it needs one) in Settings. Only tools the server marks read-only are offered; the rest are counted as hidden. The server has to allow this page's address (CORS).
-- **Patches**: with a folder or GitLab project on, the model answers change requests with one git patch. It shows as a block with a row per file and **Copy for terminal**, which copies one `git apply --recount --stat --summary --apply` command with the patch between `<<'END_OF_PATCH'` and `END_OF_PATCH`. Paste it in the repo and press Enter: git applies all of it or nothing. A block that breaks the rules (a line that isn't part of a patch, the marker itself, a control character) stays a plain code block with a note.
 
 A sign-in that grants more than reading is refused. Tokens live in the tab's session storage, not saved with the chats.
 
