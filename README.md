@@ -16,12 +16,7 @@ Your LiteLLM must allow requests from the page's origin (CORS). The page only co
 
 ## Deploy
 
-```sh
-docker build -t chat .
-docker run -p 8080:8080 chat
-```
-
-The image is `nginx-unprivileged`, so it runs under OpenShift's arbitrary UIDs. `nginx.conf` turns on gzip, has the browser re-check app files on each load (so a new release is never mixed with old cached files), caches fonts for a month, and stops other sites from embedding the page.
+For OpenShift (or any container platform), the `Dockerfile` builds the image. The image is `nginx-unprivileged`, so it runs under OpenShift's arbitrary UIDs. `nginx.conf` turns on gzip, has the browser re-check app files on each load (so a new release is never mixed with old cached files), caches fonts for a month, and stops other sites from embedding the page.
 
 **GitHub Pages (demo).** `.github/workflows/site.yml` runs the linter and the tests on every push to `main`, then publishes the app's files (the same set as the image) only if they all pass. If any fails, the site stays as it was and GitHub emails you; the code on `main` stays as it is. Set **Settings → Pages → Source** to "GitHub Actions". Without a LiteLLM URL and key the app just waits for one.
 
@@ -49,11 +44,9 @@ A `config.json` in the web root sets slop up for everyone who opens it, so peopl
 
 **Provide it** (copy `config.example.json` and fill it in):
 
-```sh
-# Locally
-docker run -p 8080:8080 -v "$PWD/config.json:/usr/share/nginx/html/config.json:ro" chat
+Locally, put `config.json` in this folder next to `index.html`. On OpenShift, mount it as that one file from a ConfigMap:
 
-# Kubernetes / OpenShift: a ConfigMap mounted as that one file
+```sh
 oc create configmap chat-config --from-file=config.json
 #   in the Deployment:
 #   volumes:      [{ name: config, configMap: { name: chat-config } }]
