@@ -82,11 +82,13 @@ async function runTool(call, connector, chat, signal) {
   }
 }
 
-// `on.status(text)` says what's happening now; `on.change()` repaints. Resolves when the reply ends.
+// `on.begin(msg)` hands over the new message, `on.status(text)` says what's happening now, and
+// `on.change()` repaints. Resolves when the reply ends.
 export async function reply({ chat, settings, info, connectors, signal, on }) {
   const msg = { role: 'assistant', content: '', ts: Date.now(), steps: [] };
   const messages = history(chat.messages);
   chat.messages.push(msg);
+  on.begin(msg);
   const model = settings.model;
   const used = { input: 0, output: 0, cached: 0, context: 0, cost: 0 };
   let finish = null;

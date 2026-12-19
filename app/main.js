@@ -178,6 +178,10 @@ async function answer(chat) {
     connectors,
     signal: controller.signal,
     on: {
+      begin(msg) {
+        state.replying.msg = msg;
+        draw();
+      },
       status(text) {
         state.status = text;
         drawMessages();
@@ -185,9 +189,6 @@ async function answer(chat) {
       change: drawMessages,
     },
   });
-  // reply() has put the new message on the chat before its first wait.
-  state.replying.msg = chat.messages.at(-1);
-  draw();
   await done;
   state.replying = null;
   if (chat.deleted) return;
