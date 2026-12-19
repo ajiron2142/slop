@@ -84,7 +84,6 @@ export async function loadChat(meta) {
 // The whole chat, but for error notes; a connected folder is a browser file handle, which IndexedDB
 // keeps as it is.
 export function saveChat(chat) {
-  chat.saved = true;
   const messages = chat.messages.filter((m) => m.role !== 'error');
   const entries = [[`meta:${chat.meta.id}`, chat.meta], [`chat:${chat.meta.id}`, messages]];
   if (chat.folder) entries.push([`folder:${chat.meta.id}`, chat.folder]);

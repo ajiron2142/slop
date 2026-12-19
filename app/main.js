@@ -169,6 +169,7 @@ async function answer(chat) {
   state.status = 'Thinking';
   draw();
   chat.meta.updated = Date.now();
+  chat.saved = true;
   await store.saveChat(chat);
   refreshChats();
   const done = reply({
