@@ -31,6 +31,8 @@ export default async function ({ browser, site, mock, check }) {
   check('a cut-off reply says so', (await ending()).includes('length limit'));
   await send(p, 'filtered words');
   check('a filtered reply says so', (await ending()).includes('content filter'));
+  await send(p, 'dropped midway');
+  check('a reply whose connection ended says so', (await ending()).includes('connection ended'));
 
   await send(p, 'busy1 once');
   check('a busy proxy is tried again', (await lastReply()).includes('Done.'));

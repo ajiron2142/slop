@@ -67,6 +67,14 @@ export default async function ({ browser, site, mock, check }) {
   await p.click(`${reply} .step.tool >> nth=0`);
   await shot(p, '4-steps');
 
+  // ---- when tool calls go wrong ----
+  await send(p, 'pasteloop: keep looking');
+  check('after 20 rounds of tool calls the model is asked to answer', (await p.textContent(`${reply} .text`)).includes('ANSWERED after 20 results'));
+  await send(p, 'badjson: look');
+  check('a call with broken arguments isn\'t run, and the model is told why', (await p.textContent(`${reply} .text`)).includes('weren\'t a valid JSON object'));
+  await send(p, 'notools: look');
+  check('a model that can\'t use tools says so', (await p.textContent('.msg.error:last-of-type .text')).includes('tools is not supported'));
+
   // ---- patches ----
   await send(p, 'patch: raise the timeout and add a retry');
   await shot(p, '7-patch');

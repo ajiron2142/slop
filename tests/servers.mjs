@@ -81,6 +81,11 @@ Done.`;
 //   "gitlab …"   (with GitLab tools) uses every GitLab tool once (and one path without the project), then reports
 //   "m365 <scenario>" (with Microsoft 365 tools) calls the tools M365_CALLS lists for it, then reports
 //   "rogue <tool> <json>" calls that tool with that JSON, offered or not, then reports what came back
+//   "dropped …"  stops mid-reply with no word of how it ended (a lost connection)
+//   "notools …"  (with tools) the error LiteLLM gives for a model without tool support
+//   "pasteloop …" (with a paste) searches it every round until asked to answer (tool_choice none)
+//   "badjson …"  (with tools) a tool call whose arguments are cut off, then reports what came back;
+//                any request carrying broken tool-call JSON is refused with 400, as strict providers do
 //   "xss …"      a reply full of ways to run code from model output
 //   "filtered …" stopped by the provider's content filter before any text
 //   "thinkonly …" sends only reasoning, then finishes
@@ -260,6 +265,12 @@ export async function startMock() {
         }
       }
 
+      // "dropped …" stops mid-reply with no word of how it ended, like a lost connection.
+      if (text.startsWith('dropped')) {
+        sse(res, { choices: [{ delta: { content: 'The first half of the answer' } }] });
+        return res.end();
+      }
+
       if (text.startsWith('rogue ')) { // calls the named tool whether or not it was offered, then reports what came back
         const [, name, args] = text.split("\n")[0].match(/^rogue (\S+) ?(.*)$/);
         const results = body.messages.filter((m) => m.role === 'tool');
@@ -268,7 +279,42 @@ export async function startMock() {
         sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length > 0) }] });
         return res.end('data: [DONE]\n\n');
       }
+      if (body.tools && text.startsWith('notools')) {
+        return res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: 'litellm.UnsupportedParamsError: tools is not supported' } }));
+      }
+      // Like strict providers: a request carrying a tool call with broken JSON arguments is refused.
+      const broken = body.messages.flatMap((m) => m.tool_calls ?? []).find((c) => {
+        try {
+          JSON.parse(c.function.arguments);
+          return false;
+        } catch {
+          return true;
+        }
+      });
+      if (broken) {
+        return res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: 'Unterminated string starting at: line 1' } }));
+      }
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      // The tool results of the reply being written (after the last message you sent).
+      const replyResults = body.messages.slice(body.messages.findLastIndex((m) => m.role === 'user')).filter((m) => m.role === 'tool');
+
+      // "pasteloop …" searches the paste again every round until it's asked to answer (tool_choice none).
+      if (body.tools && text.startsWith('pasteloop')) {
+        const id = JSON.stringify(body.messages).match(/pasted id=\\"(\w+)\\"/)?.[1];
+        const answer = body.tool_choice === 'none';
+        if (answer) sse(res, { choices: [{ delta: { content: `ANSWERED after ${replyResults.length} results` } }] });
+        else sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: `l${replyResults.length}`, type: 'function', function: { name: 'search_paste', arguments: JSON.stringify({ id, query: 'ERROR' }) } }] } }] });
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(answer) }] });
+        return res.end('data: [DONE]\n\n');
+      }
+
+      // "badjson …" sends a tool call whose arguments are cut off, then reports the first line it got back.
+      if (body.tools && text.startsWith('badjson')) {
+        if (!replyResults.length) sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: 'b1', type: 'function', function: { name: 'search_paste', arguments: '{"id": "x", "query": "ERR' } }] } }] });
+        else sse(res, { choices: [{ delta: { content: `GOT[${replyResults[0].content.split('\n')[0]}]` } }] });
+        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(replyResults.length > 0) }] });
+        return res.end('data: [DONE]\n\n');
+      }
 
       if (body.tools && text.startsWith('paste')) {
         const results = body.messages.filter((m) => m.role === 'tool');
