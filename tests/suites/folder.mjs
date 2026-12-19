@@ -51,6 +51,12 @@ export default async function ({ browser, site, mock, check }) {
   check('a step opens to what was asked and what came back',
     (await p.textContent('.msg.assistant:last-of-type .step.tool >> nth=1')).includes('console.log("hi")'));
 
+  // The folder is kept with its chat.
+  await p.reload();
+  await p.waitForSelector('#chat-list li');
+  await p.click('#chat-list li .open');
+  check('the folder comes back with its chat after a reload', await until(async () => (await p.textContent('#tray')).includes('project · feature/x')));
+
   await p.click('#tray .remove');
   await send(p, 'echo folder gone');
   check('taking the chip off takes the tools away', mock.requests.at(-1).hasTools === false);
