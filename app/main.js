@@ -39,7 +39,6 @@ const state = {
 const newChat = () => ({
   meta: { id: crypto.randomUUID(), title: 'New chat', created: Date.now(), updated: Date.now() },
   messages: [],
-  folder: null,
   saved: false,
 });
 

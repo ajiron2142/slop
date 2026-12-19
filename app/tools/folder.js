@@ -212,11 +212,11 @@ export function createFolder(ctx) {
   return {
     // The browser asks again after a reload; that needs a click or key press, which sending is.
     async ready(chat) {
-      if (!chat.folder) return;
+      if (!chat.meta.folder) return;
       const opts = { mode: 'read' };
-      if ((await chat.folder.queryPermission(opts)) === 'granted') return;
-      if ((await chat.folder.requestPermission(opts)) === 'granted') return;
-      throw new Error(`Reading the folder "${chat.folder.name}" wasn't allowed. Send again and allow it, ` +
+      if ((await chat.meta.folder.queryPermission(opts)) === 'granted') return;
+      if ((await chat.meta.folder.requestPermission(opts)) === 'granted') return;
+      throw new Error(`Reading the folder "${chat.meta.folder.name}" wasn't allowed. Send again and allow it, ` +
         'or take the folder off this chat.');
     },
 
@@ -226,7 +226,8 @@ export function createFolder(ctx) {
         label: 'Connect folder (read-only)',
         async run() {
           try {
-            chat.folder = await window.showDirectoryPicker({ mode: 'read' });
+            // Kept on the chat's switches like any connector's; IndexedDB keeps a file handle as it is.
+            chat.meta.folder = await window.showDirectoryPicker({ mode: 'read' });
           } catch {
             return;
           }
@@ -236,7 +237,7 @@ export function createFolder(ctx) {
     },
 
     chips(chat) {
-      const root = chat.folder;
+      const root = chat.meta.folder;
       if (!root) return [];
       if (!branches.has(root)) {
         branches.set(root, '');
@@ -251,19 +252,19 @@ export function createFolder(ctx) {
         label,
         title: 'Local folder, read-only',
         remove() {
-          chat.folder = null;
+          delete chat.meta.folder;
           ctx.changed(chat);
         },
       }];
     },
 
     tools(chat) {
-      if (chat.folder) return TOOLS;
+      if (chat.meta.folder) return TOOLS;
       return [];
     },
 
     prompt(chat) {
-      const root = chat.folder;
+      const root = chat.meta.folder;
       if (!root) return '';
       return `The user connected their local folder "${root.name}" to this chat (read-only). To find something, ` +
         'use search_files first, then read_file with start_line/end_line around the matches instead of reading ' +
@@ -273,13 +274,13 @@ export function createFolder(ctx) {
     },
 
     roots(chat) {
-      if (chat.folder) return [chat.folder.name];
+      if (chat.meta.folder) return [chat.meta.folder.name];
       return [];
     },
 
     run(name, args, chat) {
       const tools = { list_files: list, search_files: search, read_file: read };
-      return tools[name](chat.folder, args);
+      return tools[name](chat.meta.folder, args);
     },
   };
 }

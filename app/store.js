@@ -1,6 +1,6 @@
-// Everything kept in this browser (IndexedDB): settings, chats, and each chat's connected folder.
+// Everything kept in this browser (IndexedDB): settings and chats.
 // Also config.json, the deployment's defaults for settings.
-import { get, set, del, setMany, delMany, keys, getMany, clear } from '../vendor/idb-keyval.js';
+import { get, set, setMany, delMany, keys, getMany, clear } from '../vendor/idb-keyval.js';
 
 // ---- settings ----
 
@@ -84,22 +84,18 @@ export async function listChats() {
 }
 
 export async function loadChat(meta) {
-  const [messages, folder] = await getMany([`chat:${meta.id}`, `folder:${meta.id}`]);
-  return { meta, messages: messages ?? [], folder: folder ?? null, saved: true };
+  const messages = await get(`chat:${meta.id}`);
+  return { meta, messages: messages ?? [], saved: true };
 }
 
-// The whole chat, but for error notes; a connected folder is a browser file handle, which IndexedDB
-// keeps as it is.
+// The whole chat, but for error notes.
 export function saveChat(chat) {
   const messages = chat.messages.filter((m) => m.role !== 'error');
-  const entries = [[`meta:${chat.meta.id}`, chat.meta], [`chat:${chat.meta.id}`, messages]];
-  if (chat.folder) entries.push([`folder:${chat.meta.id}`, chat.folder]);
-  if (!chat.folder) del(`folder:${chat.meta.id}`);
-  return setMany(entries);
+  return setMany([[`meta:${chat.meta.id}`, chat.meta], [`chat:${chat.meta.id}`, messages]]);
 }
 
 export const saveMeta = (chat) => chat.saved && set(`meta:${chat.meta.id}`, chat.meta);
-export const deleteChat = (id) => delMany([`meta:${id}`, `chat:${id}`, `folder:${id}`]);
+export const deleteChat = (id) => delMany([`meta:${id}`, `chat:${id}`]);
 export const deleteAll = () => clear();
 
 // Chats whose title or any message has the words in it.
@@ -149,7 +145,7 @@ export async function importAll(data) {
     const title = String(meta.title ?? 'Imported chat').slice(0, 200);
     const created = Number(meta.created) || now;
     const cleanMeta = { id: meta.id, title, created, updated: Number(meta.updated) || now };
-    await saveChat({ meta: cleanMeta, messages: clean, folder: null });
+    await saveChat({ meta: cleanMeta, messages: clean });
     here.add(meta.id);
     added++;
   }
