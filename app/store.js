@@ -67,12 +67,12 @@ export async function loadSettings() {
   return structuredClone({ ...defaults(), ...((await get('settings')) ?? {}) });
 }
 
-// Only what differs from the defaults is kept; an empty text box goes back to the default.
+// Only what differs from the defaults is kept, so a changed config.json reaches everyone who kept its value.
 export function saveSettings(settings) {
   const own = {};
   const base = defaults();
   for (const [key, value] of Object.entries(settings)) {
-    if (value === '' || JSON.stringify(value) === JSON.stringify(base[key])) continue;
+    if (JSON.stringify(value) === JSON.stringify(base[key])) continue;
     own[key] = value;
   }
   return set('settings', own);

@@ -47,8 +47,13 @@ const newChat = () => ({
 // What a connector can ask of the app.
 const ctx = {
   settings: () => state.settings,
+  // An emptied text setting goes back to its default here, for the core's fields and every connector's.
   async saveSettings(changes) {
-    Object.assign(state.settings, changes);
+    for (const [key, value] of Object.entries(changes)) {
+      let kept = value;
+      if (value === '') kept = store.defaultOf(key);
+      state.settings[key] = kept;
+    }
     await store.saveSettings(state.settings);
   },
   // Something changed: a chat's switches (saved with it), or a connector's own state.
@@ -451,7 +456,7 @@ $('settings-btn').addEventListener('click', () => openSettings());
 $('close-settings').addEventListener('click', () => $('settings').close());
 $('save-settings').addEventListener('click', async () => {
   const changes = {};
-  for (const [id, key] of Object.entries(FIELDS)) changes[key] = $(id).value.trim() || store.defaultOf(key);
+  for (const [id, key] of Object.entries(FIELDS)) changes[key] = $(id).value.trim();
   changes.baseUrl = changes.baseUrl.replace(/\/+$/, '');
   await ctx.saveSettings(changes);
   applyTheme(state.settings.theme);
