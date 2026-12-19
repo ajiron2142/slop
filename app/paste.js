@@ -2,7 +2,7 @@
 // memory while the page is open; the model gets the first and last lines plus two tools to search and
 // read the rest, so a big log costs a few hundred tokens instead of the whole thing on every message.
 // Nothing is saved: a reload forgets it.
-import { tool, str, RANGE, splitLines, numberedRange, queryRegex, searchTexts } from '../read.js';
+import { tool, str, RANGE, splitLines, numberedRange, queryRegex, searchTexts } from './read.js';
 
 const BIG_LINES = 500;
 // About 10k tokens; also catches one enormous line.

@@ -6,7 +6,7 @@ import { listModels, getModelInfo } from './api.js';
 import { reply, titleFor } from './chat.js';
 import { renderMessages, renderChatList, renderTray, renderMenu, usageText } from './view.js';
 import { MAX_CHARS } from './read.js';
-import { isBigPaste, makePaste, createPasteTools } from './tools/paste.js';
+import { isBigPaste, makePaste, createPasteTools } from './paste.js';
 import { createFolder } from './tools/folder.js';
 import { createGitlab } from './tools/gitlab.js';
 import { createM365 } from './tools/m365.js';
@@ -309,7 +309,7 @@ $('input').addEventListener('keydown', (e) => {
   e.preventDefault();
   send();
 });
-// A very long paste becomes an attachment the model searches instead of reading it all (tools/paste.js).
+// A very long paste becomes an attachment the model searches instead of reading it all (paste.js).
 $('input').addEventListener('paste', (e) => {
   const files = [...(e.clipboardData?.files ?? [])];
   if (files.length) {

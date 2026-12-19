@@ -76,13 +76,13 @@ app/
   view.js         drawing: messages and their steps, chat list, chips, + menu, usage line
   markdown.js     safe markdown, coloured code blocks with Copy
   patch.js        git patches: the block, and the Copy for terminal command
+  paste.js        long pastes the model searches
   read.js         reading text in numbered lines, search; shared by the tools
   grep.js         the search worker for folders
   signin.js       browser sign-in (PKCE) for GitLab and Microsoft 365
   dom.js, boot.js tiny helpers; boot.js applies the theme before the page shows
   tools/          one file per connector, all the same shape (see CLAUDE.md)
     folder.js     a local folder, read-only
-    paste.js      long pastes the model searches
     gitlab.js     a GitLab project, read-only
     m365.js       Microsoft 365 mail and Teams chats, read-only
     mcp.js        any MCP server, read-only tools only

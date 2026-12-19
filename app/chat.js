@@ -2,7 +2,7 @@
 // model answers. Everything the reply did is kept on the message as steps (its thinking, each tool
 // call with what it asked and what came back) and stats (tokens, cost, how it finished).
 import { streamChat, costOf } from './api.js';
-import { pasteNote } from './tools/paste.js';
+import { pasteNote } from './paste.js';
 import { patchPrompt } from './patch.js';
 
 // After this many rounds of tool calls the model is asked to answer with what it has.
