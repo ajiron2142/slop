@@ -22,9 +22,9 @@ These ten were agreed one by one. Every change follows them.
 
 1. **Inline by default.** Code used in one place stays inline where it's used. Pull it into a named function only when it's used in two or more places, talks to an outside system, or is pure (input in, result out) and its name makes the call site clearer.
 2. **Clear over clever.** Write code someone can read without stopping to decode it. No ternaries (`a ? b : c`); use if/else instead.
-3. **Top to bottom.** Each file reads top to bottom: imports and state first, then setup, then each flow in the order it happens (type, send, reply, save, title). A function is defined above the code that first uses it.
+3. **Top to bottom.** Each file reads top to bottom: imports and state first, then setup, then each flow in the order it happens (type, send, reply, save, title). A helper is defined above the code that first uses it; a flow may call a later flow.
 4. **Section headers.** Long code is split with `// ---- name ----` section headers, not broken into many small functions. A long function gets headers inside it too.
-5. **State in plain sight.** Only `main.js` changes the app's shared state (the `state` object and saved settings). Other files ask `main.js` to change it through a callback and never change it themselves. A file may keep its own private state that nothing else reads.
+5. **State in plain sight.** `main.js` owns the app's state (the `state` object and saved settings); no other file changes it. A chat is passed in: `chat.js` adds the reply to `chat.messages`, and a connector changes only its own switch on the chat, then calls `ctx.changed(chat)`. A file may keep its own private state that nothing else reads.
 6. **Inline event handlers.** Event handlers are written inline, without a name, right where they're attached. A handler gets a name only when it has to be removed later or two places call it, with a one-line comment saying which.
 7. **Comments say why.** Comments say why, never what. Add one where a line would make a reader stop: an odd-looking choice, a workaround, or a number with a reason. If the code already says it, no comment. A comment sits right above the code it explains.
 8. **One idea per line.** One idea per line. Keep lines under about 120 characters. When a line holds a list, put one item on each line.
@@ -41,7 +41,7 @@ A small linter checks three of these by machine: no ternaries, lines under 120 c
   - What the folder tools leave out comes only from the folder's `.gitignore` files; no built-in skip lists.
   - Thresholds are fixed numbers (a paste over 500 lines or 40,000 characters becomes a chip).
 - **Flat tool inputs.** slop's own tools take only plain strings, numbers, yes/no, or one choice from a short list (`kind`: `"mail"`, `"chats"`, `"all"`); no lists or nested objects, so every model calls them right the first time. MCP tools pass their servers' own inputs through unchanged.
-- **Connectors are plain objects with one shape.** Each connector is one file in `app/tools/`, made by `createX(ctx)`, and listed once in `main.js`. Removing one means deleting its file, its line in that list, and its suite. Every part is optional:
+- **Connectors are plain objects with one shape.** Each connector is one file in `app/tools/`, made by `createX(ctx)`, and listed once in `main.js` (paste's tools, part of the core, join the same list). Removing one means deleting its file, its line in that list, and its suite. Every part is optional:
   - `menu(chat)`: its items in the + menu, `[{ label, checked?, run() }]`
   - `chips(chat)`: what shows over the message box, `[{ label, title?, open?(), remove() }]` (with `open`, clicking the label opens it)
   - `tools(chat)`: the tools it offers this chat
@@ -53,6 +53,7 @@ A small linter checks three of these by machine: no ternaries, lines under 120 c
   - `start()`: runs once on load, giving a sign-in message or `''`
   - `ready(chat)`: throws when this chat can't use it yet
   - `ctx` gives `settings()`, `saveSettings(changes)`, `changed(chat?)` and `notify(text)`.
+- **The core never names a connector.** No code in `app/*.js` imports from `app/tools/` or names a connector, except the one list in `main.js`. What the core needs from a connector becomes an optional part of the shape.
 - **Connectors stand alone.** No connector uses another's code, state or results; what they share lives in the core (`read.js`, `signin.js`, `patch.js`). The model may use several in one chat, but none relies on another.
 - **No dependencies.** Plain ES modules, no build step. The only libraries are vendored in `vendor/` (see its README), and new ones need a very good reason.
 - **One stylesheet.** `style.css` holds the whole look, built on tokens (`var(--ink)`, `var(--line)`, …). A theme in `themes/` only sets tokens and a few overrides, never layout.
