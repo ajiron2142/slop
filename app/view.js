@@ -79,7 +79,7 @@ function editNode(msg, on) {
 }
 
 // `live` is the reply being written: it shows the status line and keeps its steps open.
-export function messageNode(msg, { last, live, status, editing, on, kept }) {
+function messageNode(msg, { last, live, status, editing, on, kept }) {
   const node = el('div', `msg ${msg.role}`);
   if (msg.role === 'error') {
     node.append(el('div', 'text', msg.content), button('Retry', on.retry));

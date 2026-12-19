@@ -116,7 +116,7 @@ const isCutLine = (lines, i) => {
 
 // An email's own new text: { text, cut }, cut being true when quotes or a signature were left out.
 // What was cut is never guessed back; the model can read the whole email with full: true.
-export function cleanMail(body) {
+function cleanMail(body) {
   let text;
   let cut = false;
   if (body?.contentType === 'html') {

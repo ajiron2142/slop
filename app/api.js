@@ -125,7 +125,6 @@ export async function streamChat({ settings, messages, tools, lastRound, maxToke
     }
   }
   on.busy?.(null);
-  on.open?.();
 
   // ---- read the stream, line by line ----
   const reader = res.body.getReader();

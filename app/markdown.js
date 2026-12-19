@@ -105,7 +105,7 @@ const VOID = new Set(['img', 'br', 'hr', 'input', 'col', 'wbr']);
 
 // The styles are written into the HTML as text: setting a style attribute on an element, even one
 // never shown, counts against the page's security policy (style-src 'self').
-export function replyHtml(markdown) {
+function replyHtml(markdown) {
   const doc = new DOMParser().parseFromString(toHtml(markdown), 'text/html');
   const attr = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const text = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

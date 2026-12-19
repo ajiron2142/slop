@@ -37,7 +37,7 @@ const TOOLS = [
 // Rules from one .gitignore, for the folder at `base` ("" for the top). Each covers its folder and
 // everything below; later lines win; "!" brings a path back; a trailing "/" matches only folders;
 // any other "/" ties the pattern to that .gitignore's folder.
-export function parseIgnore(text, base = '') {
+function parseIgnore(text, base = '') {
   const rules = [];
   for (let line of text.split('\n')) {
     line = line.replace(/\r$/, '').replace(/(?<!\\)\s+$/, '');
@@ -60,7 +60,7 @@ export function parseIgnore(text, base = '') {
   return rules;
 }
 
-export function isIgnored(rules, path, isDir) {
+function isIgnored(rules, path, isDir) {
   if (path === '.git' || path.endsWith('/.git')) return true;
   let hit = false;
   for (const r of rules) {

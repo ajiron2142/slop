@@ -38,7 +38,7 @@ const isPlain = (lines) => PLAIN_START.test(lines[0] ?? '') && PLAIN_NEXT.test(l
 const startsPlainFile = (lines, i) => PLAIN_START.test(lines[i]) && PLAIN_NEXT.test(lines[i + 1] ?? '');
 
 // The files a patch changes, or { error } naming the first line that breaks the rules.
-export function parsePatch(text) {
+function parsePatch(text) {
   const lines = text.replace(/\n$/, '').split('\n');
   const plain = isPlain(lines);
   const files = [];
@@ -106,7 +106,7 @@ function withGitHeaders(text) {
 }
 
 // What "Copy for terminal" puts on the clipboard.
-export function patchCommand(text) {
+function patchCommand(text) {
   const patch = withGitHeaders(text).replace(/\n?$/, '\n');
   return `git apply --recount --stat --summary --apply <<'${MARKER}'\n${patch}${MARKER}`;
 }

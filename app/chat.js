@@ -12,7 +12,8 @@ const SHOWN_RESULT = 2000;
 
 // Today's date and time zone for the system prompt. No time of day, so the prompt changes once a day
 // and providers keep caching it.
-export function today(d = new Date()) {
+function today() {
+  const d = new Date();
   const off = -d.getTimezoneOffset();
   let sign = '+';
   if (off < 0) sign = '-';
