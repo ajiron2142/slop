@@ -71,25 +71,19 @@ Done.`;
 // What the fake LiteLLM answers, by how the last user message starts:
 //   "echo …"     a one-line summary of what it received (images, inlined files)
 //   "cut …"      the long reply, marked as cut off at the length limit
-//   "huge …"     reports 40,000 input tokens, more than some models can take
 //   "folder …"   (with tools) lists the folder, reads two files, then reports what it saw
-//   "notools …"  (with tools) the error LiteLLM gives for a model without tool support
-//   "cuttool …"  (with tools) starts a tool call and is cut off at the length limit
 //   "paste …"    (with paste tools) searches the pasted text for ERROR, reads lines 600–602, reports both;
 //                with "think" in it, also sends reasoning before the search and before the answer
 //   "patch …"    replies with a git patch in a diff block (two edits, a new file, a deleted file);
 //                "patchbad …" with a diff block that isn't a valid patch, "patchmarker …" with one that
 //                contains the end-marker line, "patchctrl …" with one that has a control character in it;
 //   "patchplain …" replies with PLAIN_PATCH in a four-backtick diff block
-//   "pasteloop …" (with a paste) searches it every round until asked to answer; "pastefail …" searches
-//                once, then its next request fails
-//   "git …"      (with git tools) reads the log and the uncommitted changes, then reports both
 //   "gitlab …"   (with GitLab tools) uses every GitLab tool once (and one path without the project), then reports
-//   "badjson …"  (with tools) a tool call whose arguments are cut off, then reports the result it got;
-//   "rogue <tool> <json>" calls that tool with that JSON, offered or not, then reports what came back;
-//                any request carrying broken tool-call JSON is refused with 400, as strict providers do
-//   "slowgitlab …" (with GitLab tools) a GitLab search that never answers, to check Stop
-//   "thinkonly …" sends only reasoning, then finishes; "blank …" finishes with nothing at all
+//   "m365 <scenario>" (with Microsoft 365 tools) calls the tools M365_CALLS lists for it, then reports
+//   "rogue <tool> <json>" calls that tool with that JSON, offered or not, then reports what came back
+//   "xss …"      a reply full of ways to run code from model output
+//   "filtered …" stopped by the provider's content filter before any text
+//   "thinkonly …" sends only reasoning, then finishes
 //   "busy1 …"    turned down as busy (529) the first time this text is sent, then answered normally;
 //                "busyforever …" always busy, saying to retry after 0 s (so the test doesn't wait)
 //   anything else: the long reply
@@ -100,7 +94,7 @@ export const PLAIN_BASE = {
   'src/a.js': 'export const a = 1;\n',
   'old.txt': 'bye\n',
 };
-export const PLAIN_PATCH = `--- a/README.md
+const PLAIN_PATCH = `--- a/README.md
 +++ b/README.md
 @@ -2,4 +2,4 @@
  
@@ -175,13 +169,6 @@ function unmarked(message) {
   if (parts.length === 1 && parts[0].type === 'text') return { ...m, content: parts[0].text };
   return { ...m, content: parts };
 }
-// Where a message carries its cache mark, as LiteLLM reads it: on the message itself (LiteLLM puts it
-// on the block it becomes, for a tool result Anthropic's tool_result), or on a part of its content.
-const markOf = (m) => {
-  if (m.cache_control) return 'message';
-  if (Array.isArray(m.content) && m.content.some((part) => part.cache_control)) return 'part';
-  return null;
-};
 // How a canned round ends: with its answer, or with tool calls for the app to run first.
 function finishReason(done) {
   if (done) return 'stop';
@@ -190,18 +177,9 @@ function finishReason(done) {
 
 export async function startMock() {
   const requests = []; // every chat request received, newest last
-  const auths = []; // the Authorization header of every request, newest last
-  const rejected = new Set(); // bearer tokens answered with 401, like an expired one
-  const titles = []; // the chat-title requests (kept apart from `requests`)
   const sse = (res, data) => res.write(`data: ${JSON.stringify(data)}\n\n`);
   const usage = (body, text) => {
-    const huge = String(body.messages.at(-1).content).startsWith('huge');
-    let prompt;
-    if (huge) {
-      prompt = 40000;
-    } else {
-      prompt = Math.ceil(JSON.stringify(body.messages).length / 4);
-    }
+    const prompt = Math.ceil(JSON.stringify(body.messages).length / 4);
     let cached = 0;
     if (body.messages.length > 2) cached = Math.floor(prompt / 2);
     return {
@@ -218,8 +196,6 @@ export async function startMock() {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', '*');
     if (req.method === 'OPTIONS') return res.end();
-    auths.push(req.headers.authorization);
-    if (rejected.has(req.headers.authorization?.slice(7))) return res.writeHead(401, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: 'token expired' } }));
     if (req.url === '/v1/models') {
       const data = Array.from({ length: 40 }, (_, i) => {
         let version = '';
@@ -242,42 +218,17 @@ export async function startMock() {
       }));
     }
     if (req.url === '/model/info') return res.end(JSON.stringify({ data: [] }));
-    // A key with a $50 monthly budget, $12.40 spent.
-    if (req.url === '/key/info') {
-      const day = 86400000;
-      return res.end(JSON.stringify({
-        info: {
-          spend: 12.4,
-          max_budget: 50,
-          budget_reset_at: new Date(Date.now() + 20 * day).toISOString(),
-        },
-      }));
-    }
     if (req.url !== '/v1/chat/completions') return res.writeHead(404).end();
 
     let raw = '';
     req.on('data', (c) => (raw += c));
     req.on('end', async () => {
       const body = JSON.parse(raw);
-      // Cache marks, as LiteLLM takes them: which messages carry one, and where, is kept for the
-      // checks, then every message is read as if it had none.
-      const marked = body.messages.flatMap((m, i) => {
-        if (markOf(m)) return [i];
-        return [];
-      });
-      const markedAs = body.messages.map((m) => {
-        let shape = 'parts';
-        if (typeof m.content === 'string') shape = 'text';
-        return markOf(m) && `${m.role}:${markOf(m)}:${shape}`;
-      }).filter(Boolean);
+      // Cache marks, as LiteLLM takes them: every message is read as if it had none.
       body.messages = body.messages.map(unmarked);
-      // A chat-title request: "Mock chat title", or an error / an answer too long to use, on request.
+      // A chat-title request: "Mock chat title".
       if (String(body.messages[0]?.content).startsWith('Write a title')) {
-        const about = body.messages[1].content;
-        titles.push({ about, maxTokens: body.max_tokens });
-        if (about.includes('notitle')) return res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: 'no' } }));
-        let answer = '"Mock chat title."';
-        if (about.includes('longtitle')) answer = 'Here is a title for you: a very long one that keeps going on';
+        const answer = '"Mock chat title."';
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
         sse(res, { choices: [{ delta: { content: answer } }] });
         sse(res, { choices: [{ delta: {}, finish_reason: 'stop' }] });
@@ -294,17 +245,11 @@ export async function startMock() {
         model: body.model,
         text,
         hasTools: Boolean(body.tools),
-        toolChoice: body.tool_choice,
-        emptyAssistant: body.messages.some((m) => m.role === 'assistant' && !m.content && !m.tool_calls),
-        maxTokens: body.max_tokens,
         toolNames: (body.tools ?? []).map((t) => t.function.name),
         sent: JSON.stringify(body.messages),
-        marked, // which messages carried a cache mark, by index
-        markedAs, // and how: "role:message|part:text|parts", in order
         roles: body.messages.map((m) => m.role),
         system,
         images: parts.filter((p) => p.type === 'image_url').length,
-        emptyText: parts.some((p) => p.type === 'text' && !p.text),
         hasFile: parts.some((p) => p.type === 'text' && p.text.includes('<file name=')),
       });
 
@@ -315,29 +260,6 @@ export async function startMock() {
         }
       }
 
-      // How a stream can end: "dropped …" stops mid-reply with no word of how it ended (a lost connection);
-      // "droppedtool …" stops mid-tool-call the same way; "nodone …" says it finished but never sends [DONE];
-      // "doneonly …" sends [DONE] but no finish_reason.
-      if (/^(dropped|droppedtool|nodone|doneonly) /.test(text)) {
-        const kind = text.split(' ')[0];
-        if (kind === 'droppedtool') sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: 'd1', type: 'function', function: { name: 'made_up_tool', arguments: '{"a":' } }] } }] });
-        else sse(res, { choices: [{ delta: { content: 'The first half of the answer' } }] });
-        if (kind === 'nodone') { sse(res, { choices: [{ delta: {}, finish_reason: 'stop' }] }); return res.end(); }
-        if (kind === 'doneonly') return res.end('data: [DONE]\n\n');
-        return res.end();
-      }
-      // "twodrop …": a tool call that's reported in full, then a second round whose stream stops with no
-      // word of how it ended and no token report (a lost connection, or a stop, mid-answer).
-      if (text.startsWith('twodrop')) {
-        if (!body.messages.some((m) => m.role === 'tool')) {
-          sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: 't1', type: 'function', function: { name: 'made_up_tool', arguments: '{}' } }] } }] });
-          sse(res, { choices: [{ delta: {}, finish_reason: 'tool_calls' }] });
-          if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(40)));
-          return res.end('data: [DONE]\n\n');
-        }
-        sse(res, { choices: [{ delta: { content: 'Half of the second round' } }] });
-        return res.end();
-      }
       if (text.startsWith('rogue ')) { // calls the named tool whether or not it was offered, then reports what came back
         const [, name, args] = text.split("\n")[0].match(/^rogue (\S+) ?(.*)$/);
         const results = body.messages.filter((m) => m.role === 'tool');
@@ -346,45 +268,7 @@ export async function startMock() {
         sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length > 0) }] });
         return res.end('data: [DONE]\n\n');
       }
-      if (body.tools && text.startsWith('notools')) {
-        return res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: 'litellm.UnsupportedParamsError: tools is not supported' } }));
-      }
-      // Like strict providers: a request carrying a tool call with broken JSON arguments is refused.
-      const broken = body.messages.flatMap((m) => m.tool_calls ?? []).find((c) => {
-        try {
-          JSON.parse(c.function.arguments);
-          return false;
-        } catch {
-          return true;
-        }
-      });
-      if (broken) { res.writeHead(400, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'Unterminated string starting at: line 1' } })); }
-      // "pastefail …": the second request fails, after a first round that searched the paste.
-      if (body.tools && text.startsWith('pastefail') && body.messages.slice(body.messages.findLastIndex((m) => m.role === 'user')).some((m) => m.role === 'tool')) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ error: { message: 'Bad request' } }));
-      }
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-
-      // "pasteloop …" searches the paste again every round until it's asked to answer (tool_choice none);
-      // "pastefail …" searches once (and its next request fails, above).
-      if (body.tools && /^paste(loop|fail)/.test(text)) {
-        const results = body.messages.slice(body.messages.findLastIndex((m) => m.role === 'user')).filter((m) => m.role === 'tool'); // this reply's
-        const id = JSON.stringify(body.messages).match(/pasted id=\\"(\w+)\\"/)?.[1];
-        const answer = body.tool_choice === 'none';
-        if (answer) sse(res, { choices: [{ delta: { content: `ANSWERED after ${results.length} results` } }] });
-        else sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: `l${results.length}`, type: 'function', function: { name: 'search_paste', arguments: JSON.stringify({ id, query: 'ERROR' }) } }] } }] });
-        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(answer) }] });
-        if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(100)));
-        return res.end('data: [DONE]\n\n');
-      }
-
-      if (body.tools && text.startsWith('cuttool')) {
-        sse(res, { choices: [{ delta: { content: 'I\'ll check the settings.', tool_calls: [{ index: 0, id: 'x1', type: 'function', function: { name: 'read_file', arguments: '{"path":"proj' } }] } }] });
-        sse(res, { choices: [{ delta: {}, finish_reason: 'length' }] });
-        if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(100)));
-        return res.end('data: [DONE]'); // no line break after the last line
-      }
 
       if (body.tools && text.startsWith('paste')) {
         const results = body.messages.filter((m) => m.role === 'tool');
@@ -395,20 +279,11 @@ export async function startMock() {
           if (results.length) thought = 'Line 601 has the error.';
           sse(res, { choices: [{ delta: { reasoning_content: thought } }] });
         }
-        if (text.includes('narrate') && results.length < 2) sse(res, { choices: [{ delta: { content: `Let me look (${results.length + 1}).` } }] }); // like Haiku: a line before each tool call
         if (results.length === 0) sse(res, { choices: [{ delta: { tool_calls: [call('search_paste', { id, query: 'ERROR' })] } }] });
         else if (results.length === 1) sse(res, { choices: [{ delta: { tool_calls: [call('read_paste', { id, start_line: 600, end_line: 602 })] } }] });
         else sse(res, { choices: [{ delta: { content: `SEARCH[${results[0].content.split('\n').slice(0, 2).join(' | ')}] READ[${results[1].content.replace(/\n/g, ' | ')}]` } }] });
         sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length >= 2) }] });
         if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(100)));
-        return res.end('data: [DONE]\n\n');
-      }
-
-      if (body.tools && text.startsWith('badjson')) { // a tool call cut off mid-arguments, then a reply saying what came back
-        const results = body.messages.filter((m) => m.role === 'tool');
-        if (!results.length) sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: 'b1', type: 'function', function: { name: 'search_paste', arguments: '{"id": "x", "query": "ERR' } }] } }] });
-        else sse(res, { choices: [{ delta: { content: `GOT[${results[0].content.split('\n')[0]}]` } }] });
-        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length > 0) }] });
         return res.end('data: [DONE]\n\n');
       }
 
@@ -422,12 +297,6 @@ export async function startMock() {
           sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
         }
         sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length > 0) }] });
-        return res.end('data: [DONE]\n\n');
-      }
-
-      if (body.tools && text.startsWith('slowgitlab')) { // a GitLab search that never answers, to check Stop
-        sse(res, { choices: [{ delta: { tool_calls: [{ index: 0, id: 'gs', type: 'function', function: { name: 'gitlab_search', arguments: '{"query":"hang"}' } }] } }] });
-        sse(res, { choices: [{ delta: {}, finish_reason: 'tool_calls' }] });
         return res.end('data: [DONE]\n\n');
       }
 
@@ -452,39 +321,6 @@ export async function startMock() {
           sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
         }
         sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length > 0) }] });
-        if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(100)));
-        return res.end('data: [DONE]\n\n');
-      }
-
-      if (body.tools && text.startsWith('git')) {
-        const results = body.messages.filter((m) => m.role === 'tool');
-        if (results.length === 0) {
-          sse(res, { choices: [{ delta: { tool_calls: [
-            { index: 0, id: 'g1', type: 'function', function: { name: 'git_log', arguments: '{}' } },
-            { index: 1, id: 'g2', type: 'function', function: { name: 'git_diff', arguments: '{}' } },
-          ] } }] });
-        } else {
-          sse(res, { choices: [{ delta: { content: `LOG[${results[0].content.split('\n')[0]}] DIFF[${results[1].content.split('\n')[0]}]` } }] });
-        }
-        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length > 0) }] });
-        if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(100)));
-        return res.end('data: [DONE]\n\n');
-      }
-
-      if (body.tools && text.startsWith('flow')) { // the tree: two places, a slow second round, one failed call
-        const results = body.messages.filter((m) => m.role === 'tool');
-        const id = JSON.stringify(body.messages).match(/pasted id=\\"(\w+)\\"/)?.[1];
-        const call = (i, name, args) => ({ index: i, id: `f${results.length}${i}`, type: 'function', function: { name, arguments: JSON.stringify(args) } });
-        if (results.length === 0) {
-          sse(res, { choices: [{ delta: { reasoning_content: 'Look at the folder and the paste.' } }] });
-          sse(res, { choices: [{ delta: { tool_calls: [call(0, 'list_files', { path: '' }), call(1, 'search_paste', { id, query: 'ERROR' })] } }] });
-        } else if (results.length === 2) {
-          await new Promise((r) => setTimeout(r, 900)); // the model takes a while, so the tests can see it waiting
-          sse(res, { choices: [{ delta: { tool_calls: [call(0, 'read_file', { path: 'proj/missing.txt' })] } }] });
-        } else {
-          sse(res, { choices: [{ delta: { content: 'Done looking.' } }] });
-        }
-        sse(res, { choices: [{ delta: {}, finish_reason: finishReason(results.length >= 3) }] });
         if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(100)));
         return res.end('data: [DONE]\n\n');
       }
@@ -554,11 +390,9 @@ export async function startMock() {
         return res.end('data: [DONE]\n\n');
       }
 
-      if (text.startsWith('thinkonly') || text.startsWith('blank')) { // finishes without writing an answer
-        if (text.startsWith('thinkonly')) {
-          sse(res, { choices: [{ delta: { reasoning_content: 'I should search the repository first.' } }] });
-          await new Promise((r) => setTimeout(r, 300)); // thinks a while before finishing
-        }
+      if (text.startsWith('thinkonly')) { // finishes without writing an answer
+        sse(res, { choices: [{ delta: { reasoning_content: 'I should search the repository first.' } }] });
+        await new Promise((r) => setTimeout(r, 300)); // thinks a while before finishing
         sse(res, { choices: [{ delta: {}, finish_reason: 'stop' }] });
         if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(40)));
         return res.end('data: [DONE]\n\n');
@@ -581,14 +415,14 @@ export async function startMock() {
       res.end('data: [DONE]\n\n');
     });
   });
-  return { url: await listen(server), requests, auths, rejected, titles, close: () => server.close() };
+  return { url: await listen(server), requests, close: () => server.close() };
 }
 
 // A fake OpenID Connect provider for the sign-in tests: discovery, an authorize page that signs
 // "alice" in straight away, and a token endpoint that checks PKCE and rotates refresh tokens.
 // Access tokens are at-1, at-2, …; `expiresIn` sets how long the next ones last (seconds).
 // `scope` is what token responses say they grant; `api(req, res, url)` can answer other paths.
-export async function startIdp({ scope, api } = {}) {
+async function startIdp({ scope, api } = {}) {
   const crypto = await import('node:crypto');
   const codes = new Map(); // code -> { challenge, nonce, redirect }
   let n = 0;
@@ -676,8 +510,7 @@ export async function startGitlab() {
     if (i === 2999) return 'FAIL at the end';
     return `long step ${i + 1}`;
   }).join('\n');
-  const gitlab = { methods: [], refs: [] };
-  let server = null; // what the test holds: its flags (slowUser) are read from there, and searches are counted there
+  const gitlab = { methods: [] };
   const json = (res, body) => res.setHeader('Content-Type', 'application/json').end(JSON.stringify(body));
   const api = (req, res, url) => {
     if (!url.pathname.startsWith('/api/v4/')) return false;
@@ -685,16 +518,7 @@ export async function startGitlab() {
     if (!/^Bearer at-\d+$/.test(req.headers.authorization ?? '')) { res.writeHead(401).end(JSON.stringify({ message: '401 Unauthorized' })); return true; }
     const p = url.pathname.slice(7);
     const q = url.searchParams;
-    if (p === '/user') {
-      if (server.slowUser) {
-        setTimeout(() => json(res, { username: 'alice' }), 5000);
-      } else {
-        json(res, { username: 'alice' });
-      }
-      return true;
-    }
     if (p === '/projects') return json(res, projects.filter((x) => x.path_with_namespace.includes(q.get('search') ?? ''))), true;
-    if (p.startsWith('/projects/7/repository/') && q.get('ref')) gitlab.refs.push(q.get('ref')); // the files' branch
     // Looked up by its path, as typed in the app.
     if (p === '/projects/platform%2Froute-service') return json(res, { ...projects[0] }), true;
     if (p === '/projects/7') return json(res, { id: 7, path_with_namespace: 'platform/route-service', created_at: '2024-03-01T09:00:00Z', ...(q.get('statistics') && { statistics: { commit_count: 412 } }) }), true;
@@ -710,7 +534,6 @@ export async function startGitlab() {
       res.writeHead(404, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ message: '404 Branch Not Found' })), true;
     }
-    if (p === '/projects/7/search' && q.get('search') === 'hang') return (server.searches = 1), true; // never answers
     if (p === '/projects/7/repository/tree') {
       const under = q.get('path');
       if (q.get('page') > 1) return json(res, []), true;
@@ -730,22 +553,20 @@ export async function startGitlab() {
       return json(res, found), true;
     }
     if (p === '/projects/7/pipelines') return json(res, [{ id: 99, status: 'failed', sha: 'abcdef1234567', web_url: 'https://gitlab.example/platform/route-service/-/pipelines/99' }]), true;
-    if (p === '/projects/7/pipelines/99/jobs') return json(res, [{ id: 501, name: 'build', stage: 'build', status: 'success' }, { id: 502, name: 'test-unit', stage: 'test', status: 'failed' }]), true;
     if (p === '/projects/7/jobs/502/trace') return res.end(log), true;
     if (p === '/projects/7/jobs/503/trace') return res.end(longLog), true;
     res.writeHead(404).end(JSON.stringify({ message: '404 Not Found' }));
     return true;
   };
   const idp = await startIdp({ scope: 'openid read_api', api });
-  server = Object.assign(idp, gitlab);
-  return server;
+  return Object.assign(idp, gitlab);
 }
 
 // ---- m365: a fake Microsoft 365 ----
 
 // What the fake LiteLLM calls for each "m365 …" message (see startMock).
 const MAIL_ID = 'AAMk/abc+1=';
-export const M365_CALLS = {
+const M365_CALLS = {
   'm365 tools': [
     ['m365_search', { query: 'budget' }],
     ['m365_read', { id: `mail/${encodeURIComponent(MAIL_ID)}` }],
@@ -768,96 +589,21 @@ export const M365_CALLS = {
     ['m365_search', { query: 'bad:(', kind: 'mail' }],
     ['m365_calendar', { start: '2026-06-01', end: '2026-06-01' }],
   ],
-  'm365 off': [
-    ['m365_calendar', {}],
-    ['m365_read', { id: 'file/b%21drive/doc1' }],
-    ['m365_search', { query: 'budget', kind: 'files' }],
-  ],
-  'm365 more': [
-    ['m365_calendar', { start: '2026-12-07', end: '2026-12-08' }],
-    ['m365_calendar', { start: '2026-12-07', end: '2026-12-08', query: 'sam' }],
-    ['m365_calendar', {}],
-    ['m365_calendar', { start: '2026-12-09', end: '2026-12-07' }],
-    ['m365_calendar', { start: '2026-01-01', end: '2026-12-31' }],
-    ['m365_calendar', { start: '2026-12-01', end: '2026-12-31' }],
-    ['m365_read', { id: 'event/ev1' }],
-    ['m365_search', { query: 'budget', kind: 'files' }],
-    ['m365_read', { id: 'file/b%21drive/doc1' }],
-    ['m365_read', { id: 'file/b%21drive/xls1' }],
-    ['m365_read', { id: 'file/b%21drive/ppt1' }],
-    ['m365_read', { id: 'file/b%21drive/pdf1' }],
-    ['m365_read', { id: 'file/b%21drive/folder1' }],
-    ['m365_read', { id: 'file/b%21drive/long1', start_line: 1500 }],
-    ['m365_read', { id: 'file/b%21drive/notes1' }],
-  ],
-  'm365 hang': [['m365_search', { query: 'hang', kind: 'mail' }]],
 };
 
-// A zip archive of `files` (name -> text), deflated like Office writes them; one entry stored, to read both kinds.
-async function zip(files) {
-  const { deflateRawSync, crc32 } = await import('node:zlib');
-  const locals = [];
-  const central = [];
-  let offset = 0;
-  Object.entries(files).forEach(([name, text], i) => {
-    const raw = Buffer.from(text);
-    const stored = i === 0;
-    let data = raw;
-    // The entry's compression method, as zip numbers them: 0 stored, 8 deflated.
-    let method = 0;
-    if (!stored) {
-      data = deflateRawSync(raw);
-      method = 8;
-    }
-    const n = Buffer.from(name);
-    const head = Buffer.alloc(30);
-    head.writeUInt32LE(0x04034b50, 0);
-    head.writeUInt16LE(20, 4);
-    head.writeUInt16LE(method, 8);
-    head.writeUInt32LE(crc32(raw), 14);
-    head.writeUInt32LE(data.length, 18);
-    head.writeUInt32LE(raw.length, 22);
-    head.writeUInt16LE(n.length, 26);
-    const dir = Buffer.alloc(46);
-    dir.writeUInt32LE(0x02014b50, 0);
-    dir.writeUInt16LE(20, 4);
-    dir.writeUInt16LE(20, 6);
-    dir.writeUInt16LE(method, 10);
-    dir.writeUInt32LE(crc32(raw), 16);
-    dir.writeUInt32LE(data.length, 20);
-    dir.writeUInt32LE(raw.length, 24);
-    dir.writeUInt16LE(n.length, 28);
-    dir.writeUInt32LE(offset, 42);
-    locals.push(head, n, data);
-    central.push(dir, n);
-    offset += 30 + n.length + data.length;
-  });
-  const dirSize = central.reduce((s, b) => s + b.length, 0);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(central.length / 2, 8);
-  end.writeUInt16LE(central.length / 2, 10);
-  end.writeUInt32LE(dirSize, 12);
-  end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, ...central, end]);
-}
-
-const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
-const A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
-const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-
-// The emails, chats, events and files the fake Microsoft 365 holds.
-export const M365_MAIL_HTML = '<html><head><style>p { color: red; }</style></head><body><div>Hi team,</div><div>The Q4 budget is <b>$1.2M</b>, see <a href="https://contoso.sharepoint.com/budget.xlsx">the sheet</a>.</div>'
+// The email the fake Microsoft 365 holds, with styles, a signature and a quoted earlier email.
+const M365_MAIL_HTML = '<html><head><style>p { color: red; }</style></head><body><div>Hi team,</div><div>The Q4 budget is <b>$1.2M</b>, see <a href="https://contoso.sharepoint.com/budget.xlsx">the sheet</a>.</div>'
   + '<div id="Signature"><p>Dana Wu<br>Finance Lead | Contoso<br>+1 555 0100</p></div><div id="appendonsend"></div><hr><div id="divRplyFwdMsg"><b>From:</b> Sam Lee<br><b>Sent:</b> Monday</div><div>Earlier question QUOTED-OLD</div></body></html>';
 
 // A fake Microsoft 365 for one browser context: Entra ID sign-in (discovery, an authorize page that
 // signs "rebel@contoso.com" in at once, a token endpoint that checks PKCE and rotates refresh
 // tokens) and the Graph endpoints the add-on reads, all answered by routes in the browser, at
-// Microsoft's real addresses. `ms.requests` lists every Graph request as "METHOD path".
+// Microsoft's real addresses. `ms.authorize` keeps each sign-in's query; `ms.grants`, each token
+// request's grant type.
 export async function fakeMicrosoft(context) {
   const crypto = await import('node:crypto');
   const LOGIN = 'https://login.microsoftonline.com/contoso.onmicrosoft.com';
-  const ms = { requests: [], grants: [], authorize: [], scope: 'Mail.Read Chat.Read Calendars.Read Files.Read.All User.Read openid profile email', rejectNext: false, throttled: new Set(), hold: [], searches: [], calendar: [], adminOnly: [] };
+  const ms = { grants: [], authorize: [], scope: 'Mail.Read Chat.Read User.Read openid profile email', throttled: new Set() };
   const codes = new Map();
   let n = 0;
   let refresh = null;
@@ -884,11 +630,7 @@ export async function fakeMicrosoft(context) {
       const code = `mcode-${codes.size + 1}`;
       codes.set(code, { challenge: p.get('code_challenge'), nonce: p.get('nonce'), redirect: p.get('redirect_uri') });
       const back = new URL(p.get('redirect_uri'));
-      // A permission the organization keeps for admins: Microsoft's error (after "Return to the application").
-      if (p.get('scope').split(' ').some((x) => ms.adminOnly.includes(x))) {
-        back.searchParams.set('error', 'access_denied');
-        back.searchParams.set('error_description', 'AADSTS65004: User declined to consent to access the app.');
-      } else back.searchParams.set('code', code);
+      back.searchParams.set('code', code);
       back.searchParams.set('state', p.get('state'));
       back.searchParams.set('session_state', 'abc');
       return route.fulfill({ status: 302, headers: { Location: back.href } });
@@ -915,57 +657,20 @@ export async function fakeMicrosoft(context) {
       { hitId: MAIL_ID, summary: 'The Q4 <c0>budget</c0> is $1.2M <ddd/>', resource: { '@odata.type': '#microsoft.graph.message', id: MAIL_ID, subject: 'Q4 budget', receivedDateTime: '2026-12-01T14:03:00Z', hasAttachments: true, from: { emailAddress: { name: 'Dana Wu', address: 'dana@contoso.com' } } } },
       { hitId: 'plain1', summary: 'Budget looks fine', resource: { '@odata.type': '#microsoft.graph.message', subject: 'Re: budget', receivedDateTime: '2026-11-30T09:00:00Z', from: { emailAddress: { name: 'Sam Lee', address: 'sam@contoso.com' } } } },
     ],
-    driveItem: [
-      { hitId: 'doc1', summary: 'Q4 <c0>budget</c0> plan', resource: { '@odata.type': '#microsoft.graph.driveItem', id: 'doc1', name: 'Budget.docx', webUrl: 'https://contoso.sharepoint.com/sites/fin/Budget.docx', lastModifiedDateTime: '2026-11-28T16:20:00Z', lastModifiedBy: { user: { displayName: 'Dana Wu' } }, parentReference: { driveId: 'b!drive' } } },
-    ],
   };
-  const files = {
-    doc1: { name: 'Budget.docx', bytes: await zip({ '[Content_Types].xml': '<Types/>', 'word/document.xml': `<w:document ${W}><w:body><w:p><w:r><w:t>Q4 budget plan</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Total: </w:t></w:r><w:r><w:t>$1.2M</w:t></w:r><w:r><w:tab/><w:t>approved</w:t></w:r></w:p></w:body></w:document>` }) },
-    xls1: { name: 'Budget.xlsx', bytes: await zip({
-      '[Content_Types].xml': '<Types/>',
-      'xl/workbook.xml': `<workbook ${S}><sheets><sheet name="Summary" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-      'xl/_rels/workbook.xml.rels': '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
-      'xl/sharedStrings.xml': `<sst ${S}><si><t>Team</t></si><si><t>Cost</t></si><si><t>Platform</t></si></sst>`,
-      'xl/worksheets/sheet1.xml': `<worksheet ${S}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="C2"><v>4200</v></c></row></sheetData></worksheet>`,
-    }) },
-    ppt1: { name: 'Plan.pptx', bytes: await zip({ '[Content_Types].xml': '<Types/>', 'ppt/slides/slide2.xml': `<p:sld ${A}><a:p><a:r><a:t>Second slide</a:t></a:r></a:p></p:sld>`, 'ppt/slides/slide1.xml': `<p:sld ${A}><a:p><a:r><a:t>Kickoff</a:t></a:r></a:p></p:sld>`, 'ppt/slides/slide10.xml': `<p:sld ${A}><a:p><a:r><a:t>Tenth slide</a:t></a:r></a:p></p:sld>` }) },
-    long1: { name: 'log.txt', bytes: Buffer.from(Array.from({ length: 2000 }, (_, i) => `line ${i + 1}`).join('\n')) },
-    notes1: { name: 'notes.md', bytes: Buffer.from('# Notes\nShip it Friday.') },
-    pdf1: { name: 'Report.pdf', bytes: Buffer.from('%PDF-1.7') },
-  };
-  // A file's short-lived download address: no token, just the bytes.
-  await context.route('https://contoso.sharepoint.com/download/**', (route) => {
-    const f = files[new URL(route.request().url()).pathname.split('/').pop()];
-    ms.requests.push(`GET download/${f.name}`);
-    return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/octet-stream' }, body: f.bytes });
-  });
-  // The calendar: times in UTC, as asked for with Prefer: outlook.timezone="UTC".
-  const who = (name) => ({ emailAddress: { name, address: `${name.split(' ')[0].toLowerCase()}@contoso.com` } });
-  const t = (iso) => ({ dateTime: `${iso}.0000000`, timeZone: 'UTC' });
-  const events = [
-    { id: 'ev3', subject: 'Standup', start: t('2026-12-07T15:00:00'), end: t('2026-12-07T15:15:00'), isAllDay: false, isCancelled: true, isOnlineMeeting: true, organizer: who('Sam Lee'), responseStatus: { response: 'tentativelyAccepted' }, attendees: [] },
-    { id: 'ev1', subject: 'Q4 budget review', start: t('2026-12-07T16:00:00'), end: t('2026-12-07T17:00:00'), isAllDay: false, isCancelled: false, isOnlineMeeting: true, location: { displayName: 'Room 4' }, organizer: who('Dana Wu'), responseStatus: { response: 'accepted' },
-      attendees: [{ type: 'required', status: { response: 'accepted' }, ...who('Sam Lee') }, { type: 'optional', status: { response: 'tentativelyAccepted' }, ...who('Ana Ruiz') }] },
-    { id: 'ev2', subject: 'Team offsite', start: t('2026-12-08T07:00:00'), end: t('2026-12-09T07:00:00'), isAllDay: true, isCancelled: false, isOnlineMeeting: false, organizer: who('Ana Ruiz'), responseStatus: { response: 'notResponded' }, attendees: [] },
-  ];
 
   await context.route('https://graph.microsoft.com/**', async (route) => {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const url = new URL(req.url());
-    const path = decodeURIComponent(url.pathname.replace(/^\/v1\.0/, '')) + decodeURIComponent(url.search);
-    ms.requests.push(`${req.method()} ${path}`);
     const token = req.headers().authorization?.slice(7);
-    if (!/^graph-\d+$/.test(token ?? '') || (ms.rejectNext && token === `graph-${n}`)) { ms.rejectNext = false; return json(route, { error: { code: 'InvalidAuthenticationToken', message: 'Access token has expired.' } }, 401); }
+    if (!/^graph-\d+$/.test(token ?? '')) return json(route, { error: { code: 'InvalidAuthenticationToken', message: 'Access token has expired.' } }, 401);
     if (url.pathname === '/v1.0/search/query') {
       const r = JSON.parse(req.postData()).requests[0];
       const q = r.query.queryString;
       const type = r.entityTypes[0];
-      ms.searches.push(type);
-      if (q === 'hang') { ms.hold.push(route); return; } // never answers
       if (q === 'throttle' && !ms.throttled.has(type)) { ms.throttled.add(type); return json(route, { error: { code: 'TooManyRequests', message: 'Slow down' } }, 429, { 'Retry-After': '1' }); }
       if (q === 'slowdown') return json(route, { error: { code: 'TooManyRequests' } }, 429, { 'Retry-After': '60' });
-      if (type === 'chatMessage') return json(route, { error: { code: 'Forbidden', message: 'Access to ChatMessage in Graph API requires ChannelMessage.Read.All' } }, 403); // as Microsoft answers with Chat.Read alone
       if (q === 'forbidden') return json(route, { error: { code: 'Forbidden', message: 'Access is denied' } }, 403);
       if (q.includes('(')) return json(route, { error: { code: 'BadRequest', message: 'Syntax error in the query' } }, 400);
       let found = [];
@@ -973,24 +678,6 @@ export async function fakeMicrosoft(context) {
       return json(route, { value: [{ searchTerms: [q], hitsContainers: [{ hits: found, total: found.length, moreResultsAvailable: type === 'message' && q !== 'nothing' }] }] });
     }
     const p = url.pathname.replace(/^\/v1\.0/, '');
-    if (p === '/me/calendarView') {
-      const q = url.searchParams;
-      ms.calendar.push({ start: q.get('startDateTime'), end: q.get('endDateTime'), prefer: req.headers().prefer });
-      if (req.headers().prefer !== 'outlook.timezone="UTC"' || q.get('$top') !== '100' || q.get('$orderby') !== 'start/dateTime') return json(route, { error: { message: 'unexpected calendar query' } }, 400);
-      if (q.get('startDateTime').startsWith('2026-06-01')) return json(route, { error: { code: 'ErrorAccessDenied', message: 'Access is denied. Check credentials and try again.' } }, 403);
-      if (q.get('startDateTime') === '2026-12-07T07:00:00.000Z' && q.get('endDateTime') === '2026-12-09T07:00:00.000Z') return json(route, { value: events });
-      if (q.get('startDateTime') === '2026-12-01T07:00:00.000Z') return json(route, { value: events, '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/calendarView?$skip=100' });
-      return json(route, { value: [] });
-    }
-    if (p === '/me/events/ev1') {
-      return json(route, { ...events[1], webLink: 'https://outlook.office365.com/owa/?itemid=ev1', body: { contentType: 'html', content: '<html><body><div>Agenda: numbers for Q4</div><div>Bring the sheet.</div><br><div>________________________________________________________________________________</div><div><b>Microsoft Teams meeting</b></div><div>Join on your computer: <a href="https://teams.microsoft.com/l/meetup-join/x">Click here to join</a></div><div>Meeting ID: 123 456</div></body></html>' } });
-    }
-    const item = p.match(/^\/drives\/b!drive\/items\/(\w+)$/);
-    if (item && item[1] === 'folder1') return json(route, { id: 'folder1', name: 'Finance', folder: { childCount: 3 } });
-    if (item && files[item[1]]) {
-      const f = files[item[1]];
-      return json(route, { id: item[1], name: f.name, size: f.bytes.length, file: {}, webUrl: `https://contoso.sharepoint.com/sites/fin/${f.name}`, lastModifiedDateTime: '2026-11-28T16:20:00Z', lastModifiedBy: { user: { displayName: 'Dana Wu' } }, '@microsoft.graph.downloadUrl': `https://contoso.sharepoint.com/download/${item[1]}` });
-    }
     if (p === `/me/messages/${encodeURIComponent(MAIL_ID)}`) return json(route, { subject: 'Q4 budget', from: { emailAddress: { name: 'Dana Wu', address: 'dana@contoso.com' } }, toRecipients: [{ emailAddress: { name: 'Rebel', address: 'rebel@contoso.com' } }], receivedDateTime: '2026-12-01T14:03:00Z', hasAttachments: true, webLink: 'https://outlook.office365.com/owa/?ItemID=x', body: { contentType: 'html', content: M365_MAIL_HTML } });
     if (p === '/me/messages/plain1') return json(route, { subject: 'Re: budget', from: { emailAddress: { name: 'Sam Lee', address: 'sam@contoso.com' } }, toRecipients: [], receivedDateTime: '2026-11-30T09:00:00Z', body: { contentType: 'text', content: 'Budget looks fine to me.\r\n> old quoted line\r\n\r\nSam\r\n-- \r\nSam Lee, Platform\r\n' } });
     const chatMsg = (id, t, who, html) => ({ id, messageType: 'message', createdDateTime: t, from: { user: { displayName: who } }, body: { contentType: 'html', content: html }, webUrl: `https://teams.microsoft.com/l/message/${id}` });
