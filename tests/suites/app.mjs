@@ -111,6 +111,26 @@ export default async function ({ browser, site, mock, check }) {
   await p.selectOption('#set-theme', '');
   await p.click('#close-settings');
 
+  // A saved model that LiteLLM no longer lists gives way to the first one it does.
+  await p.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('keyval-store');
+    open.onsuccess = () => {
+      const tx = open.result.transaction('keyval', 'readwrite');
+      const saved = tx.objectStore('keyval').get('settings');
+      saved.onsuccess = () => tx.objectStore('keyval').put({ ...saved.result, model: 'gone-model' }, 'settings');
+      tx.oncomplete = () => {
+        open.result.close();
+        resolve();
+      };
+      tx.onerror = () => reject(tx.error);
+    };
+  }));
+  await p.reload();
+  await p.waitForSelector('#model option[value]:not([value=""])', { state: 'attached' });
+  const picker = await p.$eval('#model', (s) => ({ value: s.value, names: [...s.options].map((o) => o.value) }));
+  check('a saved model LiteLLM no longer lists gives way to its first model',
+    picker.value === picker.names[0] && !picker.names.includes('gone-model'));
+
   // Deleting.
   await p.hover('#chat-list li');
   await p.click('#chat-list li .remove');
