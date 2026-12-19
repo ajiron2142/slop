@@ -439,10 +439,12 @@ export function createM365(ctx) {
       box.append(el('p', '', `${who}. Read-only: mail and Teams chats.`), out);
       return box;
     }
+    // Key → its box. What's typed is saved when Connect is pressed, not before.
+    const inputs = {};
     const field = (label, key, placeholder) => {
       const input = el('input');
       Object.assign(input, { value: ctx.settings()[key] ?? '', placeholder, spellcheck: false, id: `set-${key}` });
-      input.addEventListener('change', () => ctx.saveSettings({ [key]: input.value.trim() }));
+      inputs[key] = input;
       const wrap = el('label', '', label);
       wrap.append(input);
       return wrap;
@@ -451,7 +453,10 @@ export function createM365(ctx) {
     go.type = 'button';
     const note = el('span', 'note');
     go.addEventListener('click', async () => {
-      await ctx.saveSettings({});
+      const changes = {};
+      for (const [key, input] of Object.entries(inputs)) changes[key] = input.value.trim();
+      // Awaited: the sign-in leaves this page, and the settings must be stored before it does.
+      await ctx.saveSettings(changes);
       setUp();
       if (!signIn) {
         note.textContent = 'The tenant ID is a GUID or a domain; the client ID is a GUID.';

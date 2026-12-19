@@ -264,10 +264,12 @@ export function createGitlab(ctx) {
       box.append(el('p', '', `${who} to ${address()}. Read-only.`), out);
       return box;
     }
+    // Key → its box. What's typed is saved when Connect is pressed, not before.
+    const inputs = {};
     const field = (label, key, placeholder) => {
       const input = el('input');
       Object.assign(input, { value: ctx.settings()[key] ?? '', placeholder, spellcheck: false, id: `set-${key}` });
-      input.addEventListener('change', () => ctx.saveSettings({ [key]: input.value.trim() }));
+      inputs[key] = input;
       const wrap = el('label', '', label);
       wrap.append(input);
       return wrap;
@@ -275,7 +277,11 @@ export function createGitlab(ctx) {
     const go = el('button', 'btn', 'Connect GitLab');
     go.type = 'button';
     const note = el('span', 'note');
-    go.addEventListener('click', () => {
+    go.addEventListener('click', async () => {
+      const changes = {};
+      for (const [key, input] of Object.entries(inputs)) changes[key] = input.value.trim();
+      // Awaited: the sign-in leaves this page, and the settings must be stored before it does.
+      await ctx.saveSettings(changes);
       setUp();
       if (!signIn) {
         note.textContent = 'Give the GitLab address and the Application ID first.';
