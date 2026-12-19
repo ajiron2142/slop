@@ -23,7 +23,7 @@ docker run -p 8080:8080 chat
 
 The image is `nginx-unprivileged`, so it runs under OpenShift's arbitrary UIDs. `nginx.conf` turns on gzip, has the browser re-check app files on each load (so a new release is never mixed with old cached files), caches fonts for a month, and stops other sites from embedding the page.
 
-**GitHub Pages (demo).** `.github/workflows/site.yml` runs the linter and the tests on every push to `main`, then publishes the app's files (the same set as the image) only if they all pass. If any fails, the site stays as it was and GitHub emails you; the code on `main` stays as it is. Set **Settings → Pages → Source** to "GitHub Actions". Without a LiteLLM URL and key the app just waits for one; sign-in needs a `config.json`, which Pages doesn't have.
+**GitHub Pages (demo).** `.github/workflows/site.yml` runs the linter and the tests on every push to `main`, then publishes the app's files (the same set as the image) only if they all pass. If any fails, the site stays as it was and GitHub emails you; the code on `main` stays as it is. Set **Settings → Pages → Source** to "GitHub Actions". Without a LiteLLM URL and key the app just waits for one.
 
 ## Defaults for everyone (config.json, optional)
 
@@ -78,7 +78,7 @@ app/
   patch.js        git patches: the block, and the Copy for terminal command
   paste.js        long pastes the model searches
   read.js         reading text in numbered lines, search; shared by the tools
-  grep.js         the search worker for folders
+  grep.js         the search worker, so a search that never ends can be stopped
   signin.js       browser sign-in (PKCE) for GitLab and Microsoft 365
   dom.js, boot.js tiny helpers; boot.js applies the theme before the page shows
   tools/          one file per connector, all the same shape (see CLAUDE.md)
@@ -115,7 +115,7 @@ npm test              # every suite; npm test -- folder for one; -- --all prints
 npx eslint .
 ```
 
-The suites run the real page in a headless browser against a fake LiteLLM, GitLab, Microsoft 365 and MCP server (`tests/servers.mjs`). GitHub runs the linter and tests on every push; on `main` it publishes the site only when they pass.
+The suites run the real page in a headless browser against a fake LiteLLM, GitLab and Microsoft 365 (`tests/servers.mjs`) and a fake MCP server (`tests/suites/mcp.mjs`). GitHub runs the linter and tests on every push; on `main` it publishes the site only when they pass.
 
 ## Security
 

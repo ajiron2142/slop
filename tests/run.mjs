@@ -17,7 +17,7 @@ const SUITES = { app, folder, paste, gitlab, m365, mcp };
 
 const args = process.argv.slice(2);
 const all = args.includes('--all'); // print every check, not just the failures
-const only = args.filter((a) => a !== '--all'); // e.g. `npm test -- stats` runs one suite
+const only = args.filter((a) => a !== '--all'); // e.g. `npm test -- folder` runs one suite
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const site = await startSite(root);

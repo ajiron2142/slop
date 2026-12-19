@@ -17,7 +17,7 @@ copy(from('dompurify', 'dist', 'purify.es.mjs'), to('purify.es.js'));
 copy(from('idb-keyval', 'dist', 'index.js'), to('idb-keyval.js'));
 copy(from('@highlightjs', 'cdn-assets', 'es', 'core.min.js'), to('highlight', 'core.min.js'));
 copyFileSync(from('@highlightjs', 'cdn-assets', 'LICENSE'), to('highlight', 'LICENSE'));
-// Only the languages already vendored (the ones app/highlight.js lists).
+// Only the languages already vendored (the ones app/markdown.js lists).
 for (const file of readdirSync(to('highlight', 'languages'))) copy(from('@highlightjs', 'cdn-assets', 'es', 'languages', file), to('highlight', 'languages', file));
 
 console.log('Copied into vendor/. Update the versions in vendor/README.md, then run npm test.');

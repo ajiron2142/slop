@@ -1,5 +1,5 @@
-// Two small servers for the tests, using only Node's built-ins:
-// the app's files, and a fake LiteLLM that streams canned replies.
+// The servers for the tests, using only Node's built-ins: the app's files, a fake LiteLLM that streams
+// canned replies, and fake sign-in, GitLab and Microsoft 365 servers.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
@@ -557,7 +557,7 @@ export async function startMock() {
       if (text.startsWith('thinkonly') || text.startsWith('blank')) { // finishes without writing an answer
         if (text.startsWith('thinkonly')) {
           sse(res, { choices: [{ delta: { reasoning_content: 'I should search the repository first.' } }] });
-          await new Promise((r) => setTimeout(r, 300)); // thinks a while, so the Stats card has thinking time to show
+          await new Promise((r) => setTimeout(r, 300)); // thinks a while before finishing
         }
         sse(res, { choices: [{ delta: {}, finish_reason: 'stop' }] });
         if (body.stream_options?.include_usage) sse(res, usage(body, 'x'.repeat(40)));
