@@ -35,6 +35,7 @@ A small linter checks three of these by machine: no ternaries, lines under 120 c
 
 ## Code
 
+- **Fix the cause, not the symptom.** When a bug shows up, look for the design choice behind it. If changing that choice removes a whole kind of bug, change it instead of adding a special-case fix. Prefer the fewest, simplest changes.
 - **Deterministic rules, never guesses.** Logic follows fixed, stated rules: the same input always gives the same result, and the user can predict it. Don't infer intent from wording, don't add "if it looks like X, assume Y" fallbacks, don't silently fix up bad input. If input breaks a rule, refuse it with a message that shows the right form. Examples:
   - Paths between the app and the model always start with the folder's name (`test/src/app.js`); anything else is refused.
   - The context limit comes only from LiteLLM's `max_input_tokens`; prices only from `input_cost_per_token` and `output_cost_per_token` (0 is free). A missing value is shown as unknown.
@@ -54,6 +55,7 @@ A small linter checks three of these by machine: no ternaries, lines under 120 c
   - `ready(chat)`: throws when this chat can't use it yet
   - `ctx` gives `settings()`, `saveSettings(changes)`, `changed(chat?)` and `notify(text)`.
 - **The core never names a connector.** No code in `app/*.js` imports from `app/tools/` or names a connector, except the one list in `main.js`. What the core needs from a connector becomes an optional part of the shape.
+- **Names have one owner.** A connector's tool names and setting keys are its own; the core refuses a clash (a tool name ends the reply with a message, a setting key stops the app on load).
 - **Connectors stand alone.** No connector uses another's code, state or results; what they share lives in the core (`read.js`, `signin.js`, `patch.js`). The model may use several in one chat, but none relies on another.
 - **No dependencies.** Plain ES modules, no build step. The only libraries are vendored in `vendor/` (see its README), and new ones need a very good reason.
 - **One stylesheet.** `style.css` holds the whole look, built on tokens (`var(--ink)`, `var(--line)`, …). A theme in `themes/` only sets tokens and a few overrides, never layout.
