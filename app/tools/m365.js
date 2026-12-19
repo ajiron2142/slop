@@ -471,6 +471,11 @@ export function createM365(ctx) {
   }
 
   return {
+    defaults: {
+      m365Tenant: '',
+      m365ClientId: '',
+    },
+
     // Finishes a connect coming back from Microsoft; returns a message when it failed.
     async start() {
       setUp();

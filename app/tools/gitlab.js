@@ -297,6 +297,11 @@ export function createGitlab(ctx) {
   }
 
   return {
+    defaults: {
+      gitlabUrl: '',
+      gitlabClientId: '',
+    },
+
     async start() {
       setUp();
       return (await signIn?.finishSignIn()) ?? '';

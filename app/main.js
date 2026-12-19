@@ -64,6 +64,7 @@ const ctx = {
 // The connectors, in the order their menu items, chips and system prompt lines appear. Each is a
 // plain object with the same parts (see CLAUDE.md); none knows about another.
 const connectors = [createFolder(ctx), createPasteTools(), createGitlab(ctx), createM365(ctx), createMcp(ctx)];
+for (const c of connectors) store.addDefaults(c.defaults ?? {});
 
 // ---- drawing ----
 

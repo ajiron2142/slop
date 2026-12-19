@@ -320,6 +320,11 @@ export function createMcp(ctx) {
   }
 
   return {
+    defaults: {
+      mcpServers: [],
+      mcpNext: 1,
+    },
+
     start() {
       for (const s of servers()) refresh(s);
     },

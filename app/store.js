@@ -10,17 +10,24 @@ const BUILT_IN = {
   model: '',
   systemPrompt: '',
   theme: '',
-  gitlabUrl: '',
-  gitlabClientId: '',
-  m365Tenant: '',
-  m365ClientId: '',
-  mcpServers: [],
-  mcpNext: 1,
 };
 
 // The settings config.json may give a default for. Anything else in it is refused with a message.
-const CONFIGURABLE = ['baseUrl', 'model', 'systemPrompt', 'theme', 'gitlabUrl', 'gitlabClientId', 'm365Tenant',
-  'm365ClientId'];
+const CONFIGURABLE = [
+  'baseUrl',
+  'model',
+  'systemPrompt',
+  'theme',
+];
+
+// A connector's own settings and their starting values, added once on load. Its text settings may
+// come from config.json too.
+export function addDefaults(own) {
+  Object.assign(BUILT_IN, own);
+  for (const [key, value] of Object.entries(own)) {
+    if (typeof value === 'string') CONFIGURABLE.push(key);
+  }
+}
 
 // Settings come in three layers: built in, then config.json, then what this person changed. Only the
 // last is saved, so a changed config.json reaches everyone who hasn't changed that setting.
