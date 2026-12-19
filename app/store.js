@@ -13,10 +13,9 @@ const BUILT_IN = {
 };
 
 // The settings config.json may give a default for. Anything else in it is refused with a message.
+// Not the model or the system prompt: one edit there would change every person's chats.
 const CONFIGURABLE = [
   'baseUrl',
-  'model',
-  'systemPrompt',
   'theme',
 ];
 

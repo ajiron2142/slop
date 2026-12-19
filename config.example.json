@@ -1,7 +1,5 @@
 {
   "baseUrl": "https://llm.example.com",
-  "model": "MODEL_NAME",
-  "systemPrompt": "",
   "theme": "",
   "gitlabUrl": "https://gitlab.example.com",
   "gitlabClientId": "GITLAB_APPLICATION_ID",
