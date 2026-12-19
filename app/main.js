@@ -156,11 +156,8 @@ async function openChat(id) {
 
 async function removeChat(id) {
   if (!confirm('Delete this chat?')) return;
-  if (state.replying?.chat.meta.id === id) {
-    state.replying.chat.deleted = true;
-    state.replying.controller.abort();
-  }
   await store.deleteChat(id);
+  if (state.replying?.chat.meta.id === id) state.replying.controller.abort();
   if (state.chat.meta.id === id) state.chat = newChat();
   await refreshChats();
 }
@@ -198,7 +195,7 @@ async function answer(chat) {
   await done;
   state.replying = null;
   draw();
-  if (chat.deleted) return;
+  if (store.wasDeleted(chat.meta.id)) return;
   chat.meta.updated = Date.now();
   await store.saveChat(chat);
   // The title, once, after the first reply that has text.

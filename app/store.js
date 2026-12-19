@@ -80,6 +80,11 @@ export function saveSettings(settings) {
 
 // ---- chats ----
 
+// Chats deleted while this page is open. A reply or a connector still holding one may try to save it
+// afterwards; it stays deleted.
+const deleted = new Set();
+export const wasDeleted = (id) => deleted.has(id);
+
 // A chat's list entry is kept apart from its messages, so the chat list loads fast.
 export async function listChats() {
   const metaKeys = (await keys()).filter((k) => String(k).startsWith('meta:'));
@@ -93,12 +98,20 @@ export async function loadChat(meta) {
 
 // The whole chat, but for error notes.
 export function saveChat(chat) {
+  if (deleted.has(chat.meta.id)) return;
   const messages = chat.messages.filter((m) => m.role !== 'error');
   return setMany([[`meta:${chat.meta.id}`, chat.meta], [`chat:${chat.meta.id}`, messages]]);
 }
 
-export const saveMeta = (chat) => chat.saved && set(`meta:${chat.meta.id}`, chat.meta);
-export const deleteChat = (id) => delMany([`meta:${id}`, `chat:${id}`]);
+export function saveMeta(chat) {
+  if (!chat.saved || deleted.has(chat.meta.id)) return;
+  return set(`meta:${chat.meta.id}`, chat.meta);
+}
+
+export function deleteChat(id) {
+  deleted.add(id);
+  return delMany([`meta:${id}`, `chat:${id}`]);
+}
 export const deleteAll = () => clear();
 
 // Chats whose title or any message has the words in it.
