@@ -197,6 +197,7 @@ async function answer(chat) {
   });
   await done;
   state.replying = null;
+  draw();
   if (chat.deleted) return;
   chat.meta.updated = Date.now();
   await store.saveChat(chat);
