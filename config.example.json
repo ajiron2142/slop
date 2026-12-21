@@ -4,5 +4,6 @@
   "gitlabUrl": "https://gitlab.example.com",
   "gitlabClientId": "GITLAB_APPLICATION_ID",
   "m365Tenant": "TENANT_ID",
-  "m365ClientId": "CLIENT_ID"
+  "m365ClientId": "CLIENT_ID",
+  "webAllow": "docs.example.com, *.wikipedia.org"
 }

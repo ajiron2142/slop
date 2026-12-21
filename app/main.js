@@ -11,6 +11,7 @@ import { createFolder } from './tools/folder.js';
 import { createGitlab } from './tools/gitlab.js';
 import { createM365 } from './tools/m365.js';
 import { createMcp } from './tools/mcp.js';
+import { createWeb } from './tools/web.js';
 
 const MAX_IMAGE = 10 * 1024 * 1024;
 const TEXT_FILE = new RegExp('\\.(txt|md|markdown|csv|tsv|json|jsonl|yaml|yml|toml|ini|xml|html|css|js|mjs|ts|jsx|' +
@@ -67,7 +68,14 @@ const ctx = {
 
 // The connectors, in the order their menu items, chips and system prompt lines appear. Each is a
 // plain object with the same parts (see CLAUDE.md); none knows about another.
-const connectors = [createFolder(ctx), createPasteTools(), createGitlab(ctx), createM365(ctx), createMcp(ctx)];
+const connectors = [
+  createFolder(ctx),
+  createPasteTools(),
+  createGitlab(ctx),
+  createM365(ctx),
+  createMcp(ctx),
+  createWeb(ctx),
+];
 for (const c of connectors) store.addDefaults(c.defaults ?? {});
 
 // One connector's part of the page (its chips, + menu items or Settings box). A part that throws shows

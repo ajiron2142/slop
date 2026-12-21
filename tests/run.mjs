@@ -12,8 +12,9 @@ import paste from './suites/paste.mjs';
 import gitlab from './suites/gitlab.mjs';
 import m365 from './suites/m365.mjs';
 import mcp from './suites/mcp.mjs';
+import web from './suites/web.mjs';
 
-const SUITES = { app, folder, paste, gitlab, m365, mcp };
+const SUITES = { app, folder, paste, gitlab, m365, mcp, web };
 
 const args = process.argv.slice(2);
 const all = args.includes('--all'); // print every check, not just the failures

@@ -78,6 +78,7 @@ app/
     gitlab.js     a GitLab project, read-only
     m365.js       Microsoft 365 mail and Teams chats, read-only
     mcp.js        any MCP server, read-only tools only
+    web.js        web pages from an allow list, read-only
 ```
 
 A reply works like this: `chat.js` asks every connector what this chat has (its tools and its line in the system prompt), streams the answer, runs the tools the model asks for (all at once, up to 20 rounds), and sends their results back until the model answers. While it works, a status line says what it's doing; what it did folds into a list of steps under the reply (its thinking, and each tool call with what it asked and what came back). Tools go to the model only in chats that turn something on, so plain chats work with models that can't use tools.
@@ -95,6 +96,7 @@ All optional, all read-only, each turned on per chat from the **+** menu and sho
 - **GitLab**: connect in Settings with a GitLab application (scopes `openid read_api`, not confidential, redirect URI this page's address). Pick a project from the list of yours (or type `group/project@branch`), and click its chip to pick another branch. Tools: `gitlab_list`, `gitlab_search`, `gitlab_read`, and `gitlab_api` for pipelines, jobs and their logs, merge requests and the rest (GET only; long logs come as their start and end).
 - **Microsoft 365**: connect in Settings with the tenant ID and an Entra app's client ID (a single-page app, redirect URI this page's address). Asks only for `Mail.Read` and `Chat.Read`. Tools: `m365_search` (mail, chats or all) and `m365_read`.
 - **MCP servers**: add any server's address (and token, if it needs one) in Settings. Only tools the server marks read-only are offered; the rest are counted as hidden. The server has to allow this page's address (CORS).
+- **Web**: list the sites slop may read in Settings (or `webAllow` in config.json): `docs.example.com` is that host only, `*.example.com` every host under example.com but not example.com itself. Tools: `web_find` (numbered lines matching a pattern) and `web_read` (the page as plain text, 200 lines at a time, without scripts, menus or footers). Only https, never with your cookies; a redirect off the list is refused. The browser reads the page, so the site has to allow this page's address (CORS), and many don't.
 
 A sign-in that grants more than reading is refused. Tokens live in the tab's session storage, not saved with the chats.
 
