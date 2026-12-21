@@ -7,7 +7,8 @@ export default async function ({ browser, site, mock, check }) {
   const { page: p, context, errors } = await openApp({ browser, site, mock });
   const count = () => p.$$eval('.msg', (ms) => ms.length);
   const users = () => p.$$eval('.msg.user .body', (bs) => bs.map((b) => b.textContent));
-  const title = () => p.textContent('.chat-title');
+  // The open chat's name, as the chat list shows it.
+  const title = () => p.textContent('#chat-list li.active .chat-open');
 
   await send(p, 'echo first question');
   await send(p, 'echo second question');
