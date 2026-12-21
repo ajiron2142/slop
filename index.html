@@ -23,9 +23,11 @@
     <button id="settings-btn" class="btn">Settings</button>
   </aside>
 
+  <div id="scrim" class="scrim"></div>
+
   <main id="chat" class="chat">
     <header>
-      <button id="menu-btn" class="icon" aria-label="Show chats">☰</button>
+      <button id="menu-btn" class="icon" aria-label="Show or hide chats">☰</button>
       <h1 id="chat-title">Chat</h1>
       <span id="usage" class="usage" title="Context the last reply filled, and what this chat has cost"></span>
       <select id="model" aria-label="Model"></select>
@@ -43,7 +45,7 @@
   </main>
 
   <dialog id="settings" class="settings">
-    <button id="close-settings" class="icon close" aria-label="Close settings">×</button>
+    <form method="dialog"><button id="close-settings" class="icon close" aria-label="Close settings">×</button></form>
     <h2>Settings</h2>
     <label>LiteLLM base URL
       <input id="set-base-url" type="url" placeholder="https://litellm.example.com" autocomplete="off" spellcheck="false">

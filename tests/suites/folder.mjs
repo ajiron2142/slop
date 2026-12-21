@@ -53,7 +53,7 @@ export default async function ({ browser, site, mock, check }) {
 
   // The folder is kept with its chat.
   await p.reload();
-  await p.waitForSelector('#chat-list li');
+  await p.waitForSelector('#chat-list li .open');
   await p.click('#chat-list li .open');
   check('the folder comes back with its chat after a reload', await until(async () => (await p.textContent('#tray')).includes('project · feature/x')));
 

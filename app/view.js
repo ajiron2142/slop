@@ -70,10 +70,18 @@ function editNode(msg, on) {
   box.msg = msg;
   const text = el('textarea');
   text.value = msg.content;
-  const row = el('div', 'row');
-  row.append(button('Cancel', () => on.startEdit(null), 'btn'), button('Save and send', () => {
+  const save = () => {
     if (text.value.trim()) on.edit(msg, text.value.trim());
-  }, 'btn primary'));
+  };
+  // Enter and Esc work as they do in the message box: Shift+Enter is a new line.
+  text.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') on.startEdit(null);
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    save();
+  });
+  const row = el('div', 'row');
+  row.append(button('Cancel', () => on.startEdit(null), 'btn'), button('Save and send', save, 'btn primary'));
   box.append(text, row);
   return box;
 }
@@ -143,7 +151,12 @@ export function renderMessages(box, chat, { replying, status, editing, on }) {
 
 // ---- the sidebar ----
 
-export function renderChatList(list, metas, activeId, on) {
+// `none` is what an empty list says.
+export function renderChatList(list, metas, activeId, none, on) {
+  if (!metas.length) {
+    list.replaceChildren(el('li', 'none', none));
+    return;
+  }
   list.replaceChildren(...metas.map((meta) => {
     const item = el('li');
     if (meta.id === activeId) item.className = 'active';

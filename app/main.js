@@ -121,7 +121,9 @@ function draw() {
   document.title = chat.meta.title;
   $('chat-title').textContent = chat.meta.title;
   $('usage').textContent = usageText(chat.messages);
-  renderChatList($('chat-list'), state.chats, chat.saved && chat.meta.id, { open: openChat, remove: removeChat });
+  let none = 'No chats yet';
+  if ($('search').value.trim()) none = 'No matches';
+  renderChatList($('chat-list'), state.chats, chat.saved && chat.meta.id, none, { open: openChat, remove: removeChat });
   const files = state.files.map((f) => ({
     label: f.name,
     remove() {
@@ -145,8 +147,11 @@ function drawModels() {
   select.value = state.settings.model;
 }
 
+// The chat list, or only the chats that match the search box when it has words in it.
 async function refreshChats() {
-  state.chats = await store.listChats();
+  const query = $('search').value.trim();
+  if (query) state.chats = await store.searchChats(query);
+  else state.chats = await store.listChats();
   draw();
 }
 
@@ -160,7 +165,7 @@ async function openChat(id) {
     if (!meta) return;
     state.chat = await store.loadChat(meta);
   }
-  document.body.classList.remove('show-sidebar');
+  document.body.classList.remove('sidebar-toggled');
   draw();
   $('messages').scrollTop = $('messages').scrollHeight;
   $('input').focus();
@@ -390,24 +395,29 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeMenu();
 });
 
+// ---- dialogs ----
+
+// Pressing outside any dialog closes it, as Esc does. A press, not a click, so dragging a selection out
+// of a field doesn't close it.
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.tagName !== 'DIALOG') return;
+  const box = e.target.getBoundingClientRect();
+  const inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+  if (!inside) e.target.close();
+});
+
 // ---- the sidebar and header ----
 
 $('new-chat').addEventListener('click', () => {
   if (state.chat.messages.length) state.chat = newChat();
-  document.body.classList.remove('show-sidebar');
+  document.body.classList.remove('sidebar-toggled');
   draw();
   $('input').focus();
 });
-$('menu-btn').addEventListener('click', () => document.body.classList.toggle('show-sidebar'));
-$('search').addEventListener('input', async () => {
-  const query = $('search').value.trim();
-  if (!query) {
-    await refreshChats();
-    return;
-  }
-  state.chats = await store.searchChats(query);
-  draw();
-});
+// One switch for every width: style.css hides the sidebar on a wide screen and slides it over on a narrow one.
+$('menu-btn').addEventListener('click', () => document.body.classList.toggle('sidebar-toggled'));
+$('scrim').addEventListener('click', () => document.body.classList.remove('sidebar-toggled'));
+$('search').addEventListener('input', refreshChats);
 $('model').addEventListener('change', () => ctx.saveSettings({ model: $('model').value }));
 
 async function refreshModels() {
@@ -460,7 +470,6 @@ function openSettings(message = '') {
 }
 
 $('settings-btn').addEventListener('click', () => openSettings());
-$('close-settings').addEventListener('click', () => $('settings').close());
 $('save-settings').addEventListener('click', async () => {
   const changes = {};
   for (const [id, key] of Object.entries(FIELDS)) changes[key] = $(id).value.trim();

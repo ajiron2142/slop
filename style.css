@@ -93,6 +93,7 @@ input, textarea, select {
 .chat-list li { display: flex; align-items: center; border-radius: min(var(--radius), 6px); }
 .chat-list li:hover, .chat-list li.active { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .chat-list li.active .open { font-weight: 600; }
+.chat-list .none { padding: 7px 10px; color: var(--muted); font-size: 13px; }
 .chat-list .open {
   flex: 1;
   min-width: 0;
@@ -110,9 +111,15 @@ input, textarea, select {
   .chat-list .remove { visibility: hidden; }
   .chat-list li:hover .remove, .chat-list li.active .remove, .chat-list .remove:focus { visibility: visible; }
 }
-#menu-btn { display: none; }
+.scrim { display: none; }
 
-/* Narrow screens: the sidebar slides over the chat. */
+/* ☰ toggles the sidebar from where it starts: shown on a wide screen, so toggled hides it. */
+@media (min-width: 761px) {
+  body.sidebar-toggled { grid-template-columns: minmax(0, 1fr); }
+  .sidebar-toggled .sidebar { display: none; }
+}
+
+/* Narrow screens: the sidebar starts hidden, so toggled slides it over the chat; tapping beside it closes it. */
 @media (max-width: 760px) {
   body { grid-template-columns: minmax(0, 1fr); }
   .sidebar {
@@ -123,8 +130,8 @@ input, textarea, select {
     transform: translateX(-100%);
     transition: transform 0.2s;
   }
-  .show-sidebar .sidebar { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, 0.25); }
-  #menu-btn { display: block; }
+  .sidebar-toggled .sidebar { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, 0.25); }
+  .sidebar-toggled .scrim { position: fixed; inset: 0; z-index: 9; display: block; background: rgba(0, 0, 0, 0.25); }
 }
 
 /* ---- the chat ---- */

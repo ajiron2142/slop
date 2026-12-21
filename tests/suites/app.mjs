@@ -14,7 +14,7 @@ export default async function ({ browser, site, mock, check }) {
   await send(p, 'hello there');
   check('a reply streams in and renders markdown', (await p.$('.msg.assistant .text h2')) !== null && (await lastReply()).includes('Done.'));
   check('code blocks get a Copy button', (await p.$$('.msg.assistant .code-copy')).length >= 2);
-  check('the chat is saved and listed', await until(async () => (await p.$$('#chat-list li')).length === 1));
+  check('the chat is saved and listed', await until(async () => (await p.$$('#chat-list li .open')).length === 1));
   check('the reply says which model wrote it', (await p.textContent('.msg.assistant .model')) === mock.requests.at(-1).model);
 
   await pickModel(p, 'gpt-4o-mini');
@@ -59,18 +59,32 @@ export default async function ({ browser, site, mock, check }) {
   check('Retry asks again', mock.requests.length === before + 1 && (await lastReply()).includes('Done.'));
   await p.hover('.msg.user >> nth=-1');
   await p.click('.msg.user >> nth=-1 >> button:text-is("Edit")');
+  await p.press('.msg .edit textarea', 'Escape');
+  check('Esc cancels an edit', await until(async () => (await p.$('.msg .edit')) === null));
+  await p.hover('.msg.user >> nth=-1');
+  await p.click('.msg.user >> nth=-1 >> button:text-is("Edit")');
   await p.fill('.msg .edit textarea', 'echo edited');
-  await p.click('.msg .edit button:text-is("Save and send")');
+  await p.press('.msg .edit textarea', 'Enter');
   await idle(p);
-  check('editing sends the new text in place', mock.requests.at(-1).text === 'echo edited' && (await lastReply()).startsWith('Got 0 image'));
+  check('Enter sends the edited text in place', mock.requests.at(-1).text === 'echo edited' && (await lastReply()).startsWith('Got 0 image'));
 
   // Saved across a reload.
   await p.waitForTimeout(300);
   const count = (await p.$$('.msg')).length;
   await p.reload();
-  await p.waitForSelector('#chat-list li');
+  await p.waitForSelector('#chat-list li .open');
   await p.click('#chat-list li .open');
   check('chats come back after a reload', await until(async () => (await p.$$('.msg')).length === count));
+
+  // Searching: the list keeps to the search while chats change, and says when nothing matches.
+  await p.fill('#search', 'nomatchword');
+  check('a search with no match says so', await until(async () => (await p.textContent('#chat-list')) === 'No matches'));
+  await send(p, 'echo while searching');
+  // The list is read again just after the reply is saved; nothing on the page shows when.
+  await p.waitForTimeout(300);
+  check('a reply keeps the chat list to the search', (await p.textContent('#chat-list')) === 'No matches');
+  await p.fill('#search', '');
+  check('clearing the search lists every chat again', await until(async () => (await p.$$('#chat-list li .open')).length === 1));
 
   // Themes, with a picture of each.
   await p.$eval('#messages', (m) => (m.scrollTop = 0));
@@ -131,10 +145,38 @@ export default async function ({ browser, site, mock, check }) {
   check('a saved model LiteLLM no longer lists gives way to its first model',
     picker.value === picker.names[0] && !picker.names.includes('gone-model'));
 
+  // The sidebar: ☰ hides and shows it on a wide screen, and slides it over a narrow one.
+  const sidebarShown = () => p.$eval('.sidebar', (s) => s.getBoundingClientRect().width > 0 && s.getBoundingClientRect().right > 1);
+  await p.click('#menu-btn');
+  check('☰ hides the sidebar on a wide screen', !(await sidebarShown()));
+  await shot(p, '10-sidebar-hidden');
+  await p.click('#menu-btn');
+  check('and shows it again', await sidebarShown());
+  await p.setViewportSize({ width: 390, height: 800 });
+  check('on a narrow screen it starts hidden', await until(async () => !(await sidebarShown())));
+  await p.click('#menu-btn');
+  check('☰ slides it over a narrow screen', await until(sidebarShown));
+  await shot(p, '9-phone-sidebar');
+  await p.mouse.click(380, 400);
+  check('tapping beside it closes it', await until(async () => !(await sidebarShown())));
+  await p.setViewportSize({ width: 1280, height: 800 });
+
+  // Settings closes when you press outside it, but not when a drag that began in a field ends there.
+  await p.click('#settings-btn');
+  const field = await p.$eval('#set-base-url', (i) => ({ x: i.getBoundingClientRect().x + 20, y: i.getBoundingClientRect().y + 10 }));
+  await p.mouse.move(field.x, field.y);
+  await p.mouse.down();
+  await p.mouse.move(5, 5);
+  await p.mouse.up();
+  check('a drag out of a Settings field keeps Settings open', await p.isVisible('#settings[open]'));
+  await p.mouse.click(5, 5);
+  check('pressing outside Settings closes it', await until(async () => !(await p.$('#settings[open]'))));
+
   // Deleting.
   await p.hover('#chat-list li');
   await p.click('#chat-list li .remove');
-  check('a chat can be deleted', await until(async () => (await p.$$('#chat-list li')).length === 0));
+  check('a chat can be deleted', await until(async () => (await p.$$('#chat-list li .open')).length === 0));
+  check('an empty chat list says so', (await p.textContent('#chat-list')) === 'No chats yet');
 
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors);
