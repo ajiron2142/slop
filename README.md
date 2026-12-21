@@ -134,6 +134,7 @@ app/                  behaviour; the core is the files here, each add-on is a fo
   activity/           what a reply is doing and did, foldable under it
   flow/               the reply's tree beside its steps: where it went, one ring per call (builds on activity)
   edit/               Edit under your messages: reword one and the model answers again from there
+  fork/               Fork under replies: copy the chat up to there into a new chat
   git/                git, read-only: git_log / git_diff and the branch on the folder chip; reads .git itself
   gitlab/             GitLab, read-only: self-service connect in Settings, a project per chat, four tools
   m365/               Microsoft 365, read-only: mail, Teams chats, calendar and files, and cleaning what it reads
@@ -180,6 +181,8 @@ tests/                browser tests; not part of the deployed app (see tests/REA
 **One reply at a time.** While a reply is being written the send button is Stop, and Enter stops it too. What it wrote so far stays, and anything you've typed stays in the box for you to send next.
 
 **Edit.** Under each of your messages (when you point at it; always on a touch screen) **Edit** opens your words in a box. **Save** (or Enter) puts the new wording in its place, removes everything after it, and the model answers again; saving it unchanged asks again for a fresh answer. Attachments stay as they were. Esc or Cancel leaves it as it was. Hidden while a reply is being written.
+
+**Fork.** Under each reply, beside Copy, **Fork** copies the chat up to and including that reply into a new chat named like it plus "(fork)", and opens it. The fork is a plain chat: it keeps the folder and connector switches, nothing links it back to the original, and the model picker stays as it is.
 
 **Unsent drafts.** What you've typed but not sent is kept per chat, and for the next new one, through switching chats and reloads, until the tab closes. Only the text, not attachments.
 
@@ -252,6 +255,6 @@ Or with Node.js: `npm ci`, `npx playwright install chromium`, then `npm test`. P
 - Mini window (Chrome and Edge): pop the chat out into a small floating window that stays on top of your terminal; close it to bring the chat back
 - Smart paste: paste a long log or command output and the model searches it instead of reading it all, so follow-up questions stay cheap
 - Markdown replies with syntax-coloured, copyable code blocks, tables and nested lists
-- Chat history with search, export/import, Stop / Retry, Edit, and adding to a reply while it's written
+- Chat history with search, export/import, Stop / Retry, Edit, Fork, and adding to a reply while it's written
 - Themes, switchable in Settings, each with its own code colours
 - Usage meter (context used and cost per chat), with optional detailed stats per reply

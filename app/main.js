@@ -42,6 +42,7 @@ import { // git
   gitStatusOf, // git
 } from './git/git.js'; // git
 import { editNode } from './edit/edit.js'; // edit
+import { forkButton } from './fork/fork.js'; // fork
 
 const state = {
   settings: null,
@@ -753,6 +754,40 @@ async function openChat(id) {
   if (state.active.folder) refreshGit(state.active.folder).then(() => render()); // git
 }
 
+// fork: a new chat holding this chat's messages up to and including `msg`, opened at once. It keeps the
+// folder and connector switches, so the copied replies still make sense there, and its own title.
+async function forkChat(msg) {
+  const from = state.active;
+  const i = from?.messages.indexOf(msg) ?? -1;
+  if (i < 0) return;
+  const now = Date.now();
+  // A new chat's own fields, as send() makes them; the naming call's cost and count stay with the original.
+  const meta = {
+    id: crypto.randomUUID(),
+    title: `${from.meta.title} (fork)`,
+    created: now,
+    updated: now,
+    // Named already, so the first reply in the fork doesn't rename it.
+    titled: true,
+    ...(from.meta.gitlab && { gitlab: structuredClone(from.meta.gitlab) }), // gitlab
+    ...(from.meta.m365 && { m365: true }), // m365
+    ...(from.meta.mcp?.length && { mcp: [...from.meta.mcp] }), // mcp
+  };
+  const messages = structuredClone(withoutErrors(from.messages.slice(0, i + 1)));
+  if (from.folder) {
+    store.saveFolder(meta.id, from.folder);
+    folders.set(meta.id, from.folder);
+  }
+  await store.saveChat(meta, messages);
+  // A chat still loading from an earlier click gives way to the fork.
+  ++opening;
+  state.active = { meta, messages, folder: from.folder };
+  await reloadChatList();
+  render({ toBottom: true });
+  showDraft();
+  composer.focus();
+}
+
 async function removeChat(id) {
   const meta = state.chats.find((c) => c.id === id);
   if (!meta || !confirm(`Delete "${meta.title}"?`)) return;
@@ -894,6 +929,7 @@ const messages = createMessages($('messages'), {
   activity: (m) => activity.node(state.active?.meta.id, m), // activity
   codeBlock: (lang, text) => patchBlock(lang, text), // patch
   mine: (m) => editNode(m, editMessage), // edit
+  fork: (m) => forkButton(() => forkChat(m)), // fork
 });
 
 const meter = createMeter($('meter-btn'));

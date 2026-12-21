@@ -12,6 +12,7 @@ import config from './suites/config.mjs';
 import stats from './suites/stats.mjs';
 import speed from './suites/speed.mjs';
 import edit from './suites/edit.mjs'; // edit
+import fork from './suites/fork.mjs'; // fork
 import git from './suites/git.mjs'; // git
 import paste from './suites/paste.mjs'; // paste
 import patch from './suites/patch.mjs'; // patch
@@ -29,6 +30,7 @@ import openapi from './suites/openapi.mjs'; // openapi
 const SUITES = {
   app,
   edit, // edit
+  fork, // fork
   folder,
   git, // git
   paste, // paste
