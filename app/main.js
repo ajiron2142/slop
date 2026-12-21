@@ -73,8 +73,8 @@ const connectors = [
   createPasteTools(),
   createGitlab(ctx),
   createM365(ctx),
-  createMcp(ctx),
   createWeb(ctx),
+  createMcp(ctx),
 ];
 for (const c of connectors) store.addDefaults(c.defaults ?? {});
 

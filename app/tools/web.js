@@ -4,7 +4,8 @@
 // web_find (lines matching a pattern, numbered) and web_read (the page as plain text, a part at a time).
 //
 // Pages are fetched by the browser, without cookies, so a site has to allow requests from this page
-// (CORS); most sites don't. A page's text comes back as the tool's result, never as slop's instructions.
+// (CORS); most sites don't. Redirects aren't followed, so nothing off the list is ever asked. A page's
+// text comes back as the tool's result, never as slop's instructions.
 import { el } from '../dom.js';
 import { tool, str, RANGE, splitLines, numberedRange, queryRegex, searchTexts, timeLimit, WAIT } from '../read.js';
 
@@ -14,9 +15,9 @@ const PART = 200;
 const MAX_MATCHES = 50;
 // Pages kept for this session, so web_find and the web_read after it see the same text.
 const MAX_KEPT = 20;
-// Left out of a page's text: code, pictures, forms, and the menus and footers most pages repeat.
+// Left out of a page's text: code, pictures, and the menus and footers most pages repeat.
 const SKIP = new Set(['HEAD', 'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'CANVAS', 'IFRAME', 'OBJECT',
-  'FORM', 'NAV', 'ASIDE', 'FOOTER']);
+  'NAV', 'ASIDE', 'FOOTER']);
 const BLOCK = new Set(['P', 'DIV', 'SECTION', 'ARTICLE', 'MAIN', 'HEADER', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI',
   'UL', 'OL', 'TR', 'TABLE', 'PRE', 'BLOCKQUOTE', 'DT', 'DD', 'FIGCAPTION', 'HR']);
 // A pattern on the allow list: a host name, or "*." and a host name.
@@ -66,8 +67,10 @@ function pageText(html, base) {
       if (!pre) out += node.data.replace(/\s+/g, ' ');
       return;
     }
-    if (node.nodeType !== 1 || SKIP.has(node.tagName)) return;
-    const tag = node.tagName;
+    if (node.nodeType !== 1) return;
+    // Upper case: tags inside <svg> keep their own case.
+    const tag = node.tagName.toUpperCase();
+    if (SKIP.has(tag)) return;
     if (tag === 'BR') {
       out += '\n';
       return;
@@ -98,6 +101,10 @@ function pageText(html, base) {
 export function createWeb(ctx) {
   const patterns = () => patternsOf(ctx.settings().webAllow);
   const on = (chat) => Boolean(chat.meta.web) && patterns().length > 0;
+  // Settings checks what's typed; this catches a bad list from config.json.
+  const notSites = () => patterns().filter((p) => !PATTERN.test(p));
+  const notSitesText = (bad) => `Not a site: ${bad.join(', ')}. Use a host like docs.example.com, or ` +
+    '*.example.com for every host under it.';
   // Address → its text, oldest first.
   const kept = new Map();
 
@@ -127,23 +134,23 @@ export function createWeb(ctx) {
     if (kept.has(url.href)) return kept.get(url.href);
     let res;
     try {
-      res = await fetch(url, { credentials: 'omit', signal: timeLimit(signal) });
+      res = await fetch(url, { credentials: 'omit', redirect: 'manual', signal: timeLimit(signal) });
     } catch (e) {
       if (e.name === 'TimeoutError') throw new Error(`${url.host} didn't answer within ${WAIT} seconds`);
       if (e.name === 'AbortError') throw e;
       throw new Error(`couldn't read ${url.href}: the site doesn't allow browser requests from ${location.origin} ` +
         '(CORS), or it couldn\'t be reached');
     }
-    // A redirect is followed by the browser; where it ended must be on the list too, or nothing is read.
-    const final = checked(res.url || url.href);
-    if (!res.ok) throw new Error(`${final.host} answered HTTP ${res.status}`);
+    // The browser doesn't say where a redirect goes, so the model can't be told; it can try another address.
+    if (res.type === 'opaqueredirect') throw new Error(`${url.href} redirects elsewhere, and redirects aren't followed`);
+    if (!res.ok) throw new Error(`${url.host} answered HTTP ${res.status}`);
     if (Number(res.headers.get('content-length')) > MAX_BYTES) throw new Error('the page is over 4 MB');
     const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
     const body = await res.text();
     if (body.length > MAX_BYTES) throw new Error('the page is over 4 MB');
     let text;
     if (type === 'text/html' || type === 'application/xhtml+xml') {
-      text = pageText(body, final.href);
+      text = pageText(body, url.href);
     } else if (type.startsWith('text/') || type === 'application/json' || type.endsWith('+json')) {
       text = tidy(body.replace(/\r/g, ''));
     } else {
@@ -169,6 +176,11 @@ export function createWeb(ctx) {
   }
 
   async function read(args, signal) {
+    for (const key of ['start_line', 'end_line']) {
+      if (args[key] != null && !(Number.isInteger(args[key]) && args[key] >= 1)) {
+        throw new Error(`${key} must be a whole number from 1, like 201`);
+      }
+    }
     const lines = splitLines(await page(args.url, signal));
     const start = args.start_line ?? 1;
     let end = start + PART - 1;
@@ -193,8 +205,7 @@ export function createWeb(ctx) {
       const typed = patternsOf(input.value);
       const bad = typed.filter((p) => !PATTERN.test(p));
       if (bad.length) {
-        note.textContent = `Not a site: ${bad.join(', ')}. Use a host like docs.example.com, or *.example.com for ` +
-          'every host under it.';
+        note.textContent = notSitesText(bad);
         return;
       }
       await ctx.saveSettings({ webAllow: typed.join(', ') });
@@ -238,6 +249,10 @@ export function createWeb(ctx) {
           ctx.changed(chat);
         },
       }];
+    },
+
+    ready(chat) {
+      if (on(chat) && notSites().length) throw new Error(`The Web allow list in Settings needs fixing. ${notSitesText(notSites())}`);
     },
 
     tools(chat) {

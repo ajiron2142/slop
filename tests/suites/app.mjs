@@ -91,7 +91,7 @@ export default async function ({ browser, site, mock, check }) {
   await shot(p, '1-default');
   await p.click('#settings-btn');
   check('each connector is folded under its name in Settings', (await p.$$eval('#connectors > details.connector', (folds) =>
-    folds.map((f) => `${f.open} ${f.querySelector('summary').textContent}`).join(', '))) === 'false GitLab, false Microsoft 365, false MCP servers');
+    folds.map((f) => `${f.open} ${f.querySelector('summary').textContent}`).join(', '))) === 'false GitLab, false Microsoft 365, false Web, false MCP servers');
   await shot(p, '5-settings');
   await p.selectOption('#set-theme', 'linen');
   await p.click('#close-settings');
