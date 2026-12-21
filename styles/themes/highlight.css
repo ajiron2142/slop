@@ -517,22 +517,25 @@
   :root:root .theme-highlight .composer textarea:placeholder-shown:focus { animation: none; } }
 
 /* Panel icon (rebel's picks), in CSS on slop's own markup: slop's drawing is hidden and a rounded frame and an
-   inner line (21 x 19, 1.8px) are drawn as two masks in the text colour. The line glides 2px when the panel shuts. */
-:root .theme-highlight.sidebar #collapse-btn { position: relative; }
-:root .theme-highlight.sidebar #collapse-btn .icon { display: none; }
-:root .theme-highlight.sidebar #collapse-btn::before,
-:root .theme-highlight.sidebar #collapse-btn::after {
+   inner line (21 x 19, 1.8px) are drawn as two masks in the text colour. The line glides 2px when the panel shuts.
+   On a narrow window the header's open button (slop's three lines) gets the same icon, shut, in cream (rebel's ask),
+   so one panel icon shows at every width. */
+:root :is(.theme-highlight.sidebar #collapse-btn, .theme-highlight #menu-btn) { position: relative; }
+:root :is(.theme-highlight.sidebar #collapse-btn, .theme-highlight #menu-btn) .icon { display: none; }
+:root :is(.theme-highlight.sidebar #collapse-btn, .theme-highlight #menu-btn)::before,
+:root :is(.theme-highlight.sidebar #collapse-btn, .theme-highlight #menu-btn)::after {
   content: ""; position: absolute; left: calc(50% - 10.5px); top: calc(50% - 9.5px); width: 21px; height: 19px;
   background: currentColor; }
-:root .theme-highlight.sidebar #collapse-btn::before {
+:root :is(.theme-highlight.sidebar #collapse-btn, .theme-highlight #menu-btn)::before {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 19'%3E%3Crect x='1' y='1' width='19' height='17' rx='3.5' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E") center / 21px 19px no-repeat;
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 19'%3E%3Crect x='1' y='1' width='19' height='17' rx='3.5' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E") center / 21px 19px no-repeat; }
-:root .theme-highlight.sidebar #collapse-btn::after {
+:root :is(.theme-highlight.sidebar #collapse-btn, .theme-highlight #menu-btn)::after {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 19'%3E%3Cpath d='M8 6v7' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / 21px 19px no-repeat;
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 19'%3E%3Cpath d='M8 6v7' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / 21px 19px no-repeat;
   transition: transform 0.2s ease-out; }
 @media (min-width: 761px) { /* only the slim rail; a phone's slide-over panel is always open */
   :root .app.collapsed .theme-highlight.sidebar #collapse-btn::after { transform: translateX(-2px); } }
+:root .theme-highlight #menu-btn::after { transform: translateX(-2px); } /* only shows while the panel is shut */
 @media (prefers-reduced-motion: reduce) {
   :root .theme-highlight.sidebar #collapse-btn::after { transition: none; } }
 
