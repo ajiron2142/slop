@@ -117,6 +117,11 @@ export default async function ({ browser, site, mock, check }) {
   // Its font loads only once the theme is on.
   await p.evaluate(() => document.fonts.ready.then(() => {}));
   await shot(p, '7-highlight-settings');
+  // Its title strip and × stay at the top while Settings scrolls.
+  await p.$$eval('#connectors details', (folds) => folds.forEach((f) => (f.open = true)));
+  await p.$eval('#settings', (d) => (d.scrollTop = d.scrollHeight));
+  check('in Highlight, Settings keeps its × at the top while it scrolls', await p.$eval('#settings', (d) =>
+    d.scrollTop > 0 && Math.abs(d.querySelector('.close').getBoundingClientRect().top - d.getBoundingClientRect().top) < 10));
   await p.click('#close-settings');
   await p.$eval('#messages', (m) => (m.scrollTop = 0));
   await shot(p, '4-highlight');
@@ -149,8 +154,12 @@ export default async function ({ browser, site, mock, check }) {
 
   // The sidebar: ☰ hides and shows it on a wide screen, and slides it over a narrow one.
   const sidebarShown = () => p.$eval('.sidebar', (s) => s.getBoundingClientRect().width > 0 && s.getBoundingClientRect().right > 1);
+  const menuLeft = () => p.$eval('#menu-btn', (b) => b.getBoundingClientRect().left);
+  check('the bar runs across the whole top', await p.$eval('.bar', (b) => b.getBoundingClientRect().width === innerWidth));
+  check('☰ sits at its far left', (await menuLeft()) < 30);
   await p.click('#menu-btn');
   check('☰ hides the sidebar on a wide screen', !(await sidebarShown()));
+  check('and stays where it was', (await menuLeft()) < 30);
   await shot(p, '10-sidebar-hidden');
   await p.click('#menu-btn');
   check('and shows it again', await sidebarShown());

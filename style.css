@@ -34,9 +34,15 @@
 /* ---- the page ---- */
 
 html, body { height: 100%; margin: 0; }
+/* The bar across the top, then the sidebar and the chat side by side under it. */
 body {
   display: grid;
+  grid-template-areas:
+    "bar bar"
+    "side chat";
   grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg);
   color: var(--ink);
@@ -78,9 +84,34 @@ input, textarea, select {
 .icon:hover, .link:hover, .remove:hover { color: var(--ink); }
 .note, .hint { color: var(--muted); font-size: 13px; }
 
+/* ---- the bar ---- */
+
+.bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px 12px 12px;
+  border-bottom: 1px solid var(--line);
+}
+#chat-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-title);
+  font-size: 18px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.usage { color: var(--muted); font-size: 12px; white-space: nowrap; }
+#model { width: auto; max-width: 40%; }
+
 /* ---- the sidebar ---- */
 
 .sidebar {
+  grid-area: side;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -115,59 +146,49 @@ input, textarea, select {
 
 /* ☰ toggles the sidebar from where it starts: shown on a wide screen, so toggled hides it. */
 @media (min-width: 761px) {
-  body.sidebar-toggled { grid-template-columns: minmax(0, 1fr); }
+  body.sidebar-toggled {
+    grid-template-areas:
+      "bar"
+      "chat";
+    grid-template-columns: minmax(0, 1fr);
+  }
   .sidebar-toggled .sidebar { display: none; }
 }
 
-/* Narrow screens: the sidebar starts hidden, so toggled slides it over the chat; tapping beside it closes it. */
+/* Narrow screens: the sidebar starts hidden, so toggled slides it over the chat, under the bar; tapping
+   beside it closes it. The sidebar and the shade share the chat's place in the grid. */
 @media (max-width: 760px) {
-  body { grid-template-columns: minmax(0, 1fr); }
+  body {
+    grid-template-areas:
+      "bar"
+      "chat";
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar, .scrim { grid-area: chat; }
   .sidebar {
-    position: fixed;
-    inset: 0 auto 0 0;
     z-index: 10;
+    justify-self: start;
     width: min(300px, 85vw);
     transform: translateX(-100%);
     transition: transform 0.2s;
   }
   .sidebar-toggled .sidebar { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, 0.25); }
-  .sidebar-toggled .scrim { position: fixed; inset: 0; z-index: 9; display: block; background: rgba(0, 0, 0, 0.25); }
+  .sidebar-toggled .scrim { z-index: 9; display: block; background: rgba(0, 0, 0, 0.25); }
 }
 
 /* ---- the chat ---- */
 
 .chat {
+  grid-area: chat;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  height: 100vh;
-  height: 100dvh;
 }
 /* The conversation is a readable column in the middle, whatever the width. */
-.chat > header, .messages, .notice, .tray, .composer {
+.messages, .notice, .tray, .composer {
   padding-inline: max(18px, calc((100% - var(--column)) / 2));
 }
-.chat > header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-block: 12px;
-  border-bottom: 1px solid var(--line);
-}
-#chat-title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-family: var(--font-title);
-  font-size: 18px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.usage { color: var(--muted); font-size: 12px; white-space: nowrap; }
-#model { width: auto; max-width: 40%; }
 .notice { margin: 0; padding-block: 8px; background: var(--surface); color: var(--muted); font-size: 13px; }
 
 .messages { flex: 1; overflow-y: auto; padding-block: 24px; }
@@ -329,7 +350,7 @@ dialog {
 }
 dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .close { position: absolute; top: 12px; right: 12px; }
-.settings { width: 560px; }
+.settings { width: 460px; }
 .settings h2 { margin-top: 0; font-family: var(--font-title); font-weight: 500; }
 .settings label { display: block; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
 .settings label > input, .settings label > textarea, .settings label > select { margin-top: 4px; color: var(--ink); }

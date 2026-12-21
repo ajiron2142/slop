@@ -16,7 +16,7 @@ html[data-theme="linen"] {
   --radius: 14px;
   --bubble-radius: 20px;
 }
-html[data-theme="linen"] .chat > header { border-bottom: 0; }
+html[data-theme="linen"] .bar { border-bottom: 0; }
 html[data-theme="linen"] #chat-title { font-size: 27px; font-weight: 400; }
 html[data-theme="linen"] .composer textarea { border-radius: 22px; padding-inline: 16px; background: var(--surface); }
 html[data-theme="linen"] #send { border-radius: 22px; }

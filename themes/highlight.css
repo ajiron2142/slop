@@ -88,7 +88,7 @@ html[data-theme="highlight"] #settings-btn:active { transform: none; }
 
 /* ---- the header: a black band ---- */
 
-html[data-theme="highlight"] .chat > header { color: var(--surface); background: var(--ink); border-bottom: 0; }
+html[data-theme="highlight"] .bar { color: var(--surface); background: var(--ink); border-bottom: 0; }
 html[data-theme="highlight"] #chat-title { font-size: 17px; font-weight: 700; }
 html[data-theme="highlight"] .usage { font-size: 12.5px; font-weight: 700; color: var(--surface); }
 /* style.css darkens icons on hover, which would hide these on black. */
@@ -270,8 +270,8 @@ html[data-theme="highlight"] .gitlab-pick .menu { border: 0; box-shadow: none; }
 /* A black title strip that stays while the window scrolls, with the × square in its corner. With no top
    padding on the window, a pinned title sits flush under the frame in every browser. */
 html[data-theme="highlight"] :is(.settings, .gitlab-pick) { padding-top: 0; scrollbar-width: none; }
-/* The picker's × sits in a form, and a pinned element can't leave its parent: let the form step aside. */
-html[data-theme="highlight"] .gitlab-pick > form { display: contents; }
+/* The × sits in a form, and a pinned element can't leave its parent: let the form step aside. */
+html[data-theme="highlight"] :is(.settings, .gitlab-pick) > form { display: contents; }
 html[data-theme="highlight"] :is(.settings, .gitlab-pick) h2 {
   position: sticky;
   top: 0;

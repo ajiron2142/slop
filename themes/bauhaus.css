@@ -15,7 +15,7 @@ html[data-theme="bauhaus"] {
   --radius: 0;
   --bubble-radius: 0 0 0 32px;
 }
-html[data-theme="bauhaus"] .chat > header { border-bottom: 2px solid var(--ink); }
+html[data-theme="bauhaus"] .bar { border-bottom: 2px solid var(--ink); }
 html[data-theme="bauhaus"] #chat-title { font-size: 23px; text-transform: lowercase; }
 /* The three shapes before the chat's name. */
 html[data-theme="bauhaus"] #chat-title::before {
