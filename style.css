@@ -164,6 +164,9 @@ input, textarea, select {
       "chat";
     grid-template-columns: minmax(0, 1fr);
   }
+  /* No room for the title beside the usage line, so the usage line drops under them, in line with the title. */
+  .bar { flex-wrap: wrap; row-gap: 0; }
+  .usage { order: 1; flex-basis: 100%; padding-left: 42px; }
   .sidebar, .scrim { grid-area: chat; }
   .sidebar {
     z-index: 10;

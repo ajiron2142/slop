@@ -109,6 +109,8 @@ export default async function ({ browser, site, mock, check }) {
   await shot(p, '3-bauhaus');
   await p.setViewportSize({ width: 390, height: 800 });
   await shot(p, '6-phone');
+  check('on a phone the chat title keeps its room beside the usage and the model',
+    (await p.textContent('#usage')) !== '' && (await p.$eval('#chat-title', (t) => t.getBoundingClientRect().width)) > 120);
   await p.setViewportSize({ width: 1280, height: 800 });
   await p.click('#settings-btn');
   await p.selectOption('#set-theme', 'highlight');
