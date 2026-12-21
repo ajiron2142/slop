@@ -271,7 +271,7 @@ function messageNode(msg, streaming, openStats, act) {
 
   // ---- reply actions ----
   // Under a finished reply, on the right so they don't read as part of it: Stats (when detailed
-  // stats are on), then Copy (when there's something to copy). The Stats card opens above them.
+  // stats are on), then Fork, then Copy (when there's something to copy). The Stats card opens above them.
   if (msg.role === 'assistant' && !streaming && (msg.content || msg.stats)) {
     const actions = el('div', 'reply-actions');
     let stats = [];
@@ -279,9 +279,9 @@ function messageNode(msg, streaming, openStats, act) {
       stats = statsNodes(msg.stats, openStats.has(String(msg.ts)));
     }
     if (stats.length) actions.append(stats[0]);
-    if (msg.content) actions.append(copyButton(msg.content));
     const fork = forkHook(msg); // fork
     if (fork) actions.append(fork); // fork
+    if (msg.content) actions.append(copyButton(msg.content));
     node.append(...stats.slice(1), actions);
   }
   if (msg.role === 'error') {

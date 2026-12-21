@@ -7,8 +7,8 @@ import { el } from '../dom.js';
 // To remove it: delete app/fork/ and tests/suites/fork.mjs, and every line tagged "fork" (main.js,
 // components/messages.js, tests/run.mjs).
 
-// The usual git fork: one line splitting into two.
-const FORK_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v1a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7M12 11v6"/></svg>';
+// A kitchen fork with one tine bent off to the side: the chat going its own way.
+const FORK_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v5a4 4 0 0 0 8 0V7q0-2.5 2.5-2.5H19"/><path d="M9 3v18"/></svg>';
 
 // `onFork()` makes and opens the copy; main.js does it, since it owns the chats.
 export function forkButton(onFork) {

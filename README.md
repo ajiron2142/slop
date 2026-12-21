@@ -182,7 +182,7 @@ tests/                browser tests; not part of the deployed app (see tests/REA
 
 **Edit.** Under each of your messages (when you point at it; always on a touch screen) **Edit** opens your words in a box. **Save** (or Enter) puts the new wording in its place, removes everything after it, and the model answers again; saving it unchanged asks again for a fresh answer. Attachments stay as they were. Esc or Cancel leaves it as it was. Hidden while a reply is being written.
 
-**Fork.** Under each reply, beside Copy, **Fork** copies the chat up to and including that reply into a new chat named like it plus "(fork)", and opens it. The fork is a plain chat: it keeps the folder and connector switches, nothing links it back to the original, and the model picker stays as it is.
+**Fork.** Under each reply, just left of Copy, **Fork** copies the chat up to and including that reply into a new chat named like it plus "(fork)", and opens it. The fork is a plain chat: it keeps the folder and connector switches, nothing links it back to the original, and the model picker stays as it is.
 
 **Unsent drafts.** What you've typed but not sent is kept per chat, and for the next new one, through switching chats and reloads, until the tab closes. Only the text, not attachments.
 

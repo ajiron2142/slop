@@ -12,7 +12,7 @@ export default async function ({ browser, site, mock, check }) {
 
   await send(p, 'echo first question');
   await send(p, 'echo second question');
-  check('each reply has a Fork button beside Copy', (await p.$$('.msg.assistant .reply-actions .copy-reply + .fork-btn')).length === 2);
+  check('each reply has a Fork button, just left of Copy', (await p.$$('.msg.assistant .reply-actions .fork-btn + .copy-reply')).length === 2);
 
   const original = await title();
   const model = await p.textContent('#model-picker .model');
