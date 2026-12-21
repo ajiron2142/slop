@@ -321,4 +321,5 @@ html[data-theme="highlight"] .settings .btn:not(.primary, .danger):hover {
 }
 html[data-theme="highlight"] .settings .btn.danger { color: var(--panel); background: var(--ink); }
 html[data-theme="highlight"] .connector { border-top: 2px solid var(--ink); }
-html[data-theme="highlight"] .connector h3 { font-weight: 700; }
+html[data-theme="highlight"] #connectors { border-bottom: 2px solid var(--ink); }
+html[data-theme="highlight"] .connector > summary { font-weight: 700; }

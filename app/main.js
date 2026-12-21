@@ -4,7 +4,7 @@ import { $ } from './dom.js';
 import * as store from './store.js';
 import { listModels, getModelInfo } from './api.js';
 import { reply, titleFor } from './chat.js';
-import { renderMessages, renderChatList, renderTray, renderMenu, usageText } from './view.js';
+import { renderMessages, renderChatList, renderTray, renderMenu, renderFolds, usageText } from './view.js';
 import { MAX_CHARS } from './read.js';
 import { isBigPaste, makePaste, createPasteTools } from './paste.js';
 import { createFolder } from './tools/folder.js';
@@ -70,17 +70,20 @@ const ctx = {
 const connectors = [createFolder(ctx), createPasteTools(), createGitlab(ctx), createM365(ctx), createMcp(ctx)];
 for (const c of connectors) store.addDefaults(c.defaults ?? {});
 
-// Every connector's part of the page (its chips, + menu items or Settings box), in list order. A part
-// that throws shows the notice and gives nothing, so one connector can't stop the page drawing.
+// One connector's part of the page (its chips, + menu items or Settings box). A part that throws shows
+// the notice and gives nothing, so one connector can't stop the page drawing.
+function partOf(c, part, ...args) {
+  try {
+    return c[part]?.(...args) ?? [];
+  } catch (e) {
+    notify(`A connector failed: ${e.message}`);
+    return [];
+  }
+}
+
+// Every connector's part, in list order.
 function connectorParts(part, ...args) {
-  return connectors.flatMap((c) => {
-    try {
-      return c[part]?.(...args) ?? [];
-    } catch (e) {
-      notify(`A connector failed: ${e.message}`);
-      return [];
-    }
-  });
+  return connectors.flatMap((c) => partOf(c, part, ...args));
 }
 
 // ---- drawing ----
@@ -460,7 +463,8 @@ function drawSettings() {
     $(id).value = value;
     if (store.defaultOf(key)) $(id).placeholder = store.defaultOf(key);
   }
-  $('connectors').replaceChildren(...connectorParts('settings'));
+  const folds = connectors.filter((c) => c.settings).map((c) => ({ name: c.name, nodes: [partOf(c, 'settings')].flat() }));
+  renderFolds($('connectors'), folds);
 }
 
 function openSettings(message = '') {

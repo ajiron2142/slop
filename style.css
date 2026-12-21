@@ -333,8 +333,10 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .settings h2 { margin-top: 0; font-family: var(--font-title); font-weight: 500; }
 .settings label { display: block; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
 .settings label > input, .settings label > textarea, .settings label > select { margin-top: 4px; color: var(--ink); }
-.connector { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
-.connector h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+.connector { padding-block: 12px; border-top: 1px solid var(--line); }
+.connector > summary { font-size: 15px; font-weight: 600; cursor: pointer; }
+.connector[open] > summary { margin-bottom: 10px; }
+#connectors { margin-top: 20px; border-bottom: 1px solid var(--line); }
 .connector .note { margin-left: 8px; }
 .server { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .server > div { flex: 1; min-width: 0; }

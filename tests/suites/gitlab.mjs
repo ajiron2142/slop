@@ -13,6 +13,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.keyboard.press('Escape');
 
   await p.click('#settings-btn');
+  await p.click('#connectors summary:text-is("GitLab")');
   await p.fill('#set-gitlabUrl', gitlab.url);
   await p.fill('#set-gitlabClientId', 'my-app');
   await p.click('#connectors button:text-is("Connect GitLab")');

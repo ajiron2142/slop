@@ -295,9 +295,9 @@ export function createMcp(ctx) {
   }
 
   function settings() {
-    const box = el('section', 'connector');
+    const box = el('div');
     drawServers();
-    box.append(el('h3', '', 'MCP servers'), serverList);
+    box.append(serverList);
     const url = el('input');
     Object.assign(url, { id: 'mcp-url', type: 'url', placeholder: 'https://example.com/mcp', spellcheck: false });
     const token = el('input');
@@ -335,6 +335,7 @@ export function createMcp(ctx) {
   }
 
   return {
+    name: 'MCP servers',
     defaults: {
       mcpServers: [],
       mcpNext: 1,

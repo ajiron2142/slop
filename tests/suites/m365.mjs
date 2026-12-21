@@ -21,6 +21,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.keyboard.press('Escape');
 
   await p.click('#settings-btn');
+  await p.click('#connectors summary:text-is("Microsoft 365")');
   await p.fill('#set-m365Tenant', TENANT);
   await p.fill('#set-m365ClientId', CLIENT);
   await p.click('#connectors button:text-is("Connect Microsoft 365")');

@@ -200,6 +200,17 @@ export function renderMenu(menu, items, close) {
   }));
 }
 
+// ---- Settings ----
+
+// Each connector's part of Settings under its name, folded until you open it. folds: [{ name, nodes }]
+export function renderFolds(box, folds) {
+  box.replaceChildren(...folds.map((fold) => {
+    const node = el('details', 'connector');
+    node.append(el('summary', '', fold.name), ...fold.nodes);
+    return node;
+  }));
+}
+
 // ---- the usage line ----
 
 const tokens = (n) => {

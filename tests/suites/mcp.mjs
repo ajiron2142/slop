@@ -89,6 +89,7 @@ export default async function ({ browser, site, mock, check }) {
   };
 
   await p.click('#settings-btn');
+  await p.click('#connectors summary:text-is("MCP servers")');
   await connect(`${mcp.url}/nocors/mcp`);
   check('a server that blocks browser requests says so', /reach|CORS/i.test(await note()));
   await connect(`${mcp.url}/mcp`, 'wrong');
