@@ -1,1 +1,0 @@
-.theme-highlight .code .copy:is(:hover, [aria-expanded="true"])

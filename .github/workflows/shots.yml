@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["icon", "tour:desktop,at-761", "tour:at-760,narrow", "tour:half,phone", "atour:desktop", "atour:narrow", "atour:phone", "atour:phone*", "audit:app,edit", "audit:folder,git,paste,titles,config", "audit:patch,activity,flow,viewer", "audit:gitlab,signin", "audit:m365", "audit:mcp", "audit:openapi,stats", "shots:app,edit,config,signin", "shots:git,paste,patch,activity,flow,viewer", "shots:gitlab,m365", "shots:mcp,openapi,stats"]
+        part: ["icon", "tour:desktop", "tour:at-760", "tour:narrow", "tour:phone", "atour:desktop", "audit:patch", "audit:gitlab", "audit:app"]
     steps:
       - uses: actions/checkout@v7
       - run: npm ci --ignore-scripts

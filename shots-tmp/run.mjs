@@ -144,7 +144,7 @@ async function tour(name, audit, reduced) {
   if (!phone) {
     for (const [l, s] of [['copy', '.reply-btn'], ['gear', '#settings-btn'], ['panel', '#collapse-btn'], ['new', '#new-chat'], ['row', '#chat-list li:nth-child(3)'], ['meter', '#meter-btn'], ['send', '#send-btn'], ['model', '#model-picker .model']]) await step(`40-hover-${l}`, async () => { if (/collapse|new-chat|chat-list|settings/.test(s)) await side(true); else await side(false); await p.locator(s).last().hover({ timeout: 1500 }); });
     await p.mouse.move(700, 500);
-    for (const [l, s] of [['panel', '#collapse-btn'], ['menu', '#menu-btn'], ['new', '#new-chat'], ['chat', '#chat-list li .chat-open'], ['gear', '#settings-btn'], ['model', '#model-picker .model'], ['meter', '#meter-btn'], ['send', '#send-btn'], ['copy', '.reply-btn']]) await step(`41-focus-${l}`, async () => { if (/collapse|new-chat|chat-list|settings/.test(s)) await side(true); else await side(false); await p.keyboard.press('Tab'); await p.locator(s).last().focus({ timeout: 1500 }); });
+    for (const [l, s] of [['panel', '#collapse-btn'], ['menu', '#menu-btn'], ['new', '#new-chat'], ['chat', '#chat-list li .chat-open'], ['gear', '#settings-btn'], ['model', '#model-picker .model'], ['meter', '#meter-btn'], ['send', '#send-btn'], ['copy', '.reply-btn'], ['patch', '.patch-row']]) await step(`41-focus-${l}`, async () => { if (/collapse|new-chat|chat-list|settings/.test(s)) await side(true); else await side(false); await p.keyboard.press('Tab'); await p.locator(s).last().focus({ timeout: 1500 }); });
   }
   await context.close();
 }
