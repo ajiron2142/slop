@@ -5,6 +5,8 @@ import { startSite, startMock } from '../tests/servers.mjs';
 import { openApp, send, idle } from '../tests/helpers.mjs';
 
 const OUT = 'shots-tmp/out';
+// PART picks one slice, so slices run side by side: "tour:<sizes>", "atour:<sizes>", "audit:<suites>", "shots:<suites>".
+const [PART, LIST = ''] = (process.env.PART ?? '').split(':'); const NAMES = LIST.split(',');
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(`${OUT}/tour`, { recursive: true }); mkdirSync(`${OUT}/auto`, { recursive: true });
 // ---- the audited copy of the app ----
 const SITE = '/tmp/hl-site'; rmSync(SITE, { recursive: true, force: true }); mkdirSync(SITE);
@@ -28,8 +30,6 @@ const log = [];
 async function look(page, label) {
   try { for (const i of await page.evaluate(`(${lookJs.trim().replace(/;$/, '')})()`)) { const k = i; if (!issues.has(k)) issues.set(k, label); } } catch (e) { log.push(`look ${label}: ${e.message.split('\n')[0]}`); }
 }
-const SUITES = ['app', 'edit', 'folder', 'git', 'paste', 'patch', 'activity', 'flow', 'viewer', 'config', 'signin', 'titles', 'gitlab', 'm365', 'mcp', 'openapi', 'stats'];
-const only = process.env.ONLY?.split(',');
 
 async function setupAudit(ctx) {
   await ctx.exposeBinding('__audit', (_, d) => {
@@ -165,15 +165,12 @@ async function switching() {
   writeFileSync(`${OUT}/switching.txt`, out.join('\n') + '\n'); await context.close();
 }
 const t0 = Date.now(); const time = (l) => console.log(l, Math.round((Date.now() - t0) / 1000) + 's');
-await icon(); await switching(); time('icon');
-for (const n of Object.keys(SIZES)) await tour(n, false);
-time('tour');
-for (const n of ['desktop', 'narrow', 'phone']) await tour(n, true);
-await tour('desktop', true, true); await tour('phone', true, true);
-time('tour audited');
+if (PART === 'icon') { await icon(); await switching(); }
+if (PART === 'tour') for (const n of NAMES) await tour(n, false);
+if (PART === 'atour') for (const n of NAMES) await tour(n.replace('*', ''), true, n.endsWith('*'));
+time('tours');
 // ---- the suites, audited, then pictured at three sizes ----
-for (const mode of (process.env.PASSES ?? 'audit,shots').split(',')) for (const s of SUITES) {
-  if (only && !only.includes(s)) continue;
+for (const mode of ['audit', 'shots'].filter((m) => m === PART)) for (const s of NAMES) {
   where = s; const suite = (await import(`../tests/suites/${s}.mjs`)).default; let n = 0; const seen = new Set();
   const src = wrap(async (ctx) => {
     if (mode === 'audit') { await setupAudit(ctx); return ctx; }
@@ -201,15 +198,7 @@ for (const mode of (process.env.PASSES ?? 'audit,shots').split(',')) for (const 
   for (const c of browser.contexts()) await c.close().catch(() => {});
   time(`${mode} ${s}: ${total - failed}/${total}, ${n} pictures`);
 }
-// ---- what it found ----
-function parse(t) { const m = /\/\*[\s\S]*?\*\//g; return t.replace(m, ''); }
-const { parseRules, expandAll } = await import('./rules.mjs');
-const rules = parseRules(parse(css)); const nice = (x) => x.replace(/:is\((:[\w-]+),\.z\w\)/g, '$1');
-const deadSel = [], deadDecl = [];
-rules.forEach((r, i) => { for (const x of expandAll(r.sel)) if (!match.has(x)) deadSel.push(`${r.at ? r.at + ' ' : ''}${nice(x)}`); const d = r.decls.filter((y, j) => !y.startsWith('--') && !live.has(i + ':' + j)); if (d.length) deadDecl.push(`${r.at ? r.at + ' ' : ''}${nice(r.sel)} { ${d.join('; ')} }${d.length === r.decls.length ? '   <- whole rule' : ''}`); });
-writeFileSync(`${OUT}/dead-selectors.txt`, deadSel.join('\n') + '\n'); writeFileSync(`${OUT}/dead-declarations.txt`, deadDecl.join('\n') + '\n');
-writeFileSync(`${OUT}/diffs.txt`, `${count} kinds of element compared, ${diffs.size} differ\n` + [...diffs].map(([k, v]) => `${k} (${v.where} ${v.w}) ${v.n}\n    ${v.d.join('\n    ')}`).join('\n') + '\n');
-writeFileSync(`${OUT}/issues.txt`, [...issues].map(([k, v]) => `${k}   [${v}]`).sort().join('\n') + '\n');
-writeFileSync(`${OUT}/log.txt`, [...log, ...bad].join('\n') + '\n');
-console.log(`${count} compared, ${diffs.size} differ, ${deadSel.length} dead selectors, ${deadDecl.length} rules with dead declarations, ${issues.size} issues`);
+// ---- kept for merge.mjs ----
+writeFileSync(`${OUT}/part.json`, JSON.stringify({ part: process.env.PART, css, live: [...live], match: [...match], diffs: [...diffs], issues: [...issues], log: [...log, ...bad], count }));
+console.log(`${count} compared, ${diffs.size} differ, ${issues.size} issues`); console.log([...log, ...bad].join('\n'));
 process.exit(0);

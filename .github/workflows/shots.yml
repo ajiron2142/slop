@@ -6,17 +6,37 @@ on:
 permissions:
   contents: write
 jobs:
-  shots:
+  look:
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.56.1-noble
-    timeout-minutes: 25
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["icon", "tour:desktop,at-761,at-760", "tour:half,narrow,phone", "atour:desktop", "atour:narrow,phone", "atour:desktop*,phone*", "audit:app,edit", "audit:folder,git,paste,titles,config", "audit:patch,activity,flow,viewer", "audit:gitlab,signin", "audit:m365", "audit:mcp", "audit:openapi,stats", "shots:app,edit,config,signin", "shots:git,paste,patch,activity,flow,viewer", "shots:gitlab,m365", "shots:mcp,openapi,stats"]
     steps:
       - uses: actions/checkout@v7
       - run: npm ci --ignore-scripts
       - run: node shots-tmp/run.mjs
+        env:
+          PART: ${{ matrix.part }}
       - if: always()
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        uses: actions/upload-artifact@v5
+        with:
+          name: part-${{ strategy.job-index }}
+          path: shots-tmp/out
+          retention-days: 1
+  merge:
+    needs: look
+    if: always() && needs.look.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v5
+        with:
+          path: /tmp/parts
+      - run: node shots-tmp/merge.mjs
+      - run: |
           git config user.name shots && git config user.email shots@localhost
           git add -f shots-tmp/out && git commit -qm "Temporary: pictures" && git push -q
