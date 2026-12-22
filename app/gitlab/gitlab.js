@@ -564,11 +564,18 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
       // ---- gitlab_search ----
       if (name === 'gitlab_search') {
         if (!args.query) throw new Error('no query given');
+        // GitLab takes words like path:src or -extension:md as filters, not text, so no line has to have them.
+        const needle = String(args.query)
+          .split(/\s+/)
+          .filter((word) => !/^-?(path|filename|extension):./.test(word))
+          .join(' ')
+          .trim()
+          .toLowerCase();
+        if (!needle) throw new Error('the query has no text to find');
         const hits = await get(
           `${p}/search?scope=blobs&ref=${ref}&search=${encodeURIComponent(args.query)}&per_page=${MAX_PLACES}`,
           { signal },
         );
-        const needle = String(args.query).toLowerCase();
         const out = [];
         let total = 0;
         for (const hit of hits) {
@@ -591,7 +598,7 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
           }
           result = `${total} matching lines${capped}\n${out.join('\n')}`;
         } else if (hits.length) {
-          // GitLab also finds files by their name, and leaves words like path:src out of the text.
+          // GitLab also finds files by their name.
           result = `GitLab found ${hits.length} places for "${args.query}", but no line it gave has that exact text. ` +
             'There may still be some: search for other plain text.';
         } else {

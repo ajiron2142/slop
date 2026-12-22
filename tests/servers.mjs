@@ -442,6 +442,8 @@ export async function startMock() {
             call(14, 'gitlab_search', { query: 'everywhere' }),
             call(15, 'gitlab_search', { query: 'values' }),
             call(16, 'gitlab_search', { query: 'nowhere' }),
+            call(17, 'gitlab_search', { query: 'timeout path:src -extension:md' }),
+            call(18, 'gitlab_search', { query: 'extension:js' }),
           ] } }] });
         } else {
           sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
@@ -716,7 +718,7 @@ export async function startGitlab() {
     }
     if (p === '/projects/7/search') {
       let found = [];
-      if (q.get('search') === 'timeout') {
+      if (q.get('search') === 'timeout' || q.get('search') === 'timeout path:src -extension:md') {
         found = [{ path: 'src/handler.js', startline: 1, data: 'export function handle() {\n  const timeout = 30_000;\n' }];
       }
       const page = (hit) => Array.from({ length: Number(q.get('per_page')) }, (_, i) => hit(i));
