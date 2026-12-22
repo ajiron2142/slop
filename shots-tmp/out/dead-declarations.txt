@@ -1,0 +1,12 @@
+.theme-highlight .icon :is(path, rect, circle):not([stroke-width="2.2"]) { stroke-width: 1.8px }
+.theme-highlight .messages::-webkit-scrollbar-track { background: transparent }   <- whole rule
+.theme-highlight .messages::-webkit-scrollbar-thumb { background: #16141647 }   <- whole rule
+.theme-highlight .messages::-webkit-scrollbar-button { display: none }   <- whole rule
+@supports (-moz-appearance: none) .theme-highlight .messages { scrollbar-width: thin; scrollbar-color: #16141647 transparent }   <- whole rule
+.theme-highlight .git-sync { color: var(--ink) }   <- whole rule
+@media (prefers-reduced-motion: reduce) .theme-highlight .flow-fill { stroke-dashoffset: 13.5 }   <- whole rule
+.theme-highlight .composer textarea { caret-shape: underscore }
+@media (prefers-reduced-motion: reduce) .theme-highlight .composer textarea:placeholder-shown:focus { animation: none }   <- whole rule
+@media (prefers-reduced-motion: reduce) .theme-highlight #settings-btn .icon,
+  .theme-highlight .collapse-btn::after { transition: none }   <- whole rule
+.theme-highlight .settings-fold > summary::-webkit-details-marker { display: none }   <- whole rule

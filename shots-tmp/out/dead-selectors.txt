@@ -1,0 +1,11 @@
+.theme-highlight .code .copy:is(:hover, [aria-expanded="true"])
+.theme-highlight .tray-chip.m365
+.theme-highlight .tray-chip.mcp
+.theme-highlight .tray-chip.m365 .tray-remove
+.theme-highlight .tray-chip.mcp .tray-remove
+.theme-highlight .tray-chip.m365 .tray-remove:hover
+.theme-highlight .tray-chip.mcp .tray-remove:hover
+.theme-highlight .git-sync
+.theme-highlight .picker-option.active:not([aria-selected="true"])
+.theme-highlight [aria-checked="true"]:has(> .mark)
+.theme-highlight [aria-checked="true"] > .mark
