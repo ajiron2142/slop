@@ -442,6 +442,7 @@ export async function startMock() {
             call(14, 'gitlab_search', { query: 'everywhere' }),
             call(15, 'gitlab_search', { query: 'values' }),
             call(16, 'gitlab_search', { query: 'nowhere' }),
+            call(17, 'gitlab_search', { query: '$.Values' }),
           ] } }] });
         } else {
           sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
@@ -718,6 +719,10 @@ export async function startGitlab() {
       let found = [];
       if (q.get('search') === 'timeout') {
         found = [{ path: 'src/handler.js', startline: 1, data: 'export function handle() {\n  const timeout = 30_000;\n' }];
+      }
+      // Only the basic search takes this as text; the others read a pattern, which no line matches.
+      if (q.get('search') === '$.Values' && q.get('search_type') === 'basic') {
+        found = [{ path: 'deploy/route.yaml', startline: 1, data: 'host: {{ $.Values.host }}\n' }];
       }
       const page = (hit) => Array.from({ length: Number(q.get('per_page')) }, (_, i) => hit(i));
       if (q.get('search') === 'everywhere') { // more places than one search asks for
