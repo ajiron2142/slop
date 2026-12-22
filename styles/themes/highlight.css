@@ -47,7 +47,7 @@
 
 /* Cream on black, and drawn inside where the edge would cut it off. */
 .theme-highlight :is(.chat-header button, .settings-close, .patch-row):focus-visible { outline-color: var(--surface); }
-.theme-highlight :is(.settings-close, .patch-row, .chat-open, .settings-btn):focus-visible { outline-offset: -3px; }
+.theme-highlight button:is(.settings-close, .patch-row, .chat-open, .settings-btn):focus-visible { outline-offset: -3px; }
 
 /* Every icon has the same 1.8px line, whatever its size. The OpenAPI icon's dots (2.2) keep their own. */
 .theme-highlight .icon :is(path, rect, circle):not([stroke-width="2.2"]) {
