@@ -364,6 +364,9 @@ export async function startMock() {
             call(10, 'gitlab_api', { path: 'jobs/503/trace' }),
             call(11, 'gitlab_list', { pattern: 'last.yaml' }),
             call(12, 'gitlab_list', {}),
+            call(13, 'gitlab_search', { query: 'everywhere' }),
+            call(14, 'gitlab_search', { query: 'values' }),
+            call(15, 'gitlab_search', { query: 'nowhere' }),
           ] } }] });
         } else {
           sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
@@ -603,6 +606,13 @@ export async function startGitlab() {
       let found = [];
       if (q.get('search') === 'timeout') {
         found = [{ path: 'src/handler.js', startline: 1, data: 'export function handle() {\n  const timeout = 30_000;\n' }];
+      }
+      const page = (hit) => Array.from({ length: Number(q.get('per_page')) }, (_, i) => hit(i));
+      if (q.get('search') === 'everywhere') { // more places than one search asks for
+        found = page((i) => ({ path: `src/${i}.js`, startline: 1, data: 'everywhere();\n' }));
+      }
+      if (q.get('search') === 'values') { // files found by their name come first, and fill the page
+        found = page((i) => ({ path: `${i}/values.yaml`, startline: 1, data: 'replicas: 1\n' }));
       }
       return json(res, found), true;
     }
