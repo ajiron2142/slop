@@ -30,8 +30,9 @@ const ALLOWED = ['openid', 'profile', 'email', 'read_user', 'read_api', 'read_re
 const SCOPE = 'openid read_api';
 // Per listing.
 const MAX_FILES = 500;
-// Lines per search.
+// Lines per search, from at most MAX_PLACES places GitLab finds.
 const MAX_MATCHES = 100;
+const MAX_PLACES = 50;
 const MAX_BYTES = 4 * 1024 * 1024;
 // Seconds GitLab gets to answer one request.
 const WAIT = 30;
@@ -534,24 +535,24 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
         let path = '';
         if (args.path) path = inside(project, args.path);
         const test = globTest(args.pattern);
-        const files = [];
         let inPath = '';
         if (path) inPath = `&path=${encodeURIComponent(path)}`;
-        for (let page = 1; page <= 5 && files.length < MAX_FILES; page++) {
-          const items = await get(
-            `${p}/repository/tree?recursive=true&per_page=100&page=${page}&ref=${ref}${inPath}`,
-            { signal },
-          );
-          files.push(...items
-            .filter((i) => i.type === 'blob')
-            .map((i) => shown(project, i.path))
-            .filter(test));
-          if (items.length < 100) break;
-        }
+        // The whole tree in one answer, so nothing is missed. In pages, GitLab gives every folder first, and a
+        // big project's files only start many pages in. A GitLab too old for `none` answers with an error.
+        const items = await get(
+          `${p}/repository/tree?recursive=true&pagination=none&ref=${ref}${inPath}`,
+          { signal },
+        );
+        const files = items
+          .filter((i) => i.type === 'blob')
+          .map((i) => shown(project, i.path))
+          .filter(test);
         let result;
         if (files.length) {
           result = files.slice(0, MAX_FILES).join('\n');
-          if (files.length >= MAX_FILES) result += '\n…and maybe more. Narrow it with path or pattern.';
+          if (files.length > MAX_FILES) {
+            result += `\n…and ${files.length - MAX_FILES} more. Narrow it with path or pattern.`;
+          }
         } else if (args.pattern) {
           result = `No files match ${args.pattern}.`;
         } else {
@@ -564,7 +565,7 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
       if (name === 'gitlab_search') {
         if (!args.query) throw new Error('no query given');
         const hits = await get(
-          `${p}/search?scope=blobs&ref=${ref}&search=${encodeURIComponent(args.query)}&per_page=50`,
+          `${p}/search?scope=blobs&ref=${ref}&search=${encodeURIComponent(args.query)}&per_page=${MAX_PLACES}`,
           { signal },
         );
         const needle = String(args.query).toLowerCase();
@@ -584,7 +585,15 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
         }
         let result;
         if (out.length) {
-          result = `${total} matching lines\n${out.join('\n')}`;
+          let capped = '';
+          if (total >= MAX_MATCHES || hits.length >= MAX_PLACES) {
+            capped = ' (stopped there, so there may be more; search for something narrower)';
+          }
+          result = `${total} matching lines${capped}\n${out.join('\n')}`;
+        } else if (hits.length) {
+          // GitLab also finds files by their name, and leaves words like path:src out of the text.
+          result = `GitLab found ${hits.length} places for "${args.query}", but no line it gave has that exact text. ` +
+            'There may still be some: search for other plain text.';
         } else {
           result = `No matches for "${args.query}".`;
         }

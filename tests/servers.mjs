@@ -436,6 +436,12 @@ export async function startMock() {
             call(8, 'gitlab_api', { path: '' }),
             call(9, 'gitlab_api', { path: '?statistics=true' }),
             call(10, 'gitlab_api', { path: 'jobs/503/trace' }),
+            call(11, 'gitlab_list', { pattern: 'last.yaml' }),
+            call(12, 'gitlab_list', {}),
+            call(13, 'gitlab_list', { pattern: '*.none' }),
+            call(14, 'gitlab_search', { query: 'everywhere' }),
+            call(15, 'gitlab_search', { query: 'values' }),
+            call(16, 'gitlab_search', { query: 'nowhere' }),
           ] } }] });
         } else {
           sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
@@ -654,7 +660,10 @@ export async function startGitlab() {
   const tree = [
     { type: 'blob', path: 'README.md' }, { type: 'tree', path: 'src' }, { type: 'blob', path: 'src/handler.js' },
     { type: 'tree', path: 'deploy' }, { type: 'blob', path: 'deploy/route.yaml' },
-  ];
+    ...Array.from({ length: 120 }, (_, i) => ({ type: 'tree', path: `many/${i}` })),
+    ...Array.from({ length: 520 }, (_, i) => ({ type: 'blob', path: `many/${i % 120}/${i}.txt` })),
+    { type: 'blob', path: 'zz/last.yaml' },
+  ].sort((a, b) => (b.type === 'tree') - (a.type === 'tree')); // every folder first, like GitLab
   const files = { 'src/handler.js': 'export function handle() {\n  const timeout = 30_000;\n  return timeout;\n}\n', 'README.md': '# Route service\n' };
   const log = Array.from({ length: 250 }, (_, i) => {
     if (i === 249) return '\x1b[31mFAIL handler.test.js: expected 30000, got 120000\x1b[0m';
@@ -693,8 +702,11 @@ export async function startGitlab() {
     if (p === '/projects/7/search' && q.get('search') === 'hang') return (server.searches = 1), true; // never answers
     if (p === '/projects/7/repository/tree') {
       const under = q.get('path');
-      if (q.get('page') > 1) return json(res, []), true;
-      return json(res, tree.filter((t) => !under || t.path.startsWith(`${under}/`))), true;
+      const found = tree.filter((t) => !under || t.path.startsWith(`${under}/`));
+      if (q.get('pagination') === 'none') return json(res, found), true;
+      const size = Math.min(q.get('per_page') ?? 20, 100);
+      const start = ((q.get('page') ?? 1) - 1) * size;
+      return json(res, found.slice(start, start + size)), true;
     }
     const file = p.match(/^\/projects\/7\/repository\/files\/(.+)\/raw$/);
     if (file) {
@@ -706,6 +718,13 @@ export async function startGitlab() {
       let found = [];
       if (q.get('search') === 'timeout') {
         found = [{ path: 'src/handler.js', startline: 1, data: 'export function handle() {\n  const timeout = 30_000;\n' }];
+      }
+      const page = (hit) => Array.from({ length: Number(q.get('per_page')) }, (_, i) => hit(i));
+      if (q.get('search') === 'everywhere') { // more places than one search asks for
+        found = page((i) => ({ path: `src/${i}.js`, startline: 1, data: 'everywhere();\n' }));
+      }
+      if (q.get('search') === 'values') { // files found by their name come first, and fill the page
+        found = page((i) => ({ path: `${i}/values.yaml`, startline: 1, data: 'replicas: 1\n' }));
       }
       return json(res, found), true;
     }
