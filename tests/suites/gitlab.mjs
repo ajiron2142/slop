@@ -97,7 +97,7 @@ export default async function ({ browser, site, mock, check }) {
   const sent = mock.requests.at(-1);
   check('the chat gets the four GitLab tools and a line about the project', ['gitlab_list', 'gitlab_search', 'gitlab_read', 'gitlab_api'].every((t) => sent.toolNames.includes(t)) && sent.system.includes('"platform/route-service" (branch main)'));
   const reply = await p.textContent('.msg.assistant:last-of-type .body');
-  const [pipeline, job, file, found, listed, refused, outside, encoded, project, stats, longJob, last, whole, noFiles] = reply.split(/\s*\|\|\s*/); // shown as rendered text, so line breaks are folded
+  const [pipeline, job, file, found, listed, refused, outside, encoded, project, stats, longJob, last, whole, noFiles, capped, byName, nowhere] = reply.split(/\s*\|\|\s*/); // shown as rendered text, so line breaks are folded
   check('gitlab_api reads the project\'s API, JSON indented, with GitLab\'s links', pipeline.includes('"status": "failed"') && pipeline.includes('"web_url": "https://gitlab.example/platform/route-service/-/pipelines/99"'));
   check('any part of a long answer can be read, without colour codes', job.startsWith('240\tstep 240') && job.includes('250\tFAIL handler.test.js: expected 30000, got 120000') && job.endsWith('(lines 240–250 of 250)') && !job.includes('\x1b'));
   check('a long job log comes back as its start and its end', longJob.startsWith('1\tlong step 1') && longJob.includes('100\tlong step 100') && !longJob.includes('long step 101\n') && longJob.includes('(lines 101–2600 left out; read them with start_line 101)')
@@ -110,6 +110,8 @@ export default async function ({ browser, site, mock, check }) {
   check('a file past the first 500 entries is found by its name', last.trim() === 'platform/route-service/zz/last.yaml');
   check('a long listing gives its first 500 files and says how many more there are', whole.includes('platform/route-service/README.md') && whole.trim().endsWith('…and 24 more. Narrow it with path or pattern.'));
   check('a listing says no files match only when none do', noFiles.trim() === 'No files match *.none.');
+  check('a search that finds more than it shows says so, and one that shows everything doesn\'t', capped.startsWith('50 matching lines (stopped there, so there may be more') && !found.includes('there may be more'));
+  check('a search never says "No matches" when GitLab found places it doesn\'t show', byName.startsWith('GitLab found 50 places for "values"') && nowhere.trim() === 'No matches for "nowhere".');
   check('a path without the project path is refused with the rule', refused.startsWith('Error: paths start with the project path, like "platform/route-service/src/handler.js"'));
   check('the reply shows what was read', (await stepsLine(p)).startsWith('Read GitLab pipelines?ref=main&per_page=1 · Read GitLab jobs/502/trace:240–250 · Read platform/route-service/src/handler.js'));
   check('every request to GitLab was a read', gitlab.methods.slice(methodsBefore).length >= 5 && gitlab.methods.every((m) => m === 'GET'));

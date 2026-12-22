@@ -30,8 +30,9 @@ const ALLOWED = ['openid', 'profile', 'email', 'read_user', 'read_api', 'read_re
 const SCOPE = 'openid read_api';
 // Per listing.
 const MAX_FILES = 500;
-// Lines per search.
+// Lines per search, from at most MAX_PLACES places GitLab finds.
 const MAX_MATCHES = 100;
+const MAX_PLACES = 50;
 const MAX_BYTES = 4 * 1024 * 1024;
 // Seconds GitLab gets to answer one request.
 const WAIT = 30;
@@ -564,7 +565,7 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
       if (name === 'gitlab_search') {
         if (!args.query) throw new Error('no query given');
         const hits = await get(
-          `${p}/search?scope=blobs&ref=${ref}&search=${encodeURIComponent(args.query)}&per_page=50`,
+          `${p}/search?scope=blobs&ref=${ref}&search=${encodeURIComponent(args.query)}&per_page=${MAX_PLACES}`,
           { signal },
         );
         const needle = String(args.query).toLowerCase();
@@ -584,7 +585,15 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
         }
         let result;
         if (out.length) {
-          result = `${total} matching lines\n${out.join('\n')}`;
+          let capped = '';
+          if (total >= MAX_MATCHES || hits.length >= MAX_PLACES) {
+            capped = ' (stopped there, so there may be more; search for something narrower)';
+          }
+          result = `${total} matching lines${capped}\n${out.join('\n')}`;
+        } else if (hits.length) {
+          // GitLab also finds files by their name, and leaves words like path:src out of the text.
+          result = `GitLab found ${hits.length} places for "${args.query}", but no line it gave has that exact text. ` +
+            'There may still be some: search for other plain text.';
         } else {
           result = `No matches for "${args.query}".`;
         }

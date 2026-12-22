@@ -195,7 +195,7 @@ tests/                browser tests; not part of the deployed app (see tests/REA
 | `git_log` | Lists commits, by branch, range, file or text | the folder is a git repository |
 | `git_diff` | Shows uncommitted changes, one commit, or two compared | the folder is a git repository |
 | `gitlab_list` | Lists files in the chat's GitLab project or one of its folders | the chat has a GitLab project connected |
-| `gitlab_search` | Searches the project's files; matching lines with line numbers | the chat has a GitLab project connected |
+| `gitlab_search` | Searches the project's files; matching lines with line numbers, and a note when there may be more | the chat has a GitLab project connected |
 | `gitlab_read` | Reads a file from the project, or a range of its lines | the chat has a GitLab project connected |
 | `gitlab_api` | Any read-only GitLab API request for the project (pipelines, jobs and their logs, merge requests, commits, issues, or with an empty path the project itself), with GitLab's links; long JSON in parts, a long job log as its first 100 and last 400 lines | the chat has a GitLab project connected |
 | `m365_search` | Searches the user's mail and, with the Files switch on, OneDrive/SharePoint files (KQL) and their 20 most recent Teams chats (plain words); per kind an id, when, who, subject, chat or file name, and a snippet | the chat has Microsoft 365 turned on |
