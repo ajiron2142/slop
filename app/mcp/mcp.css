@@ -3,6 +3,7 @@
    word is marked like any choice (.mark, base.css). */
 .mcp-settings { display: grid; gap: 10px; }
 .mcp-settings:empty { display: none; }
+.mcp-servers { display: contents; } /* its rows sit in the grid around it */
 .mcp-head { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .mcp-settings label { margin-bottom: 0; }
 .mcp-token-form { display: grid; }

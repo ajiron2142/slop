@@ -452,7 +452,7 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
         problems.set(server.key, e.message);
       }
     }
-    draw();
+    drawServers();
     onChange();
   }
 
@@ -461,7 +461,7 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
     problems.delete(key);
     // Settings change at once; storing them can take a moment.
     const saved = save(servers().filter((s) => s.key !== key));
-    draw();
+    drawServers();
     onChange();
     await saved;
   }
@@ -503,8 +503,19 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
     return row;
   }
 
-  function draw(message = '') {
+  // What's connected is drawn apart from the boxes under it, so a server that answers late never clears what
+  // you're typing there.
+  const serverRows = el('div', 'mcp-servers');
+  const apiRows = el('div', 'mcp-servers'); // openapi: APIs are listed in their own part
+  function drawServers() {
     drawMenu();
+    const api = (s) => s.kind === 'openapi'; // openapi
+    serverRows.replaceChildren(...servers().filter((s) => !api(s)).map(serverRow)); // openapi: only MCP servers here
+    apiRows.replaceChildren(...servers().filter(api).map(serverRow)); // openapi
+  }
+
+  function draw(message = '') {
+    drawServers();
     if (!box) return;
 
     // ---- the address ----
@@ -586,16 +597,14 @@ export function createMcp({ box, menuSlot, getSettings, saveSettings, onChange }
     }
 
     // ---- the parts, in order ----
-    const api = (s) => s.kind === 'openapi'; // openapi: APIs are listed in their own part
-    const mcpRows = servers().filter((s) => !api(s)).map(serverRow); // openapi: only MCP servers here
-    box.replaceChildren(...mcpRows, urlLabel, tokenForm, row, hint);
+    box.replaceChildren(serverRows, urlLabel, tokenForm, row, hint);
     // openapi: APIs are added from their own form, under the MCP part.
     const addSpec = async (url, signIn) => { // openapi
       await connect(url, '', { kind: 'openapi', signIn }); // openapi
       draw(); // openapi
       onChange(); // openapi
     }; // openapi
-    const specs = specForm(addSpec, servers().filter(api).map(serverRow)); // openapi
+    const specs = specForm(addSpec, [apiRows]); // openapi
     box.append(specs); // openapi
   }
 

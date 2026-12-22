@@ -138,7 +138,7 @@ export default async function ({ browser, site, mock, check }) {
   await p.waitForFunction(() => document.querySelectorAll('#mcp-settings .mcp-server').length === 2);
   await add(`${api.url}/auth/spec.json`, true);
   await p.waitForFunction(() => document.querySelectorAll('#mcp-settings .mcp-server').length === 3);
-  check('APIs are listed under OpenAPI specs, not with the MCP servers', (await p.$$('#mcp-settings .openapi-form .mcp-server')).length === 3 && (await p.$$('#mcp-settings > .mcp-server')).length === 0);
+  check('APIs are listed under OpenAPI specs, not with the MCP servers', (await p.$$('#mcp-settings .openapi-form .mcp-server')).length === 3 && (await p.$$('#mcp-settings > .mcp-servers > .mcp-server')).length === 0);
   check('with the browser\'s sign-in on, the spec loads with it', api.requests.filter((r) => r.path === '/auth/spec.json').at(-1).cookie);
   await p.click('#close-settings');
 

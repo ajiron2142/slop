@@ -23,6 +23,7 @@ const TOOLS = [
 // A fake MCP server over Streamable HTTP. Paths: /mcp needs the token "tok-1"; /nocors/mcp answers
 // without CORS headers, so the browser blocks it; /old/mcp speaks MCP 2024-11-05.
 // `server.log` has every JSON-RPC method received, `server.calls` every tools/call, `forget()` ends all sessions.
+// `server.ready`, a promise, holds back the answer to a new connection until it settles.
 export async function startMcp() {
   const server = { log: [], calls: [], inits: 0, listPages: 0, slow: 0, headers: [], sessions: new Set() };
   server.forget = () => server.sessions.clear();
@@ -42,13 +43,14 @@ export async function startMcp() {
     if (req.method !== 'POST') return res.writeHead(405).end();
     let raw = '';
     req.on('data', (c) => (raw += c));
-    req.on('end', () => {
+    req.on('end', async () => {
       const msg = JSON.parse(raw);
       server.log.push(msg.method);
       server.headers.push({ session: req.headers['mcp-session-id'], version: req.headers['mcp-protocol-version'], accept: req.headers.accept });
       const reply = (result) => json(200, { jsonrpc: '2.0', id: msg.id, result });
       if (msg.method === 'initialize') {
         server.inits++;
+        await server.ready;
         const id = `s-${++n}`;
         server.sessions.add(id);
         let version;
@@ -230,13 +232,32 @@ export default async function ({ browser, site, mock, check }) {
   check('after a reload the chat still has the server on', (await p.textContent('.tray-chip.mcp')).startsWith('Demo Things'));
   check('and the server is asked for its tools again', mcp.inits === before + 1);
 
-  // Disconnect: gone from Settings and the menu, and a new connect gets a new key.
+  // A server that answers late (each lists its tools again when the page loads) leaves alone what you're typing.
+  let answer;
+  mcp.ready = new Promise((resolve) => { answer = resolve; });
+  const pages = mcp.listPages;
+  await p.reload();
+  await p.waitForSelector('#chat-list li[data-id]', { state: 'attached' });
+  await p.click('#chat-list li:first-child .chat-open');
+  await p.waitForSelector('.tray-chip.mcp');
   await p.click('#settings-btn');
   await unfold(p, '#mcp-settings'); // closed again after the reload
+  const typed = async () => `${await p.inputValue('#mcp-url')} ${await p.inputValue('#mcp-token')}`;
+  await p.fill('#mcp-url', 'https://half');
+  await p.fill('#mcp-token', 'tok');
+  answer();
+  await until(() => mcp.listPages === pages + 2);
+  await p.waitForTimeout(300); // kept: proves nothing is cleared, so it gives the late answer time to be shown
+  check('a server that answers late leaves a half-typed address and token alone', (await typed()) === 'https://half tok');
+  await p.fill('#mcp-url', 'https://half');
+  await p.fill('#mcp-token', 'tok');
+
+  // Disconnect: gone from Settings and the menu, and a new connect gets a new key.
   await p.click('#mcp-settings .mcp-server button:text-is("Disconnect")');
   await p.waitForFunction(() => !document.querySelector('#mcp-settings .mcp-server'), null, { timeout: 3000 }).catch(() => {});
   check('Disconnect removes the server from Settings and the + menu', !(await p.$('#mcp-settings .mcp-server')) && !(await p.$(item)));
   check('and the chat that had it on loses its chip', !(await p.$('.tray-chip.mcp')));
+  check('and what\'s half-typed stays', (await typed()) === 'https://half tok');
   await connect(`${mcp.url}/mcp`, 'tok-1');
   await p.waitForSelector('#mcp-settings .mcp-server');
   check('connecting again gives the server a new key, so old chats don\'t pick it up', (await p.getAttribute(item, 'data-server')) === 'mcp2');
