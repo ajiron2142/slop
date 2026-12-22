@@ -401,8 +401,8 @@ document.addEventListener('keydown', (e) => {
 // ---- dialogs ----
 
 // Pressing outside any dialog closes it, as Esc does. A press, not a click, so dragging a selection out
-// of a field doesn't close it.
-document.addEventListener('pointerdown', (e) => {
+// of a field doesn't close it; mousedown, since after a pointerdown a tap would also press what's under it.
+document.addEventListener('mousedown', (e) => {
   if (e.target.tagName !== 'DIALOG') return;
   const box = e.target.getBoundingClientRect();
   const inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;

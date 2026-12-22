@@ -195,6 +195,18 @@ export default async function ({ browser, site, mock, check }) {
   if (errors.length) console.log(errors);
   await context.close();
 
+  // On a tablet, a tap outside Settings only closes it: here the tap is right on ☰, under the dimmed page.
+  const tablet = await browser.newContext({ viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true });
+  const tp = await tablet.newPage();
+  await tp.goto(site);
+  await tp.waitForSelector('#settings[open]');
+  const menu = await tp.locator('#menu-btn').boundingBox();
+  await tp.touchscreen.tap(menu.x + menu.width / 2, menu.y + menu.height / 2);
+  check('on a tablet, a tap outside Settings closes it', await until(async () => !(await tp.$('#settings[open]'))));
+  await tp.waitForTimeout(300); // kept: proves nothing else happens, so it gives a stray click time to land
+  check('and doesn\'t press what\'s under it', await tp.$eval('.sidebar', (b) => b.getBoundingClientRect().width > 0));
+  await tablet.close();
+
   // With the app's real security policy on (the checks above turn it off to reach the fake LiteLLM over
   // http): served over plain http on your own computer, like python3 -m http.server, config.json still
   // loads and a server on this computer can be reached.
