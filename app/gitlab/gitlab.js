@@ -111,7 +111,8 @@ export const isGitlabTool = (name) => name.startsWith('gitlab_');
 
 export const gitlabPrompt = (project) =>
   `The user connected the GitLab project "${project.path}" (branch ${project.ref}) to this chat, read-only. ` +
-  `Every path starts with "${project.path}/". Use gitlab_search to find things before reading files. ` +
+  `Every path starts with "${project.path}/". To find something, use gitlab_search first, then gitlab_read with ` +
+  'start_line/end_line around the matches instead of reading whole files. ' +
   'gitlab_api reads the rest of the project from GitLab\'s API (pipelines, jobs and their logs, merge requests, commits, issues); an empty path is the project itself. ' +
   'When you mention something GitLab gave a web_url for, link to it with that URL.';
 
