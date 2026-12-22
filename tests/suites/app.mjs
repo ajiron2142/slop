@@ -219,6 +219,24 @@ export default async function ({ browser, site, mock, check }) {
   await idle(p);
   check('then Enter sends it as a new message', mock.requests.length === asked + 2 && (await p.textContent('.msg.assistant:last-of-type .body')).startsWith('Got 0 image(s)'));
 
+  // Saving a long chat can take a while, and the end of a reply doesn't wait for it.
+  await p.evaluate(() => new Promise((resolve) => {
+    window.__slowDisk = true;
+    indexedDB.open('keyval-store').onsuccess = (e) => {
+      // A write that stays open, so every save after it waits.
+      const store = e.target.result.transaction('keyval', 'readwrite').objectStore('keyval');
+      const keepOpen = () => { if (window.__slowDisk) store.get('settings').onsuccess = keepOpen; };
+      keepOpen();
+      resolve();
+    };
+  }));
+  await p.fill('#input', 'echo while saving waits');
+  await p.press('#input', 'Enter');
+  check('when a reply ends it shows in full and the button is Send, before the chat is saved', await until(async () => !(await isStop())
+    && (await p.textContent('.msg.assistant:last-of-type .body')).startsWith('Got 0 image(s)')));
+  await p.evaluate(() => { window.__slowDisk = false; });
+  await idle(p);
+
   // A provider that's busy (429, 5xx, 529) before anything streams is asked again, at most twice.
   const tries = (text) => mock.requests.filter((r) => r.text === text).length;
   await p.fill('#input', 'busy1 once');

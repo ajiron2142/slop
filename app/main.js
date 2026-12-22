@@ -619,6 +619,8 @@ async function complete(chat) {
   // still counts.
   if (used.missed) chat.meta.missed = (chat.meta.missed ?? 0) + used.missed;
   state.streaming = null;
+  // Before saving, which can take a while with big attachments.
+  render();
   if (!chat.deleted) {
     chat.meta.updated = Date.now();
     // Not the reply that just started.
@@ -626,7 +628,6 @@ async function complete(chat) {
     await reloadChatList();
     if (finish && msg.content && !chat.meta.titled) nameChat(chat); // titles
   }
-  render();
 }
 
 // ---- sending ----
