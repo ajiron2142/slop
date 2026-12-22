@@ -26,7 +26,9 @@ const TOOLS = [
     pattern: str('Only names matching this glob, e.g. "*.yaml".'),
   }),
   tool('gitlab_search', "Search the connected GitLab project's files for text. Returns matching lines with line " +
-    'numbers, grouped by file.', { query: str('Text to find.') }, ['query']),
+    'numbers, grouped by file.', {
+    query: str('Plain text to find, as it is in the file; no patterns, and no filters like path:.'),
+  }, ['query']),
   tool('gitlab_read', `Read a file from the connected GitLab project. Long files come back ${MAX_LINES} lines at a ` +
     'time; ask for the next part with start_line.', {
     path: str('File path, starting with the project path.'),
@@ -191,8 +193,9 @@ export function createGitlab(ctx) {
 
   async function search(project, args, signal) {
     if (!args.query) throw new Error('no query given');
-    const hits = await getJson(`/projects/${project.id}/search?scope=blobs&ref=${encodeURIComponent(project.ref)}` +
-      `&search=${encodeURIComponent(args.query)}&per_page=${MAX_PLACES}`, signal);
+    // Basic search takes the query as plain text. A paid GitLab's own choice can read it as a pattern.
+    const hits = await getJson(`/projects/${project.id}/search?scope=blobs&search_type=basic&per_page=${MAX_PLACES}` +
+      `&ref=${encodeURIComponent(project.ref)}&search=${encodeURIComponent(args.query)}`, signal);
     const needle = String(args.query).toLowerCase();
     const out = [];
     let total = 0;

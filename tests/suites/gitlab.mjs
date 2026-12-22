@@ -39,7 +39,7 @@ export default async function ({ browser, site, mock, check }) {
   await send(p, 'gitlab: what failed?');
   const reply = await p.textContent('.msg.assistant:last-of-type .text');
   const results = JSON.parse(mock.requests.at(-1).sent).filter((m) => m.role === 'tool').map((m) => m.content);
-  const [last, whole, capped, byName, nowhere] = results.slice(11);
+  const [last, whole, capped, byName, nowhere, symbols] = results.slice(11);
   check('the model is told the project and branch', mock.requests.at(-1).system.includes('"platform/route-service" (branch main)'));
   const system = mock.requests.at(-1).system;
   check('the model is asked for patches once, from the repo root',
@@ -56,6 +56,8 @@ export default async function ({ browser, site, mock, check }) {
     capped.startsWith('50 matching lines (stopped there, so there may be more') && results[3].startsWith('1 matching lines\n'));
   check('a search says "No matches" only when GitLab found nothing',
     byName.startsWith('GitLab found 50 places for "values"') && nowhere === 'No matches for "nowhere".');
+  check('a search takes symbols as plain text, whatever kind of search GitLab prefers',
+    symbols.includes('1: host: {{ $.Values.host }}'));
   check('a path without the project is refused, saying how', reply.includes('paths start with the project path'));
   check('paths that climb out are refused, encoded or not', (reply.match(/give the path after \/projects\/:id\//g) ?? []).length === 2);
   check('a long log comes as its start and end', reply.includes('FAIL at the end') && !reply.includes('long step 1500'));
