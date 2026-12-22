@@ -38,6 +38,8 @@ export default async function ({ browser, site, mock, check }) {
 
   await send(p, 'gitlab: what failed?');
   const reply = await p.textContent('.msg.assistant:last-of-type .text');
+  const results = JSON.parse(mock.requests.at(-1).sent).filter((m) => m.role === 'tool').map((m) => m.content);
+  const [last, whole] = results.slice(11);
   check('the model is told the project and branch', mock.requests.at(-1).system.includes('"platform/route-service" (branch main)'));
   const system = mock.requests.at(-1).system;
   check('the model is asked for patches once, from the repo root',
@@ -46,7 +48,10 @@ export default async function ({ browser, site, mock, check }) {
   check('a ranged job log read has no colour codes', reply.includes('FAIL handler.test.js') && !reply.includes('\x1b'));
   check('files read by project path', reply.includes('const timeout = 30_000'));
   check('search finds lines', reply.includes('2: const timeout = 30_000;'));
-  check('list shows files under the project path', reply.includes('platform/route-service/src/handler.js'));
+  check('list shows files under the project path', results[4] === 'platform/route-service/src/handler.js');
+  check('a file past the first 500 entries is found by its name', last === 'platform/route-service/zz/last.yaml');
+  check('a long listing gives 500 files and says how many more there are',
+    whole.split('\n').length === 501 && whole.includes('\n…and 24 more. '));
   check('a path without the project is refused, saying how', reply.includes('paths start with the project path'));
   check('paths that climb out are refused, encoded or not', (reply.match(/give the path after \/projects\/:id\//g) ?? []).length === 2);
   check('a long log comes as its start and end', reply.includes('FAIL at the end') && !reply.includes('long step 1500'));
