@@ -18,7 +18,7 @@
   --bg: #dccba8;
   --surface: #f6efe0;
   --ink: #161412;
-  --muted: #6b5e4c;
+  --muted: #4f463b;
   --line: #161412;
   --accent: #ffcc00;
   --on-accent: #161412;
@@ -170,7 +170,7 @@
 .theme-highlight .default-reset { font-weight: 700; color: var(--ink); } /* reset to default: black, bold (rebel's pick) */
 
 /* ---- the Stats card ---- */
-.theme-highlight { --time-wait: #b8a37c; --time-write: var(--ink); --add: #1d6b3a; --del: #b5121f; }
+.theme-highlight { --time-wait: #b8a37c; --time-write: var(--ink); --add: #196033; --del: #a8101c; }
 .theme-highlight .stats-card { background: var(--surface); border: 2px solid var(--ink); }
 .theme-highlight :is(.stats-ctx, .stats-tokens span, .stats-legend span::before) { border-radius: 0; }
 .theme-highlight .stats-ctx span { background: var(--accent); }

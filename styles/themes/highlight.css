@@ -18,8 +18,8 @@
   --on-accent: var(--ink);
   --user-bg: var(--accent);
   --code-bg: var(--ink);
-  --add: #1d6b3a;
-  --del: #b5121f;
+  --add: #196033;
+  --del: #a8101c;
   --time-wait: #b8a37c;
   --time-write: var(--ink);
   --font-body: "Archivo", system-ui, sans-serif;
@@ -33,21 +33,17 @@
   --tint: #16141214; /* a hovered button */
   --drop: 2px 2px 0 #16141266; /* boxes and things you press */
   --on-black: #f6efe099; /* quiet text on a black block */
-
-  /* A yellow cursor vanishes on cream, so it stays black. */
-  caret-color: var(--ink);
 }
 
 /* Selected text: the yellow marker, everywhere, coloured code words included. */
 .theme-highlight::selection,
 .theme-highlight ::selection { color: var(--ink); background: var(--accent); }
 
-/* A frame shows where the keyboard is on buttons and switches. Text boxes have none: the cursor shows it. */
+/* A frame shows where the keyboard is, on buttons and switches. Text boxes have none: the cursor shows it. */
 .theme-highlight :is(button, summary, input[type="checkbox"]):focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
-.theme-highlight :is(input:not([type="checkbox"]), textarea):focus { outline: none; }
 
 /* Every icon has the same 1.8px line, whatever its size. The OpenAPI icon's dots (2.2) keep their own. */
 .theme-highlight .icon :is(path, rect, circle):not([stroke-width="2.2"]) {
@@ -62,7 +58,6 @@
 .theme-highlight .btn { border: 2px solid var(--ink); box-shadow: var(--drop); }
 .theme-highlight .btn:not(.primary):hover { background: var(--tint); }
 .theme-highlight .btn.primary { font-weight: 700; }
-.theme-highlight .btn.danger { color: var(--del); }
 
 /* ---- header: a black band. It grows when the exact figures wrap on a phone. ---- */
 .theme-highlight .chat-header {
@@ -94,7 +89,6 @@
   width: 1em;
   font-size: 9px;
   line-height: 1;
-  text-align: center;
   transform: translateY(-50%);
 }
 .theme-highlight .chat-header .model[aria-expanded="true"]::after { content: "▾"; }
@@ -108,9 +102,9 @@
 }
 
 /* ---- messages ---- */
-/* Scroll bar: thin, faint, no arrows. Chrome follows the -webkit- rules only while the standard properties are
-   auto (base.css sets them); Firefox gets the standard thin one. */
-.theme-highlight .messages { scrollbar-color: auto; scrollbar-width: auto; }
+/* Scroll bar: thin, faint, no arrows. Chrome follows the -webkit- rules only while scrollbar-color is
+   auto (base.css sets it); Firefox gets the standard thin one. */
+.theme-highlight .messages { scrollbar-color: auto; }
 .theme-highlight .messages::-webkit-scrollbar { width: 8px; height: 8px; }
 .theme-highlight .messages::-webkit-scrollbar-track { background: transparent; }
 .theme-highlight .messages::-webkit-scrollbar-thumb { background: #16141647; }
@@ -158,7 +152,8 @@
 .theme-highlight .body pre { font-size: 13px; line-height: 1.55; color: var(--surface); }
 
 /* Copy, Stats and Edit: brown words, black when pointed at or open. */
-.theme-highlight :is(.reply-btn, .code .copy) { font-size: 12px; font-weight: 400; line-height: 16px; color: var(--muted); }
+.theme-highlight .reply-btn,
+.theme-highlight .code .copy { font-size: 12px; font-weight: 400; line-height: 16px; color: var(--muted); }
 .theme-highlight :is(.reply-btn, .code .copy):is(:hover, [aria-expanded="true"]) { color: var(--ink); }
 .theme-highlight .code .copy .icon { width: 13px; height: 13px; }
 /* The pencil fills its box edge to edge, so it's drawn smaller to match Copy's squares. */
@@ -197,7 +192,7 @@
 .theme-highlight .notice { display: flex; gap: 10px; background: none; border-bottom: 0; }
 .theme-highlight .notice::before { content: ""; flex: none; width: 2px; background: var(--ink); }
 .theme-highlight .msg.error .who { color: var(--del); }
-.theme-highlight .msg.error .body { padding: 2px 0 2px 12px; color: var(--ink); background: none; border-left-color: var(--del); }
+.theme-highlight .msg.error .body { padding: 2px 0 2px 12px; color: var(--ink); background: none; border-left: 2px solid var(--del); }
 
 /* ---- a reply's steps and tree ---- */
 .theme-highlight .act-row:is(:hover, [aria-expanded="true"]) { background: var(--snippet); }
@@ -229,8 +224,8 @@
 .theme-highlight .patch :is(.patch-row, .patch-diff) { color: var(--surface); }
 .theme-highlight .patch-row:is(:hover, [aria-expanded="true"]) { background: #f6efe01a; }
 .theme-highlight :is(.patch-tw, .patch-tag.renamed, .patch-foot, .patch-diff .hunk) { color: var(--on-black); }
-.theme-highlight :is(.patch-tag.new, .patch-diff .add) { color: var(--code-addition); }
-.theme-highlight :is(.patch-tag.deleted, .patch-diff .del) { color: var(--code-keyword); }
+.theme-highlight :is(.patch-tag.new, .patch-row .patch-add, .patch-diff .add) { color: var(--code-addition); }
+.theme-highlight :is(.patch-tag.deleted, .patch-row .patch-del, .patch-diff .del) { color: var(--code-keyword); }
 
 /* The image viewer's name label is square, not a pill. */
 .theme-highlight .viewer-name { border-radius: 0; }
@@ -249,7 +244,6 @@
    selected (the browser's own cursor is too faint there). */
 .theme-highlight .composer textarea {
   --prompt: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 14'%3E%3Cpath d='M2 2l6 5-6 5' fill='none' stroke='%23161412' stroke-width='2.6'/%3E%3C/svg%3E");
-  height: 40px;
   min-height: 40px;
   padding: 9px 10px 7px 22px;
   caret-shape: underscore;
@@ -309,7 +303,6 @@
   border: 2px solid var(--ink);
   box-shadow: var(--drop);
 }
-.theme-highlight .search:focus { border-color: var(--ink); }
 .theme-highlight .search::placeholder { color: transparent; }
 
 /* Chats: a black side line when pointed at; the open one is bold. */
@@ -338,8 +331,8 @@
   border: 3px solid var(--ink);
   box-shadow: var(--drop);
 }
-/* Rows: a black side line where the mouse or keyboard is; what's chosen is bold, with no tint. */
-.theme-highlight .picker-option:is(.active, :hover:not([aria-selected="true"])),
+/* Rows: a black side line where the mouse or keyboard is; what's chosen is just bold. */
+.theme-highlight .picker-option:is(.active, :hover):not([aria-selected="true"]),
 .theme-highlight .attach-menu button:hover,
 .theme-highlight .gitlab-project:hover:not(:disabled, .chosen) { background: none; box-shadow: inset 2px 0 0 var(--ink); }
 .theme-highlight :is([aria-selected="true"], [aria-checked="true"], .chosen):has(> .mark) { background: none; }
@@ -376,13 +369,13 @@
   color: var(--panel);
 }
 @media (hover: hover) { .theme-highlight .settings-close:hover { color: #ffffff; background: none; } }
-.theme-highlight .settings-sec { font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.theme-highlight :is(.settings-sec, .mcp-head) { font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; }
 .theme-highlight .default-reset { font-weight: 700; color: var(--ink); }
 
 /* Labels are bold; fields and buttons are 38px tall with a 3px line and no shadow. */
 .theme-highlight.settings :is(label, .field) { font-weight: 700; color: var(--ink); }
-.theme-highlight.settings :is(input, textarea) { font-weight: 400; background: var(--bg); border: 3px solid var(--ink); }
-.theme-highlight.settings :is(input:not([type="checkbox"]), .btn, .model) { box-sizing: border-box; height: 38px; }
+.theme-highlight.settings label :is(input, textarea) { font-weight: 400; background: var(--bg); border: 3px solid var(--ink); }
+.theme-highlight.settings :is(label input, .btn, .model) { box-sizing: border-box; height: 38px; }
 .theme-highlight.settings .btn { font-weight: 700; border-width: 3px; box-shadow: none; }
 .theme-highlight.settings .btn:not(.primary) { background: var(--bg); }
 .theme-highlight.settings .btn:not(.primary, .danger):hover { box-shadow: inset 2px 0 0 var(--ink); }
@@ -417,7 +410,6 @@
 .theme-highlight.settings label.check { column-gap: 10px; font-weight: 400; }
 .theme-highlight.settings label.check input {
   position: relative;
-  box-sizing: border-box;
   width: 20px;
   height: 20px;
   padding: 0;

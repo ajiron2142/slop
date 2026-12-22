@@ -58,7 +58,7 @@ const RICH = `Here is what I found in **route-service**. The pod restarts becaus
 | Setting | Now | Should be | Notes |
 |---|---|---|---|
 | timeoutSeconds | 1 | 5 | the probe gives up too early |
-| failureThreshold | 3 | 3 | fine as it is |
+| \`failureThreshold\` | 3 | 3 | fine as it is |
 
 \`\`\`yaml
 livenessProbe:
@@ -92,6 +92,7 @@ async function tour(name, audit, reduced) {
   let src = browser; if (audit) src = wrap(async (ctx) => { await setupAudit(ctx); return ctx; });
   where = `tour ${name}`;
   const { page: p, context } = await openApp({ browser: src, site: (audit ? auditSite : plainSite).url, mock }, { viewport: { width, height }, phone, connect: false, init: `window.showDirectoryPicker = ${picker};` });
+  p.setDefaultTimeout(5000);
   if (reduced) await p.emulateMedia({ reducedMotion: 'reduce' });
   const step = async (label, fn) => { try { await fn(); await shot(p, label); } catch (e) { log.push(`${name} ${label}: ${e.message.split('\n')[0]}`); } };
   const narrow = width <= 760;
@@ -113,7 +114,7 @@ async function tour(name, audit, reduced) {
   if (!narrow) await p.click('#collapse-btn');
   await step('13-model-menu', async () => { await p.click('#model-picker .model'); });
   await step('14-model-search', async () => { await p.keyboard.type('haiku'); });
-  await step('15-meter', async () => { await p.keyboard.press('Enter'); await p.click('#chat-list li:first-child .chat-open', { timeout: 1500 }).catch(() => {}); await send(p, 'a real question'); await p.click('#meter-btn'); });
+  await step('15-meter', async () => { await p.keyboard.press('Enter'); await p.click('#chat-list li:first-child .chat-open', { timeout: 1500 }).catch(() => {}); await p.waitForTimeout(500); await send(p, 'a real question'); await p.click('#meter-btn'); });
   await step('16-stats', async () => { await p.click('.msg.assistant:last-of-type .stats-btn'); await p.$eval('#messages', (m) => { m.scrollTop = m.scrollHeight; }); });
   await step('17-plus-menu', async () => { await p.click('#attach-btn'); });
   await step('18-chips', async () => { await p.click('#attach-menu [data-action="folder"]'); await p.waitForSelector('.tray-chip.folder'); await p.setInputFiles('#file-input', [{ name: 'notes-on-the-restart.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }, { name: 'screen.png', mimeType: 'image/png', buffer: await p.screenshot({ clip: { x: 0, y: 0, width: 320, height: 200 } }) }]); await p.evaluate(() => { const dt = new DataTransfer(); dt.setData('text/plain', Array.from({ length: 700 }, (_, i) => i === 600 ? 'ERROR line' : 'line ' + i).join('\n')); document.getElementById('input').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }); await p.waitForSelector('.tray-chip.paste'); });
@@ -128,11 +129,22 @@ async function tour(name, audit, reduced) {
   await step('27-busy', async () => { await p.fill('#input', 'busyforever hello'); await p.press('#input', 'Enter'); await p.waitForTimeout(500); });
   await step('28-drop', async () => { await idle(p).catch(() => {}); await p.evaluate(() => { document.getElementById('drop').hidden = false; }); });
   await p.evaluate(() => { document.getElementById('drop').hidden = true; });
+  // States that pass too fast, or need another setup: running calls, a renamed file, a changed default, a refused key.
+  await step('29-states', async () => { await p.evaluate(() => {
+    const SVG = '<svg viewBox="0 0 10 10"><circle class="flow-track" cx="5" cy="5" r="4"/><circle class="flow-fill" cx="5" cy="5" r="4"/></svg>';
+    const box = document.querySelector('.flow-kids .flow-box'); box.className = 'flow-box on'; const mk = box.querySelector('.flow-mk'); mk.className = 'flow-mk run'; mk.innerHTML = SVG;
+    const other = document.querySelectorAll('.flow-kids .flow-box')[1]; if (other) other.className = 'flow-box stopped'; document.querySelector('.flow-wires path')?.setAttribute('class', 'on');
+    document.querySelectorAll('.flow-dim').forEach((x) => x.classList.remove('flow-dim'));
+    const tag = document.querySelector('.patch-tag.deleted'); if (tag) { tag.className = 'patch-tag renamed'; tag.textContent = 'renamed'; }
+    box.scrollIntoView({ block: 'center' });
+  }); });
+  await step('30-settings-states', async () => { await side(true); await p.click('#settings-btn'); await p.evaluate(() => { const s = document.getElementById('settings-status'); s.className = 'settings-status bad'; s.textContent = 'LiteLLM turned the key down: token expired'; const n = document.createElement('span'); n.className = 'default-note'; n.innerHTML = '<button type="button" class="default-reset">Reset to default</button>'; document.querySelector('#set-base-url').after(n); }); });
+  await p.click('#close-settings').catch(() => {}); await side(false);
   // Hover and keyboard focus.
   if (!phone) {
-    for (const [l, s] of [['copy', '.reply-btn'], ['gear', '#settings-btn'], ['panel', '#collapse-btn'], ['new', '#new-chat'], ['row', '#chat-list li:nth-child(3)'], ['meter', '#meter-btn'], ['send', '#send-btn'], ['model', '#model-picker .model']]) await step(`40-hover-${l}`, async () => { await p.locator(s).last().hover({ timeout: 1500 }); });
+    for (const [l, s] of [['copy', '.reply-btn'], ['gear', '#settings-btn'], ['panel', '#collapse-btn'], ['new', '#new-chat'], ['row', '#chat-list li:nth-child(3)'], ['meter', '#meter-btn'], ['send', '#send-btn'], ['model', '#model-picker .model']]) await step(`40-hover-${l}`, async () => { if (/collapse|new-chat|chat-list|settings/.test(s)) await side(true); else await side(false); await p.locator(s).last().hover({ timeout: 1500 }); });
     await p.mouse.move(700, 500);
-    for (const [l, s] of [['panel', '#collapse-btn'], ['menu', '#menu-btn'], ['new', '#new-chat'], ['chat', '#chat-list li .chat-open'], ['gear', '#settings-btn'], ['model', '#model-picker .model'], ['meter', '#meter-btn'], ['send', '#send-btn'], ['copy', '.reply-btn']]) await step(`41-focus-${l}`, async () => { await p.keyboard.press('Tab'); await p.locator(s).last().focus({ timeout: 1500 }); });
+    for (const [l, s] of [['panel', '#collapse-btn'], ['menu', '#menu-btn'], ['new', '#new-chat'], ['chat', '#chat-list li .chat-open'], ['gear', '#settings-btn'], ['model', '#model-picker .model'], ['meter', '#meter-btn'], ['send', '#send-btn'], ['copy', '.reply-btn']]) await step(`41-focus-${l}`, async () => { if (/collapse|new-chat|chat-list|settings/.test(s)) await side(true); else await side(false); await p.keyboard.press('Tab'); await p.locator(s).last().focus({ timeout: 1500 }); });
   }
   await context.close();
 }
@@ -183,8 +195,9 @@ for (const mode of ['audit', 'shots'].filter((m) => m === PART)) for (const s of
           const key = await p.evaluate(() => [...document.querySelectorAll('.themed, .themed *, dialog, dialog *')].filter((e) => e.getClientRects().length).map((e) => e.tagName + e.id + '.' + e.className + (e.getAttribute('aria-expanded') || '')).filter((x, i, a) => a.indexOf(x) === i).sort().join('\n'));
           const fresh = key.split('\n').filter((k) => !seen.has(k)); if (fresh.length < 2) return; key.split('\n').forEach((k) => seen.add(k)); n++;
           const was = p.viewportSize(); const id = `${s}-${String(n).padStart(2, '0')}`;
-          for (const [w, h, l] of [[1280, 800, 'd'], [720, 800, 'h'], [390, 844, 'p']]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(280); await p.screenshot({ path: `${OUT}/auto/${id}-${l}.jpg`, type: 'jpeg', quality: 60 }); await look(p, id + '-' + l); }
-          await p.setViewportSize(was); await p.waitForTimeout(250);
+          const pop = await p.evaluate(() => [...document.querySelectorAll('.picker-pop, .attach-menu, .gitlab-picker.branches')].some((e) => e.getClientRects().length)); let sizes = [[1280, 800, 'd'], [720, 800, 'h'], [390, 844, 'p']]; if (pop) sizes = [[was.width, was.height, 'x']];
+          for (const [w, h, l] of sizes) { if (!pop) await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(280); await p.screenshot({ path: `${OUT}/auto/${id}-${l}.jpg`, type: 'jpeg', quality: 60 }); await look(p, id + '-' + l); }
+          if (!pop) { await p.setViewportSize(was); await p.waitForTimeout(250); }
         } catch (e) { log.push(`auto ${s}: ${e.message.split('\n')[0]}`); }
       };
       for (const k of ['click', 'press', 'waitForSelector', 'waitForFunction']) { const o = p[k].bind(p); p[k] = async (...a) => { const r = await o(...a); await after(); return r; }; }

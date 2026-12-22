@@ -63,7 +63,7 @@
       const cs = getComputedStyle(el, pe || null);
       if ((pe === '::before' || pe === '::after') && /^(none|normal)$/.test(cs.content)) { out.push(null); continue; }
       const o = {};
-      for (const p of cs) if (p.startsWith('transition') === trans && !/^(perspective-origin|transform-origin|-webkit-locale)/.test(p)) o[p] = cs.getPropertyValue(p);
+      for (const p of cs) if (!p.startsWith('--') && p.startsWith('transition') === trans && !/^(perspective-origin|transform-origin|-webkit-locale)/.test(p)) o[p] = cs.getPropertyValue(p);
       out.push(o);
     }
     return out;
@@ -105,7 +105,7 @@
         const hits = [];
         for (const s of selectors[i]) { const pe = PE.exec(s)?.[0] || ''; let q; try { q = document.querySelectorAll(base(s)); } catch { continue; } for (const e of q) if (els.includes(e)) hits.push([e, pe]); }
         if (!hits.length) return;
-        const some = hits.slice(0, 60), full = r.style.cssText;
+        const some = hits.slice(0, 60), full = decls[i].decls.join(';');
         for (const [d, j] of todo) {
           const tmp = document.createElement('i'); tmp.style.cssText = d; const props = [...tmp.style];
           if (!props.length) { window.__audit({ kind: 'bad', text: 'no props: ' + d }); live.add(i + ':' + j); continue; }
