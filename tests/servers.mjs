@@ -436,6 +436,7 @@ export async function startMock() {
             call(8, 'gitlab_api', { path: '' }),
             call(9, 'gitlab_api', { path: '?statistics=true' }),
             call(10, 'gitlab_api', { path: 'jobs/503/trace' }),
+            call(11, 'gitlab_search', { query: 'everywhere' }),
           ] } }] });
         } else {
           sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
@@ -706,6 +707,9 @@ export async function startGitlab() {
       let found = [];
       if (q.get('search') === 'timeout') {
         found = [{ path: 'src/handler.js', startline: 1, data: 'export function handle() {\n  const timeout = 30_000;\n' }];
+      }
+      if (q.get('search') === 'everywhere') { // more places than one search asks for
+        found = Array.from({ length: Number(q.get('per_page')) }, (_, i) => ({ path: `src/${i}.js`, startline: 1, data: 'everywhere();\n' }));
       }
       return json(res, found), true;
     }
