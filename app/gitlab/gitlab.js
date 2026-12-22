@@ -534,24 +534,24 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
         let path = '';
         if (args.path) path = inside(project, args.path);
         const test = globTest(args.pattern);
-        const files = [];
         let inPath = '';
         if (path) inPath = `&path=${encodeURIComponent(path)}`;
-        for (let page = 1; page <= 5 && files.length < MAX_FILES; page++) {
-          const items = await get(
-            `${p}/repository/tree?recursive=true&per_page=100&page=${page}&ref=${ref}${inPath}`,
-            { signal },
-          );
-          files.push(...items
-            .filter((i) => i.type === 'blob')
-            .map((i) => shown(project, i.path))
-            .filter(test));
-          if (items.length < 100) break;
-        }
+        // The whole tree in one answer, so nothing is missed. In pages, GitLab gives every folder first, and a
+        // big project's files only start many pages in. Needs GitLab 15.3 or newer.
+        const items = await get(
+          `${p}/repository/tree?recursive=true&pagination=none&ref=${ref}${inPath}`,
+          { signal },
+        );
+        const files = items
+          .filter((i) => i.type === 'blob')
+          .map((i) => shown(project, i.path))
+          .filter(test);
         let result;
         if (files.length) {
           result = files.slice(0, MAX_FILES).join('\n');
-          if (files.length >= MAX_FILES) result += '\n…and maybe more. Narrow it with path or pattern.';
+          if (files.length > MAX_FILES) {
+            result += `\n…and ${files.length - MAX_FILES} more. Narrow it with path or pattern.`;
+          }
         } else if (args.pattern) {
           result = `No files match ${args.pattern}.`;
         } else {
