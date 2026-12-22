@@ -1,0 +1,22 @@
+# Temporary: looks at the Highlight theme in a real browser. Not part of slop.
+name: Shots
+on:
+  push:
+    branches: [highlight-shots]
+permissions:
+  contents: write
+jobs:
+  shots:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci --ignore-scripts
+      - run: node shots-tmp/run.mjs
+      - if: always()
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name shots && git config user.email shots@localhost
+          git add -f shots-tmp/out && git commit -qm "Temporary: pictures" && git push -q
