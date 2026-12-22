@@ -421,8 +421,9 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
         timer = setTimeout(show, 250);
       });
       dialog.addEventListener('cancel', () => done(null));
-      // A click on the dialog itself, not on anything in it, is a click outside it.
-      dialog.addEventListener('click', (e) => { if (e.target === dialog) done(null); });
+      // A press on the dialog itself, not on anything in it, is outside it. The press, not the click: selecting
+      // text in the search box and letting go outside counts as a click out here too.
+      dialog.addEventListener('mousedown', (e) => { if (e.target === dialog) done(null); });
       // Inside the chat, so it has the chat's theme.
       chat.append(dialog);
 

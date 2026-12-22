@@ -52,6 +52,12 @@ export default async function ({ browser, site, mock, check }) {
   await p.waitForSelector('dialog.gitlab-picker[open] .gitlab-project');
   check('a project with no branches yet can\'t be picked', await p.isDisabled('dialog.gitlab-picker .gitlab-project:has-text("no branches yet")'));
   check('each project shows its name, then its group', (await p.textContent('dialog.gitlab-picker .gitlab-project .gitlab-project-name')) === 'route-service' && (await p.textContent('dialog.gitlab-picker .gitlab-project .gitlab-project-group')) === 'platform');
+  const search = await p.locator('dialog.gitlab-picker input').boundingBox();
+  await p.mouse.move(search.x + 60, search.y + search.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(5, 5, { steps: 5 });
+  await p.mouse.up();
+  check('selecting text in its search box and letting go outside leaves the list open', Boolean(await p.$('dialog.gitlab-picker[open]')));
   await p.fill('dialog.gitlab-picker input', 'route');
   await p.waitForFunction(() => document.querySelectorAll('dialog.gitlab-picker .gitlab-project').length === 1);
   await p.click('dialog.gitlab-picker .gitlab-project');
@@ -68,6 +74,9 @@ export default async function ({ browser, site, mock, check }) {
   await p.click('.tray-chip.gitlab .gitlab-branch');
   await p.click('dialog.gitlab-picker.branches .gitlab-head-chip');
   check('clicking the chip again closes it', !(await p.$('dialog.gitlab-picker')));
+  await p.click('.tray-chip.gitlab .gitlab-branch');
+  await p.mouse.click(5, 5);
+  check('a click outside closes it too', !(await p.$('dialog.gitlab-picker')));
   await p.click('.tray-chip.gitlab .gitlab-branch');
   await p.fill('dialog.gitlab-picker.branches input', 'rel');
   await p.waitForFunction(() => document.querySelectorAll('dialog.gitlab-picker.branches .gitlab-project').length === 1);

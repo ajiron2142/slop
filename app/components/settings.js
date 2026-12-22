@@ -129,8 +129,9 @@ export function createSettings({
     if (file) run(() => onImport(file));
   });
   $('close-settings').addEventListener('click', () => dialog.close());
-  // Clicking the dimmed backdrop (outside the dialog box) closes it.
-  dialog.addEventListener('click', (e) => {
+  // Pressing the dimmed backdrop (outside the dialog box) closes it. The press, not the click: selecting text
+  // in a box and letting go outside counts as a click out here too.
+  dialog.addEventListener('mousedown', (e) => {
     const r = dialog.getBoundingClientRect();
     const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
     if (e.target === dialog && outside) dialog.close();

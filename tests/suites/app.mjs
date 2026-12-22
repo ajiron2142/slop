@@ -30,7 +30,15 @@ export default async function ({ browser, site, mock, check }) {
   }));
   await p.press('#set-api-key', 'Enter');
   check('Enter in the key box doesn\'t close or reload anything', await p.evaluate(() => document.getElementById('settings').open));
-  await p.click('#close-settings');
+  // Selecting a box's text with the mouse often ends beside Settings; only a press that starts there closes it.
+  const url = await p.locator('#set-base-url').boundingBox();
+  await p.mouse.move(url.x + 60, url.y + url.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(5, url.y + url.height / 2, { steps: 5 });
+  await p.mouse.up();
+  check('selecting text in a box and letting go outside Settings leaves it open', await p.evaluate(() => document.getElementById('settings').open));
+  await p.mouse.click(5, url.y + url.height / 2);
+  check('a click outside Settings closes it', !(await p.evaluate(() => document.getElementById('settings').open)));
 
   // Model picker: 40 models, searchable, keyboard, recent group.
   check('model picker shows a model', (await p.textContent('#model-picker .model')) === 'claude-haiku');
