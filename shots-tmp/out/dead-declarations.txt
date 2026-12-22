@@ -1,0 +1,7 @@
+.theme-highlight :is(.settings-close, .patch-row, .chat-open, .settings-btn):focus-visible { outline-offset: -3px }   <- whole rule
+.theme-highlight .messages::-webkit-scrollbar-track { background: transparent }   <- whole rule
+.theme-highlight .messages::-webkit-scrollbar-thumb { background: #16141647 }   <- whole rule
+.theme-highlight .messages::-webkit-scrollbar-button { display: none }   <- whole rule
+@supports (-moz-appearance: none) .theme-highlight .messages { scrollbar-width: thin; scrollbar-color: #16141647 transparent }   <- whole rule
+.theme-highlight .composer textarea { caret-shape: underscore }
+.theme-highlight .settings-fold > summary::-webkit-details-marker { display: none }   <- whole rule
