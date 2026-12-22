@@ -444,8 +444,6 @@ export async function startMock() {
             call(16, 'gitlab_search', { query: 'nowhere' }),
             call(17, 'gitlab_search', { query: 'timeout path:src -extension:md' }),
             call(18, 'gitlab_search', { query: 'extension:js' }),
-            call(19, 'gitlab_list', { path: 'platform/route-service/before-14.3' }),
-            call(20, 'gitlab_list', { path: 'platform/route-service/before-15.3' }),
           ] } }] });
         } else {
           sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
@@ -706,15 +704,6 @@ export async function startGitlab() {
     if (p === '/projects/7/search' && q.get('search') === 'hang') return (server.searches = 1), true; // never answers
     if (p === '/projects/7/repository/tree') {
       const under = q.get('path');
-      if (under === 'before-14.3') { // how a GitLab that old answers: one page, whatever is asked
-        res.setHeader('Access-Control-Expose-Headers', 'X-Next-Page');
-        res.setHeader('X-Next-Page', '2');
-        return json(res, tree.slice(0, 20)), true;
-      }
-      if (under === 'before-15.3') {
-        res.writeHead(400).end(JSON.stringify({ error: 'pagination does not have a valid value' }));
-        return true;
-      }
       const found = tree.filter((t) => !under || t.path.startsWith(`${under}/`));
       if (q.get('pagination') === 'none') return json(res, found), true;
       const size = Math.min(q.get('per_page') ?? 20, 100);

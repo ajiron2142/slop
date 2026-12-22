@@ -157,13 +157,11 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         let detail = '';
-        // GitLab puts why in `message`, or in `error` when it doesn't take one of the inputs.
-        const why = body.message ?? body.error;
-        if (why) {
-          if (typeof why === 'string') {
-            detail = `: ${why}`;
+        if (body.message) {
+          if (typeof body.message === 'string') {
+            detail = `: ${body.message}`;
           } else {
-            detail = `: ${JSON.stringify(why)}`;
+            detail = `: ${JSON.stringify(body.message)}`;
           }
         }
         throw new Error(`GitLab answered HTTP ${res.status}${detail}`);
@@ -540,14 +538,12 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
         let inPath = '';
         if (path) inPath = `&path=${encodeURIComponent(path)}`;
         // The whole tree in one answer, so nothing is missed. In pages, GitLab gives every folder first, and a
-        // big project's files only start many pages in. A GitLab older than 15.3 answers with an error, or, before
-        // 14.3, still gives one page.
-        const res = await get(
+        // big project's files only start many pages in. A GitLab too old for `none` answers with an error.
+        const items = await get(
           `${p}/repository/tree?recursive=true&pagination=none&ref=${ref}${inPath}`,
-          { raw: true, signal },
+          { signal },
         );
-        if (res.headers.get('x-next-page')) throw new Error('listing files needs GitLab 15.3 or newer');
-        const files = (await res.json())
+        const files = items
           .filter((i) => i.type === 'blob')
           .map((i) => shown(project, i.path))
           .filter(test);
