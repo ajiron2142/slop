@@ -82,7 +82,7 @@ export const GITLAB_TOOLS = [
     'gitlab_search',
     "Search the connected GitLab project's files for text. Returns matching lines with line numbers, grouped by file.",
     {
-      query: str('Text to find.'),
+      query: str('Plain text to find, as it is in the file; no patterns, and no filters like path:.'),
     },
     ['query'],
   ),
@@ -538,7 +538,7 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
         let inPath = '';
         if (path) inPath = `&path=${encodeURIComponent(path)}`;
         // The whole tree in one answer, so nothing is missed. In pages, GitLab gives every folder first, and a
-        // big project's files only start many pages in. A GitLab too old for `none` answers with an error.
+        // big project's files only start many pages in. Needs GitLab 15.3 or newer.
         const items = await get(
           `${p}/repository/tree?recursive=true&pagination=none&ref=${ref}${inPath}`,
           { signal },
