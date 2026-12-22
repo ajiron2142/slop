@@ -564,8 +564,10 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
       // ---- gitlab_search ----
       if (name === 'gitlab_search') {
         if (!args.query) throw new Error('no query given');
+        // Basic search takes the query as plain text. A paid GitLab's own choice can read it as a pattern.
         const hits = await get(
-          `${p}/search?scope=blobs&ref=${ref}&search=${encodeURIComponent(args.query)}&per_page=${MAX_PLACES}`,
+          `${p}/search?scope=blobs&search_type=basic&ref=${ref}&per_page=${MAX_PLACES}` +
+            `&search=${encodeURIComponent(args.query)}`,
           { signal },
         );
         const needle = String(args.query).toLowerCase();
