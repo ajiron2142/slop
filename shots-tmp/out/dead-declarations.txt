@@ -1,0 +1,25 @@
+.theme-highlight { caret-color: var(--ink) }
+.theme-highlight :is(input:not([type="checkbox"]), textarea):focus { outline: none }   <- whole rule
+.theme-highlight .btn.danger { color: var(--del) }   <- whole rule
+.theme-highlight .chat-header .model::after { text-align: center }
+.theme-highlight .messages { scrollbar-width: auto }
+.theme-highlight .messages::-webkit-scrollbar-track { background: transparent }   <- whole rule
+.theme-highlight .messages::-webkit-scrollbar-thumb { background: #16141647 }   <- whole rule
+.theme-highlight .messages::-webkit-scrollbar-button { display: none }   <- whole rule
+@supports (-moz-appearance: none) .theme-highlight .messages { scrollbar-width: thin; scrollbar-color: #16141647 transparent }   <- whole rule
+.theme-highlight .body :not(pre) > code { padding: 1px 6px }
+.theme-highlight .stats-btn { font-size: 0 }   <- whole rule
+.theme-highlight .stats-btn::after { font-size: 12px }
+.theme-highlight .flow-wires path.on { stroke: var(--ink); stroke-width: 2 }   <- whole rule
+.theme-highlight .flow-mk.run,
+.theme-highlight .flow-mk.run svg { width: 14px; height: 14px }   <- whole rule
+.theme-highlight .flow-mk.run circle { r: 4.29px; stroke-width: 1.43px }   <- whole rule
+.theme-highlight .flow-track { stroke: #16141233 }   <- whole rule
+.theme-highlight .flow-fill { stroke: var(--ink); stroke-dasharray: 26.95; stroke-dashoffset: 26.95 }   <- whole rule
+@media (prefers-reduced-motion: reduce) .theme-highlight .flow-fill { stroke-dashoffset: 13.5 }   <- whole rule
+.theme-highlight .composer textarea { height: 40px; caret-shape: underscore }
+.theme-highlight .search:focus { border-color: var(--ink) }   <- whole rule
+.theme-highlight .default-reset { font-weight: 700; color: var(--ink) }   <- whole rule
+.theme-highlight .settings-fold > summary::-webkit-details-marker { display: none }   <- whole rule
+.theme-highlight.settings label.check input { box-sizing: border-box }
+.theme-highlight .settings-status.bad { color: var(--del) }   <- whole rule

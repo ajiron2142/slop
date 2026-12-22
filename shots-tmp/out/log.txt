@@ -1,0 +1,41 @@
+tour:desktop,at-761,at-760: desktop 15-meter: page.click: Timeout 30000ms exceeded.
+tour:desktop,at-761,at-760: desktop 16-stats: page.click: Timeout 30000ms exceeded.
+tour:desktop,at-761,at-760: at-761 15-meter: page.click: Timeout 30000ms exceeded.
+tour:desktop,at-761,at-760: at-761 16-stats: page.click: Timeout 30000ms exceeded.
+tour:desktop,at-761,at-760: at-760 40-hover-gear: locator.hover: Timeout 1500ms exceeded.
+tour:desktop,at-761,at-760: at-760 40-hover-panel: locator.hover: Timeout 1500ms exceeded.
+tour:desktop,at-761,at-760: at-760 40-hover-new: locator.hover: Timeout 1500ms exceeded.
+tour:desktop,at-761,at-760: at-760 40-hover-row: locator.hover: Timeout 1500ms exceeded.
+audit:m365: no props: caret-shape: underscore
+audit:mcp: no props: caret-shape: underscore
+audit:openapi,stats: no props: caret-shape: underscore
+shots:git,paste,patch,activity,flow,viewer: shots git stopped: page.click: Timeout 30000ms exceeded.
+shots:git,paste,patch,activity,flow,viewer: shots patch stopped: page.click: Timeout 30000ms exceeded.
+shots:git,paste,patch,activity,flow,viewer: shots activity stopped: page.waitForSelector: Timeout 30000ms exceeded.
+shots:git,paste,patch,activity,flow,viewer: shots flow stopped: page.click: Timeout 30000ms exceeded.
+shots:gitlab,m365: shots gitlab stopped: page.click: Timeout 30000ms exceeded.
+shots:gitlab,m365: shots m365 stopped: page.click: Timeout 30000ms exceeded.
+shots:mcp,openapi,stats: shots mcp stopped: page.click: Timeout 30000ms exceeded.
+shots:mcp,openapi,stats: shots openapi stopped: page.click: Timeout 30000ms exceeded.
+tour:half,narrow,phone: half 15-meter: page.click: Timeout 30000ms exceeded.
+tour:half,narrow,phone: half 16-stats: page.click: Timeout 30000ms exceeded.
+tour:half,narrow,phone: narrow 40-hover-gear: locator.hover: Timeout 1500ms exceeded.
+tour:half,narrow,phone: narrow 40-hover-panel: locator.hover: Timeout 1500ms exceeded.
+tour:half,narrow,phone: narrow 40-hover-new: locator.hover: Timeout 1500ms exceeded.
+tour:half,narrow,phone: narrow 40-hover-row: locator.hover: Timeout 1500ms exceeded.
+atour:desktop: desktop 15-meter: page.click: Timeout 30000ms exceeded.
+atour:desktop: desktop 16-stats: page.click: Timeout 30000ms exceeded.
+atour:desktop: no props: caret-shape: underscore
+atour:narrow,phone: narrow 40-hover-gear: locator.hover: Timeout 1500ms exceeded.
+atour:narrow,phone: narrow 40-hover-panel: locator.hover: Timeout 1500ms exceeded.
+atour:narrow,phone: narrow 40-hover-new: locator.hover: Timeout 1500ms exceeded.
+atour:narrow,phone: narrow 40-hover-row: locator.hover: Timeout 1500ms exceeded.
+atour:narrow,phone: no props: caret-shape: underscore
+atour:desktop*,phone*: desktop 15-meter: page.click: Timeout 30000ms exceeded.
+atour:desktop*,phone*: desktop 16-stats: page.click: Timeout 30000ms exceeded.
+atour:desktop*,phone*: no props: caret-shape: underscore
+audit:app,edit: no props: caret-shape: underscore
+audit:folder,git,paste,titles,config: no props: caret-shape: underscore
+audit:patch,activity,flow,viewer: audit activity stopped: page.waitForFunction: Timeout 30000ms exceeded.
+audit:patch,activity,flow,viewer: no props: caret-shape: underscore
+audit:gitlab,signin: no props: caret-shape: underscore
