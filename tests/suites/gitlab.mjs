@@ -1,5 +1,5 @@
 // GitLab (optional add-on): self-service setup in Settings (address check, the exact link and values
-// to use), connecting with a token that may only read, a project per chat, the four read-only
+// to use), connecting with a token that may only read, a project per chat, the five read-only
 // tools, and refusing a token that could write. Runs against a fake GitLab (startGitlab).
 import { startGitlab } from '../servers.mjs';
 import { openApp, send, idle, stepsLine, until, unfold } from '../helpers.mjs';
@@ -95,9 +95,9 @@ export default async function ({ browser, site, mock, check }) {
   check('a round\'s tool calls run at the same time', Date.now() - roundStart < 1500);
   await p.unroute(`${gitlab.url}/api/v4/**`);
   const sent = mock.requests.at(-1);
-  check('the chat gets the four GitLab tools and a line about the project', ['gitlab_list', 'gitlab_search', 'gitlab_read', 'gitlab_api'].every((t) => sent.toolNames.includes(t)) && sent.system.includes('"platform/route-service" (branch main)'));
+  check('the chat gets the five GitLab tools and a line about the project', ['gitlab_list', 'gitlab_search', 'gitlab_outline', 'gitlab_read', 'gitlab_api'].every((t) => sent.toolNames.includes(t)) && sent.system.includes('"platform/route-service" (branch main)'));
   const reply = await p.textContent('.msg.assistant:last-of-type .body');
-  const [pipeline, job, file, found, listed, refused, outside, encoded, project, stats, longJob, capped] = reply.split(/\s*\|\|\s*/); // shown as rendered text, so line breaks are folded
+  const [pipeline, job, file, found, listed, refused, outside, encoded, project, stats, longJob, outline, noOutline, longOutline, outlineRefused, capped] = reply.split(/\s*\|\|\s*/); // shown as rendered text, so line breaks are folded
   check('gitlab_api reads the project\'s API, JSON indented, with GitLab\'s links', pipeline.includes('"status": "failed"') && pipeline.includes('"web_url": "https://gitlab.example/platform/route-service/-/pipelines/99"'));
   check('any part of a long answer can be read, without colour codes', job.startsWith('240\tstep 240') && job.includes('250\tFAIL handler.test.js: expected 30000, got 120000') && job.endsWith('(lines 240–250 of 250)') && !job.includes('\x1b'));
   check('a long job log comes back as its start and its end', longJob.startsWith('1\tlong step 1') && longJob.includes('100\tlong step 100') && !longJob.includes('long step 101\n') && longJob.includes('(lines 101–2600 left out; read them with start_line 101)')
@@ -107,6 +107,10 @@ export default async function ({ browser, site, mock, check }) {
   check('files can be read', file.includes('const timeout = 30_000;'));
   check('search finds lines with their numbers', found.startsWith('1 matching lines') && found.includes('platform/route-service/src/handler.js') && found.includes('2: const timeout = 30_000;'));
   check('a search that finds more than it shows says so, and one that shows everything doesn\'t', capped.startsWith('50 matching lines (stopped there, so there may be more') && !found.includes('there may be more'));
+  check('an outline gives a file\'s definition lines with their numbers, and nothing else', /^1\texport function handle\(\) \{\s*\(1 definition lines; the file has 4 lines\)$/.test(outline));
+  check('a file with no definition lines says so', noOutline.startsWith('No definition lines in this file (1 lines).'));
+  check('a long outline stops at 500 lines and says how many there are', longOutline.startsWith('1\tpublic class Routes') && longOutline.includes('private int Next()') && !longOutline.includes('type = 3') && longOutline.endsWith('(the first 500 of 501 definition lines; the file has 2003 lines)'));
+  check('an outline needs the project path too', outlineRefused.startsWith('Error: paths start with the project path'));
   check('files can be listed, with the project path', listed.trim() === 'platform/route-service/src/handler.js');
   check('a path without the project path is refused with the rule', refused.startsWith('Error: paths start with the project path, like "platform/route-service/src/handler.js"'));
   check('the reply shows what was read', (await stepsLine(p)).startsWith('Read GitLab pipelines?ref=main&per_page=1 · Read GitLab jobs/502/trace:240–250 · Read platform/route-service/src/handler.js'));

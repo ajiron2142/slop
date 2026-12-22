@@ -1,14 +1,15 @@
 // GitLab, read-only (optional add-on). Each person connects their own GitLab in Settings, using their
 // own GitLab app (the steps are shown right there), then connects one project to a chat. That chat
-// gets four tools: list, search and read files, and gitlab_api for the rest of the project's API
-// (pipelines, jobs and their logs, merge requests, commits…), where the model finds its own way.
+// gets five tools: list, search, outline and read files, and gitlab_api for the rest of the project's
+// API (pipelines, jobs and their logs, merge requests, commits…), where the model finds its own way.
 // Every request is a read (GET); nothing in here can change anything in GitLab.
 //
 // Rules, all fixed: the token must not grant more than the scopes in ALLOWED, or it's refused and
 // never kept; file paths start with the project's path ("team/app/src/main.js"); gitlab_api paths
 // are relative to the project ("pipelines?ref=main") and can't leave it; the branch is the
 // project's default branch unless you pick another on the chip; GitLab gets 30 seconds per
-// request, then the tool says it didn't answer. Settings (address and Application ID) are stored with
+// request, then the tool says it didn't answer; an outline is the lines whose first word is in
+// OUTLINE_WORDS, whatever the language. Settings (address and Application ID) are stored with
 // the other settings; the token lives in this tab only, like sign-in's.
 //
 // To remove it: delete app/gitlab/ and tests/suites/gitlab.mjs, and every line tagged "gitlab" (main.js,
@@ -33,12 +34,65 @@ const MAX_FILES = 500;
 // Lines per search, from at most MAX_PLACES places GitLab finds.
 const MAX_MATCHES = 100;
 const MAX_PLACES = 50;
+// Lines per outline.
+const MAX_OUTLINE = 500;
 const MAX_BYTES = 4 * 1024 * 1024;
 // Seconds GitLab gets to answer one request.
 const WAIT = 30;
 // A long plain-text answer (a job log) comes back as its first LOG_HEAD lines and its last LOG_TAIL.
 const LOG_HEAD = 100;
 const LOG_TAIL = 400;
+
+// Words that start a definition: `class`, `def`, `func`… and, as Java and C# methods have no word of
+// their own, the ones that say who may use it (`public`, `private`…).
+const OUTLINE_WORDS = [
+  'abstract',
+  'async',
+  'class',
+  'def',
+  'enum',
+  'export',
+  'final',
+  'fn',
+  'fun',
+  'func',
+  'function',
+  'impl',
+  'interface',
+  'internal',
+  'module',
+  'namespace',
+  'override',
+  'partial',
+  'private',
+  'protected',
+  'pub',
+  'public',
+  'record',
+  'sealed',
+  'static',
+  'struct',
+  'trait',
+  'type',
+];
+// The word, a space, then a name or a bracket, so `type = 3` and `module.exports` aren't in it.
+const OUTLINE_LINE = new RegExp(`^\\s*(${OUTLINE_WORDS.join('|')})\\s+[\\w$({*@[]`);
+
+// A file's definition lines with their line numbers, indented as in the file.
+export function outline(lines) {
+  const found = lines
+    .map((line, i) => [i + 1, line.trimEnd()])
+    .filter(([, line]) => OUTLINE_LINE.test(line));
+  if (!found.length) {
+    return `No definition lines in this file (${lines.length} lines). Read the part you need with gitlab_read.`;
+  }
+  let note = `(${found.length} definition lines; the file has ${lines.length} lines)`;
+  if (found.length > MAX_OUTLINE) {
+    note = `(the first ${MAX_OUTLINE} of ${found.length} definition lines; the file has ${lines.length} lines)`;
+  }
+  const body = found.slice(0, MAX_OUTLINE).map(([n, line]) => `${n}\t${line.slice(0, 200)}\n`);
+  return body.join('') + note;
+}
 
 // How long ago, in the largest whole unit: "now", "5m", "3h", "2d", "3w", "4mo", "2y". Unknown: "".
 export function ago(date, now = Date.now()) {
@@ -87,6 +141,14 @@ export const GITLAB_TOOLS = [
     ['query'],
   ),
   tool(
+    'gitlab_outline',
+    "Show what's in a source file from the connected GitLab project, and where: only the lines that start with a definition word (class, def, func, function, public, private, export and the like), with line numbers.",
+    {
+      path: str('File path, starting with the project path.'),
+    },
+    ['path'],
+  ),
+  tool(
     'gitlab_read',
     `Read a file from the connected GitLab project. Long files come back ${MAX_LINES} lines at a time; ask for the next part with start_line.`,
     {
@@ -114,6 +176,7 @@ export const gitlabPrompt = (project) =>
   `The user connected the GitLab project "${project.path}" (branch ${project.ref}) to this chat, read-only. ` +
   `Every path starts with "${project.path}/". To find something, use gitlab_search first, then gitlab_read with ` +
   'start_line/end_line around the matches instead of reading whole files. ' +
+  "To see what's in a long file, use gitlab_outline, then read the part you need the same way. " +
   'gitlab_api reads the rest of the project from GitLab\'s API (pipelines, jobs and their logs, merge requests, commits, issues); an empty path is the project itself. ' +
   'When you mention something GitLab gave a web_url for, link to it with that URL.';
 
@@ -523,6 +586,19 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
     return project.path;
   };
 
+  // A text file from the project, by the path the model gave, as { path, text }.
+  async function readFile(project, given, signal) {
+    const path = inside(project, given);
+    if (!path) throw new Error('give a file path, not the project itself');
+    const text = await get(
+      `/projects/${project.id}/repository/files/${encodeURIComponent(path)}/raw?ref=${encodeURIComponent(project.ref)}`,
+      { text: true, signal },
+    );
+    if (text.length > MAX_BYTES) throw new Error('file is larger than 4 MB');
+    if (text.includes('\0')) throw new Error('not a text file');
+    return { path, text };
+  }
+
   async function run(project, name, argsJson, signal) {
     let args = {};
     try {
@@ -596,16 +672,15 @@ export function createGitlab({ box, menuItem, chat, getSettings, saveSettings, o
         return { label: `Searched GitLab for "${args.query}"`, result };
       }
 
+      // ---- gitlab_outline ----
+      if (name === 'gitlab_outline') {
+        const { path, text } = await readFile(project, args.path, signal);
+        return { label: `Outlined ${shown(project, path)}`, result: outline(splitLines(text)) };
+      }
+
       // ---- gitlab_read ----
       if (name === 'gitlab_read') {
-        const path = inside(project, args.path);
-        if (!path) throw new Error('give a file path, not the project itself');
-        const text = await get(
-          `${p}/repository/files/${encodeURIComponent(path)}/raw?ref=${ref}`,
-          { text: true, signal },
-        );
-        if (text.length > MAX_BYTES) throw new Error('file is larger than 4 MB');
-        if (text.includes('\0')) throw new Error('not a text file');
+        const { path, text } = await readFile(project, args.path, signal);
         const lines = splitLines(text);
         const ranged = args.start_line != null || args.end_line != null;
         if (!ranged && lines.length <= MAX_LINES && text.length <= MAX_CHARS) {

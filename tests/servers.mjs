@@ -436,7 +436,11 @@ export async function startMock() {
             call(8, 'gitlab_api', { path: '' }),
             call(9, 'gitlab_api', { path: '?statistics=true' }),
             call(10, 'gitlab_api', { path: 'jobs/503/trace' }),
-            call(11, 'gitlab_search', { query: 'everywhere' }),
+            call(11, 'gitlab_outline', { path: 'platform/route-service/src/handler.js' }),
+            call(12, 'gitlab_outline', { path: 'platform/route-service/README.md' }),
+            call(13, 'gitlab_outline', { path: 'platform/route-service/src/Routes.cs' }),
+            call(14, 'gitlab_outline', { path: 'src/handler.js' }),
+            call(15, 'gitlab_search', { query: 'everywhere' }),
           ] } }] });
         } else {
           sse(res, { choices: [{ delta: { content: results.map((r) => r.content).join(' || ') } }] });
@@ -656,7 +660,12 @@ export async function startGitlab() {
     { type: 'blob', path: 'README.md' }, { type: 'tree', path: 'src' }, { type: 'blob', path: 'src/handler.js' },
     { type: 'tree', path: 'deploy' }, { type: 'blob', path: 'deploy/route.yaml' },
   ];
-  const files = { 'src/handler.js': 'export function handle() {\n  const timeout = 30_000;\n  return timeout;\n}\n', 'README.md': '# Route service\n' };
+  const files = {
+    'src/handler.js': 'export function handle() {\n  const timeout = 30_000;\n  return timeout;\n}\n',
+    'README.md': '# Route service\n',
+    // past one outline: a class and 500 methods, with a line in each that only looks like a definition
+    'src/Routes.cs': `public class Routes\r\n{\r\n${'    private int Next()\r\n    {\r\n        type = 3;\r\n    }\r\n'.repeat(500)}}\r\n`,
+  };
   const log = Array.from({ length: 250 }, (_, i) => {
     if (i === 249) return '\x1b[31mFAIL handler.test.js: expected 30000, got 120000\x1b[0m';
     return `\x1b[32mstep ${i + 1}\x1b[0m`;
